@@ -90,10 +90,15 @@ function validateHttpUrl(value: string): void {
   }
   if (url.username || url.password || url.search || url.hash) fail('Manifest URL is invalid');
   // URL parsing already removes literal dot segments; reject an encoded or
-  // double-encoded traversal that a gateway could decode later.
-  const decodedPath = url.pathname.replace(/%25/gi, '%')
-    .replace(/%2e/gi, '.').replace(/%2f/gi, '/').replace(/%5c/gi, '\\');
-  if (decodedPath.split('/').some((segment) => segment === '.' || segment === '..')) {
+  // repeatedly encoded traversal that a gateway could decode later.
+  let decodedPath = url.pathname;
+  for (let pass = 0; pass < 3; pass++) {
+    const next = decodedPath.replace(/%25/gi, '%')
+      .replace(/%2e/gi, '.').replace(/%2f/gi, '/').replace(/%5c/gi, '\\');
+    if (next === decodedPath) break;
+    decodedPath = next;
+  }
+  if (decodedPath.split(/[\\/]+/).some((segment) => segment === '.' || segment === '..')) {
     fail('Manifest URL must not contain path traversal');
   }
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback(url.hostname))) {

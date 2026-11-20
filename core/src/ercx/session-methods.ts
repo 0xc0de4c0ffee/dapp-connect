@@ -74,7 +74,9 @@ export class ErcXMethodRegistry {
         ? { ...item, chainId: request.chainId }
         : item;
       try {
-        results.push({ id: inherited.id, result: await this.call(inherited) });
+        const result = await this.call(inherited);
+        // JSON has no undefined; keep the Response union valid.
+        results.push({ id: inherited.id, result: result === undefined ? null : result });
       } catch (error) {
         results.push({ id: inherited.id, error: toError(error) });
       }

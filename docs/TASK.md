@@ -45,8 +45,6 @@ Research: [notes](research/README.md).
 - Malformed `chainId` closes the session instead of returning `-32602`; a wholly
   rejected batch returns `-32603`.
 - Pending requests use one shared 256-entry table instead of 256 per direction.
-- Batch responses do not normalize an `undefined` handler result, producing an
-  item with neither `result` nor `error` (`session-methods.ts`).
 - `session_event` is draft-`dapp`-only but core/integration also permit legacy
   `web3`.
 - `#inboundInflight` excludes batch and payload-commit work, so reconnect is not
@@ -57,8 +55,6 @@ Research: [notes](research/README.md).
   info is not pruned.
 - Manifest fetch accepts caller overrides above the draft's 10 s, 64 KiB
   envelope, and 256 KiB root limits.
-- Manifest URL traversal decodes `%5c` to `\` but splits only on `/`, so
-  `%2e%2e%5c` reaches fetch; a gateway treating `\` as a separator can traverse.
 - Retrieval does not verify signatures or compare a session origin; ENS
   contenthash inclusion proof is not enforced for arbitrary resolvers.
 - NIP-44 is encryption only. `nip44` currently requires retention `0`; a
@@ -75,11 +71,11 @@ Research: [notes](research/README.md).
 
 ## Missing regression coverage
 
-Undefined single and batch handler results, bigint results, reconnect
-reply-publish failure, superseded reconnect with a busy waiter, reconnect during
-batch/payload work, pre-claim pairing timeout, manifest signature rejection in
-default retrieval, ENS path inclusion, `NostrConnection.close()` readiness,
-concurrent `RemoteSigner.accept`, and demo manifest acknowledgement.
+Non-serializable results inside a batch, reconnect reply-publish failure,
+superseded reconnect with a busy waiter, reconnect during batch/payload work,
+pre-claim pairing timeout, manifest signature rejection in default retrieval,
+ENS path inclusion, `NostrConnection.close()` readiness, concurrent
+`RemoteSigner.accept`, and demo manifest acknowledgement.
 
 ## Design decisions
 

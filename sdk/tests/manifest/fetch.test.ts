@@ -191,10 +191,16 @@ test('discovery binding and root origin remain independent results', async () =>
 });
 
 test('manifest HTTP URLs reject path traversal before fetching', async () => {
-  let fetched = 0;
-  await expect(fetchManifest(
-    { kind: 'http', url: 'https://app.example/%252e%252e/secret', binding: { kind: 'origin', origin: 'https://app.example' } } as never,
-    { fetch: (async () => { fetched++; return jsonResponse({}); }) as unknown as typeof fetch },
-  )).rejects.toThrow('path traversal');
-  expect(fetched).toBe(0);
+  for (const url of [
+    'https://app.example/%252e%252e/secret',
+    'https://app.example/%2e%2e%5csecret',
+    'https://app.example/%25252e%25252e%25255csecret',
+  ]) {
+    let fetched = 0;
+    await expect(fetchManifest(
+      { kind: 'http', url, binding: { kind: 'origin', origin: 'https://app.example' } } as never,
+      { fetch: (async () => { fetched++; return jsonResponse({}); }) as unknown as typeof fetch },
+    )).rejects.toThrow('path traversal');
+    expect(fetched).toBe(0);
+  }
 });

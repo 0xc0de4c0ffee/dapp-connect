@@ -685,6 +685,18 @@ test('a handler returning undefined replies null and keeps the session active', 
   await responder.close();
 });
 
+test('a handler returning undefined inside a batch replies null', async () => {
+  const { initiator, responder } = await connected();
+  responder.handle('eth_chainId', () => undefined);
+  await initiator.select(['eth_chainId', 'session_batch']);
+  expect(await initiator.batch([{ id: 1, method: 'eth_chainId' }]))
+    .toEqual([{ id: 1, result: null }]);
+  expect(initiator.state.status).toBe('active');
+  expect(responder.state.status).toBe('active');
+  await initiator.close();
+  await responder.close();
+});
+
 test('a non-serializable handler result returns an internal error', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => ({ big: 1n }));
