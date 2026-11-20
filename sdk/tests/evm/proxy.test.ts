@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { resolveProxy } from '@ipldx/sdk/evm';
+import { resolveProxy } from '@dapp-connect/sdk/evm';
 
 const ERC1967_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const UUPS_SLOT = '0xc5f16f0fcc639fa48a6947836d9850f504798523bf8c9a3a87d5876cf622bcf7';

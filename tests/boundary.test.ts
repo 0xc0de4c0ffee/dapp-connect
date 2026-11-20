@@ -7,8 +7,8 @@ test('layout: independent core and SDK workspace packages', () => {
   const root = JSON.parse(read('package.json'));
   expect(root.private).toBe(true);
   expect(root.workspaces).toEqual(['core', 'sdk']);
-  expect(root.devDependencies['ipldx']).toBe('workspace:*');
-  expect(root.devDependencies['@ipldx/sdk']).toBe('workspace:*');
+  expect(root.devDependencies['dapp-connect']).toBe('workspace:*');
+  expect(root.devDependencies['@dapp-connect/sdk']).toBe('workspace:*');
 
   expect(readdirSync('core').filter((name) => name !== 'node_modules').sort()).toEqual([
     'package.json', 'src', 'tests', 'tsconfig.json',
@@ -57,7 +57,7 @@ test('core and SDK entrypoints stay one-way', () => {
     if (!file.endsWith('.ts')) continue;
     const source = read(`core/src/ercx/${file}`);
     expect(source).not.toContain('../walletconnect/');
-    expect(source).not.toContain("ipldx/sdk");
+    expect(source).not.toContain("dapp-connect/sdk");
   }
 
   for (const file of readdirSync('sdk/src/walletconnect')) {
@@ -72,7 +72,7 @@ test('core and SDK entrypoints stay one-way', () => {
 
   const sdk = JSON.parse(read('sdk/package.json'));
   expect(sdk.files).toEqual(['src']);
-  expect(sdk.dependencies.ipldx).toBe('0.0.0');
+  expect(sdk.dependencies['dapp-connect']).toBe('0.0.0');
   expect(Object.keys(sdk.exports)).toContain('./nostrconnect');
   expect(Object.keys(sdk.exports)).toContain('./walletconnect');
 
@@ -87,15 +87,15 @@ test('core and SDK entrypoints stay one-way', () => {
 
   const dapp = read('sdk/src/evm/dapp.ts');
   const wallet = read('sdk/src/evm/wallet.ts');
-  expect(dapp).toContain("'@ipldx/sdk/nostrconnect'");
-  expect(dapp).toContain("'ipldx/shared'");
+  expect(dapp).toContain("'@dapp-connect/sdk/nostrconnect'");
+  expect(dapp).toContain("'dapp-connect/shared'");
   expect(dapp).not.toContain('remote-signer');
-  expect(wallet).toContain("'@ipldx/sdk/nostrconnect'");
-  expect(wallet).toContain("'ipldx/shared'");
-  expect(wallet).not.toContain("'ipldx/nostrconnect'");
+  expect(wallet).toContain("'@dapp-connect/sdk/nostrconnect'");
+  expect(wallet).toContain("'dapp-connect/shared'");
+  expect(wallet).not.toContain("'dapp-connect/nostrconnect'");
 
   for (const file of ['sign', 'msg', 'sats']) {
-    expect(read(`sdk/src/capabilities/${file}.ts`)).toContain("'ipldx/shared'");
+    expect(read(`sdk/src/capabilities/${file}.ts`)).toContain("'dapp-connect/shared'");
   }
   const identity = read('sdk/src/identity.ts');
   expect(identity).toContain("from 'nostr-tools/nip05'");

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { discoverManifest, manifestRootCid, type ManifestRoot } from '@ipldx/sdk/manifest';
+import { discoverManifest, manifestRootCid, type ManifestRoot } from '@dapp-connect/sdk/manifest';
 
 const root: ManifestRoot = { version: 1, name: 'Example', updatedAt: 0 };
 const rootCid = manifestRootCid(root);

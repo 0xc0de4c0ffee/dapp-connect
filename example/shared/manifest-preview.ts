@@ -2,7 +2,7 @@ import {
   createGatewayCidResolver,
   loadManifestPresentation,
   type ManifestPresentation,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 export interface DemoManifestPreviewInput {
   manifest: string;

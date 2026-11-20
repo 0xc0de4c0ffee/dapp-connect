@@ -5,7 +5,7 @@ import {
   fetchErcXRelayInfo,
   mergeErcXRelayLimits,
   parseErcXRelayInfo,
-} from 'ipldx/ercx';
+} from 'dapp-connect/ercx';
 
 test('NIP-11 relay URL and limitation fields are normalized', () => {
   expect(ercXRelayInfoUrl('wss://relay.example/')).toBe('https://relay.example/');

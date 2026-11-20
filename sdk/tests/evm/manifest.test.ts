@@ -5,7 +5,7 @@ import {
   parseAccessManifest,
   selectorOf,
   type EvmAccessManifest,
-} from '@ipldx/sdk/evm';
+} from '@dapp-connect/sdk/evm';
 
 const manifest: EvmAccessManifest = {
   v: 1,

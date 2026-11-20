@@ -1,17 +1,17 @@
 import { startWalletConnectRelay } from '../relay/walletconnect/relay.ts';
 import { WalletConnectRelayClient, type RelaySubscription } from '../relay/walletconnect/client.ts';
-import { WalletConnectSession, type WcMetadata } from '@ipldx/sdk/walletconnect';
-import { decodeWcEnvelope, encodeWcEnvelope } from '@ipldx/sdk/walletconnect';
+import { WalletConnectSession, type WcMetadata } from '@dapp-connect/sdk/walletconnect';
+import { decodeWcEnvelope, encodeWcEnvelope } from '@dapp-connect/sdk/walletconnect';
 import {
   LOCAL_WC_DAPP_KEY_PAIR,
   LOCAL_WC_WALLET_KEY_PAIR,
-} from '@ipldx/sdk/walletconnect';
+} from '@dapp-connect/sdk/walletconnect';
 
 const relay = startWalletConnectRelay({ port: 0 });
 const address = '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb';
 const metadata: WcMetadata = {
   name: 'Local dapp',
-  description: 'Ipldx local WC relay test',
+  description: 'DappConnect local WC relay test',
   url: 'https://example.com',
   icons: [],
 };

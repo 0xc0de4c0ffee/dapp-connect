@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey, getPublicKey } from 'nostr-tools';
-import { createBunkerUri, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
-import type { ConnectionChannel } from 'ipldx/shared';
-import { Ipldx } from '@ipldx/sdk/evm';
-import { IpldxWallet } from '@ipldx/sdk/evm';
+import { createBunkerUri, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
+import type { ConnectionChannel } from 'dapp-connect/shared';
+import { DappConnect } from '@dapp-connect/sdk/evm';
+import { DappConnectWallet } from '@dapp-connect/sdk/evm';
 
 class Bus {
   handlers = new Map<string, Set<(sender: string, payload: string) => void>>();
@@ -28,7 +28,7 @@ test('capabilities negotiate the symmetric method set and restrict requests', as
   const signerKey = generateSecretKey();
   const clientKey = generateSecretKey();
   const pointer = parseConnectionPointer(createBunkerUri({ remoteSignerSecretKey: signerKey, relays }));
-  const wallet = new IpldxWallet({
+  const wallet = new DappConnectWallet({
     secretKey: signerKey, channel: bus.endpoint(getPublicKey(signerKey)), relays,
   });
   wallet.handleEvm('eth_chainId', () => '0x1');
@@ -36,7 +36,7 @@ test('capabilities negotiate the symmetric method set and restrict requests', as
   expect(wallet.capabilities()).toContain('eth_chainId');
   expect(wallet.capabilities()).toContain('capabilities');
 
-  const dapp = new Ipldx({
+  const dapp = new DappConnect({
     secretKey: clientKey, channel: bus.endpoint(getPublicKey(clientKey)),
   });
   await dapp.connect(pointer);
@@ -58,7 +58,7 @@ test('capabilities negotiate the symmetric method set and restrict requests', as
 
 test('capabilities rejects reserved handler registration', () => {
   const signerKey = generateSecretKey();
-  const wallet = new IpldxWallet({
+  const wallet = new DappConnectWallet({
     secretKey: signerKey, channel: { send: async () => {}, subscribe: () => () => {} }, relays: ['wss://relay.example'],
   });
   expect(() => wallet.handle('capabilities', () => 'x')).toThrow('reserved');

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { isEthName, isGweiName, isWeiName, nip05Url, parseNip05 } from '@ipldx/sdk/identity';
+import { isEthName, isGweiName, isWeiName, nip05Url, parseNip05 } from '@dapp-connect/sdk/identity';
 
 test('parses and validates NIP-05 identifiers', () => {
   expect(parseNip05('bob@example.com')).toEqual({ local: 'bob', domain: 'example.com' });

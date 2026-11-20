@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createTheme, cssVariables, darkTheme, qrMatrix } from '@ipldx/sdk';
+import { createTheme, cssVariables, darkTheme, qrMatrix } from '@dapp-connect/sdk';
 
 describe('SDK theme and QR', () => {
   test('merges brand overrides and emits CSS variables', () => {

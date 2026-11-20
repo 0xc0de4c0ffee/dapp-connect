@@ -1,4 +1,4 @@
-import { parseEvmRequest } from 'ipldx/shared';
+import { parseEvmRequest } from 'dapp-connect/shared';
 import { parseCaip2, parseCaip10 } from './caip.ts';
 import { WC_HEX_32 } from './constants.ts';
 import type {

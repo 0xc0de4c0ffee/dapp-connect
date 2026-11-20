@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { parseErcXConnectorUri } from 'ipldx/ercx';
+import { parseErcXConnectorUri } from 'dapp-connect/ercx';
 
 const vector = JSON.parse(readFileSync(
   new URL('../../fixtures/ercx/conformance.json', import.meta.url),

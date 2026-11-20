@@ -63,7 +63,7 @@ Authority, `origin`, `role`, `methods`, and `manifest` are peer claims, not iden
 
 ### Envelope
 
-`nip59` with retention `0` uses wrap kind `21059`; `nip59` with retention `1..300` uses wrap kind `1059`; `nip44` with retention `0` uses signed kind `24133`. Each peer MUST subscribe to exactly the selected kind filtered on its own `p` tag and MUST NOT send or accept another kind. Positive retention MUST be used only if every session relay advertises NIP-40 support; otherwise the attempt fails.
+`nip59` with retention `0` uses wrap kind `21059`; `nip59` with retention `1..300` uses wrap kind `1059`; `nip44` with retention `0` uses signed kind `24133`. Each peer MUST subscribe to exactly the selected kind filtered on its own `p` tag and MUST NOT send or accept another kind. Positive retention MUST be used only if every session relay advertises NIP-40 support; otherwise the attempt fails. NIP-44 is only the encryption layer: it defines no event kind, expiration, storage, or relay authorization. Stored delivery uses a NIP-59 `1059` wrap with NIP-40 expiration; NIP-42 governs authenticated relay access. The direct mode reuses NIP-46 kind `24133` and is real-time only (retention `0`).
 
 The rumor inside the seal MUST be unsigned kind `24133`, have `pubkey` equal to the seal signer, and contain exactly one `expiration` tag with `created_at < expiration <= created_at + 600`. The sender transport key MUST sign the seal. The wrap MUST contain exactly one `p` tag. A stored wrap MUST contain exactly one `expiration` equal to rumor `created_at` plus retention and greater than wrap `created_at`; an ephemeral wrap MUST contain none. Send time is rumor `created_at`. Seal and wrap timestamps MUST fall in `[now - 173100, now + 300]`.
 
@@ -168,7 +168,7 @@ An attacker with an invitation and transport key can establish a session without
 
 ### Relay visibility
 
-A relay observes the recipient, event kind, size, timing, and connection. Direct NIP-44 additionally exposes the sender key. NIP-42 authentication can identify the relay connection; padding does not conceal session existence.
+A relay observes the recipient, event kind, size, timing, and connection. The direct kind `24133` mode additionally exposes the sender key. NIP-42 authentication can identify the relay connection; padding does not conceal session existence.
 
 ### Replay and resources
 

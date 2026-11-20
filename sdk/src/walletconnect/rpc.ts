@@ -1,4 +1,4 @@
-import { parseEvmRequest, type EvmRequestArguments } from 'ipldx/shared';
+import { parseEvmRequest, type EvmRequestArguments } from 'dapp-connect/shared';
 import { parseCaip2 } from './caip.ts';
 import { WC_METHOD } from './constants.ts';
 

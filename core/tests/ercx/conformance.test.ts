@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   createErcXConnectorUri,
   parseErcXConnectorUri,
-} from 'ipldx/ercx';
+} from 'dapp-connect/ercx';
 
 const vectors = JSON.parse(readFileSync(
   new URL('../../../fixtures/ercx/conformance.json', import.meta.url),

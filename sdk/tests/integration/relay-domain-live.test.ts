@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import { startNostrRelay } from '../../../relay/nostr/relay.ts';
-import { Ipldx } from '@ipldx/sdk/evm';
-import { IpldxWallet } from '@ipldx/sdk/evm';
-import { createBunkerUri, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
-import { BlockExchange, serveBlocks } from '@ipldx/sdk/ipld';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
-import { Msg } from '@ipldx/sdk/capabilities';
-import { Sats } from '@ipldx/sdk/capabilities';
-import { Sign } from '@ipldx/sdk/capabilities';
+import { DappConnect } from '@dapp-connect/sdk/evm';
+import { DappConnectWallet } from '@dapp-connect/sdk/evm';
+import { createBunkerUri, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
+import { BlockExchange, serveBlocks } from '@dapp-connect/sdk/ipld';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
+import { Msg } from '@dapp-connect/sdk/capabilities';
+import { Sats } from '@dapp-connect/sdk/capabilities';
+import { Sign } from '@dapp-connect/sdk/capabilities';
 
 test('live local relay: sign, msg, sats helpers and symmetric handlers', async () => {
   const relay = startNostrRelay({ port: 0 });
@@ -20,7 +20,7 @@ test('live local relay: sign, msg, sats helpers and symmetric handlers', async (
     secret: 'domain-live',
   }));
   const signerTransport = new NostrConnection({ secretKey: signerKey, relays: [relay.url] });
-  const wallet = new IpldxWallet({ secretKey: signerKey, channel: signerTransport, relays: [relay.url] });
+  const wallet = new DappConnectWallet({ secretKey: signerKey, channel: signerTransport, relays: [relay.url] });
   const walletBlocks = new BlockExchange();
   serveBlocks(wallet, walletBlocks);
   wallet.handle('sign.event', ([raw]) => {
@@ -42,7 +42,7 @@ test('live local relay: sign, msg, sats helpers and symmetric handlers', async (
   await wallet.accept(pointer);
 
   const clientTransport = new NostrConnection({ relays: [relay.url], debug: () => {} });
-  const dapp = new Ipldx({
+  const dapp = new DappConnect({
     secretKey: clientTransport.secretKey,
     channel: clientTransport,
     permissions: ['sign.event', 'msg.send', 'pay.request', 'pay.status', 'custom'],

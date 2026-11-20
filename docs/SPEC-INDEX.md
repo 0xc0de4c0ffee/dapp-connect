@@ -13,9 +13,9 @@ for wire compatibility.
 
 | Name | Refers to |
 |---|---|
-| `open-connect` | This repository directory. |
-| `ipldx-workspace` | Root workspace package (private; not published). |
-| `ipldx`, `@ipldx/sdk` | Package names for `core/` and `sdk/`; both are private until publication. |
+| `dapp-connect` | This repository. |
+| `dapp-connect-workspace` | Root workspace package (private; not published). |
+| `dapp-connect`, `@dapp-connect/sdk` | Package names for `core/` and `sdk/`; both are private until publication. |
 | Dapp Connect | Repository-level product name for the implementation. |
 | pairwise session / session invitation | Generic names used by the ERC draft texts; the drafts assign no brand. |
 | ERC-X | Standalone protocol code and tests (`core/src/ercx/`); not a draft title. |

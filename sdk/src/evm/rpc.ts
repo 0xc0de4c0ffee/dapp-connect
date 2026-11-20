@@ -1,7 +1,7 @@
 import {
   assertEvmAccounts, assertEvmChainId,
   emitDebug, type DebugHandler, type DebugValue, type EvmRequestArguments, type Requester,
-} from 'ipldx/shared';
+} from 'dapp-connect/shared';
 import { decodeFunctionResult } from './abi.ts';
 import { EvmConnector, type EvmCall } from './connector.ts';
 

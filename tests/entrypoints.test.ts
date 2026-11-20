@@ -24,7 +24,7 @@ test('SDK package entrypoints import independently', async () => {
 });
 
 test('core root exposes only Dapp Connect and shared transport', async () => {
-  const core = await import('ipldx');
+  const core = await import('dapp-connect');
   for (const name of ['DebugRecorder', 'RelayPool', 'ErcXSession']) {
     expect(core[name as keyof typeof core], name).toBeDefined();
   }

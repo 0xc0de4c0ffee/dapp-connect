@@ -1,4 +1,4 @@
-import type { DebugHandler } from 'ipldx/shared';
+import type { DebugHandler } from 'dapp-connect/shared';
 import type { ConnectionRpcOptions, Nip46Handler } from './rpc.ts';
 import { Nip46Error } from './errors.ts';
 

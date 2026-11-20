@@ -1,9 +1,9 @@
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
-import { generateSecretKey, getPublicKey, NostrConnectPeer } from '@ipldx/sdk/nostrconnect';
+import { generateSecretKey, getPublicKey, NostrConnectPeer } from '@dapp-connect/sdk/nostrconnect';
 import { DemoEvmAccount } from '../../shared/evm-account.ts';
 import { walletConnectWallet } from '../../shared/wc-local.ts';
 import { DemoWalletCapabilities } from '../../shared/wallet-capabilities.ts';
-import { ErcXIpldxWallet } from '@ipldx/sdk/evm';
+import { ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 import {
   demoConfig, DEMO_EVM_METHODS, DEMO_PERMISSIONS, publicDemoConfig,
 } from '../../shared/config.ts';
@@ -28,7 +28,7 @@ import {
   walletConnect,
   lightTheme,
   web,
-} from '@ipldx/sdk';
+} from '@dapp-connect/sdk';
 
 const relay = demoConfig.nostrRelayUrl;
 const relayPolicy = new RelayPolicy({ allowLocalhost: true, unknown: 'warn' });
@@ -39,7 +39,7 @@ const qrLogo = `data:image/svg+xml,${encodeURIComponent(
   '</svg>',
 )}`;
 const capabilities = [...DEMO_PERMISSIONS];
-const prefs = web('ipldx-demo');
+const prefs = web('dapp-connect-demo');
 const sessions = persist<SavedWallet>(prefs, 'wallet-session', 1);
 const themeButton = document.querySelector<HTMLButtonElement>('#theme')!;
 const connectButton = document.querySelector<HTMLButtonElement>('#connect')!;
@@ -71,7 +71,7 @@ let currentKeyHex: string | undefined;
 let currentUri: string | undefined;
 let pendingUri: string | undefined;
 let disconnectActive: (() => Promise<void>) | undefined;
-let ercXEndpoint: ErcXIpldxWallet | undefined;
+let ercXEndpoint: ErcXDappConnectWallet | undefined;
 type ProviderMode = 'read+sign' | 'signing-only';
 const SIGNING_ONLY_METHODS = [
   'eth_sendTransaction', 'personal_sign', 'eth_signTypedData_v4',
@@ -203,7 +203,7 @@ function setErcXView(
 }
 
 async function refreshErcXSelection(
-  endpoint: ErcXIpldxWallet,
+  endpoint: ErcXDappConnectWallet,
   direction: 'initiator' | 'responder',
 ): Promise<void> {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -355,9 +355,9 @@ function connectModal(): ConnectModal {
     account: () => account.address,
     capabilities: walletCapabilities,
   });
-  let ercEndpoint: ErcXIpldxWallet | undefined;
-  const createErcEndpoint = (profile: 'dapp' | 'whisper'): ErcXIpldxWallet => {
-    const endpoint = new ErcXIpldxWallet({
+  let ercEndpoint: ErcXDappConnectWallet | undefined;
+  const createErcEndpoint = (profile: 'dapp' | 'whisper'): ErcXDappConnectWallet => {
+    const endpoint = new ErcXDappConnectWallet({
       relays: [relay], profile, chainId: demoConfig.chainNumber, origin: location.origin,
       envelope: demoConfig.ercxEnvelope,
       retention: demoConfig.ercxRetention,
@@ -396,7 +396,7 @@ function connectModal(): ConnectModal {
     }),
     invite(createWalletPeer),
     walletConnect(wcProvider, {
-      metadata: { name: 'Ipldx wallet demo', url: location.origin },
+      metadata: { name: 'Dapp Connect wallet demo', url: location.origin },
       relayUrl: demoConfig.walletConnectRelayUrl,
       ...(demoConfig.walletConnectProjectId ? { projectId: demoConfig.walletConnectProjectId } : {}),
       chains: [demoConfig.caipChainId],

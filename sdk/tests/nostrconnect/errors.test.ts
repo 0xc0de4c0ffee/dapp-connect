@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ConnectionRpc, Nip46Error, RemoteSigner, createNostrConnectUri, generateSecretKey, getPublicKey, parseConnectionPointer, type Nip46ErrorCode } from '@ipldx/sdk/nostrconnect';
+import { ConnectionRpc, Nip46Error, RemoteSigner, createNostrConnectUri, generateSecretKey, getPublicKey, parseConnectionPointer, type Nip46ErrorCode } from '@dapp-connect/sdk/nostrconnect';
 import { TestChannel } from '../support/channel.ts';
 
 const relays = ['wss://relay.example'];

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { Rpc } from '@ipldx/sdk';
-import { type EvmCall } from '@ipldx/sdk/evm';
-import { DebugRecorder } from 'ipldx/shared';
+import { Rpc } from '@dapp-connect/sdk';
+import { type EvmCall } from '@dapp-connect/sdk/evm';
+import { DebugRecorder } from 'dapp-connect/shared';
 
 const call: EvmCall = {
   contract: '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb',

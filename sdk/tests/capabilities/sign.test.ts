@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Sign, SIGN_METHODS } from '@ipldx/sdk/capabilities';
+import { Sign, SIGN_METHODS } from '@dapp-connect/sdk/capabilities';
 
 test('sign helpers validate and send capability requests', async () => {
   const calls: unknown[] = [];

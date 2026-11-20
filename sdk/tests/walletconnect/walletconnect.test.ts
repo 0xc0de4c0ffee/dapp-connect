@@ -7,9 +7,9 @@ import {
   hashKey as sdkHashKey,
   parseUri as sdkParseUri,
 } from '@walletconnect/utils';
-import { Ipldx } from '@ipldx/sdk/evm';
-import { IpldxWallet } from '@ipldx/sdk/evm';
-import { createBunkerUri, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { DappConnect } from '@dapp-connect/sdk/evm';
+import { DappConnectWallet } from '@dapp-connect/sdk/evm';
+import { createBunkerUri, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 import { TestBus } from '../support/bus.ts';
 import {
   WalletConnect,
@@ -25,18 +25,18 @@ import {
   parseWcUri,
   wcRequest,
   wcTopic,
-} from '@ipldx/sdk/walletconnect';
+} from '@dapp-connect/sdk/walletconnect';
 import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
 import { generateSecretKey, getPublicKey } from 'nostr-tools';
 
-describe('Ipldx over Nostr Connect', () => {
+describe('DappConnect over Nostr Connect', () => {
   test('connects through bunker and carries validated Ethereum provider requests', async () => {
     const bus = new TestBus();
     const relays = ['wss://relay.example'];
     const clientKey = generateSecretKey();
     const signerKey = generateSecretKey();
     const pointer = parseConnectionPointer(createBunkerUri({ remoteSignerSecretKey: signerKey, relays }));
-    const wallet = new IpldxWallet({
+    const wallet = new DappConnectWallet({
       secretKey: signerKey, channel: bus.endpoint(getPublicKey(signerKey)), relays,
     });
     const address = '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb';
@@ -55,7 +55,7 @@ describe('Ipldx over Nostr Connect', () => {
     });
     await wallet.accept(pointer);
 
-    const dapp = new Ipldx({
+    const dapp = new DappConnect({
       secretKey: clientKey,
       channel: bus.endpoint(getPublicKey(clientKey)),
       permissions: [
@@ -92,11 +92,11 @@ describe('Ipldx over Nostr Connect', () => {
     const signerKey = generateSecretKey();
     const clientKey = generateSecretKey();
     const pointer = parseConnectionPointer(createBunkerUri({ remoteSignerSecretKey: signerKey, relays }));
-    const wallet = new IpldxWallet({
+    const wallet = new DappConnectWallet({
       secretKey: signerKey, channel: bus.endpoint(getPublicKey(signerKey)), relays,
     });
     await wallet.accept(pointer);
-    const dapp = new Ipldx({
+    const dapp = new DappConnect({
       secretKey: clientKey, channel: bus.endpoint(getPublicKey(clientKey)),
     });
     await dapp.connect(pointer);
@@ -219,7 +219,7 @@ describe('WalletConnect compatibility', () => {
 });
 
 test('WalletConnect rejects oversized envelopes before decoding', async () => {
-  const { decodeWcEnvelope } = await import('@ipldx/sdk/walletconnect');
+  const { decodeWcEnvelope } = await import('@dapp-connect/sdk/walletconnect');
   expect(() => decodeWcEnvelope('A'.repeat(3_000_000), '11'.repeat(32)))
     .toThrow('too large');
 });

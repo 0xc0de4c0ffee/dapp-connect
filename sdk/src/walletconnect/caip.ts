@@ -1,7 +1,7 @@
 const CAIP2 = /^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$/;
 const CAIP10_ADDRESS = /^[-.%a-zA-Z0-9]{1,128}$/;
 
-/** WalletConnect-owned CAIP session identifiers. Ipldx uses EIP-155 hex. */
+/** WalletConnect-owned CAIP session identifiers. DappConnect uses EIP-155 hex. */
 export function parseCaip2(chainId: string): { namespace: string; reference: string } {
   if (!CAIP2.test(chainId)) throw new Error('CAIP-2 chain ID is invalid');
   const [namespace, reference] = chainId.split(':');

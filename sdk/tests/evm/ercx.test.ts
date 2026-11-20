@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ercXEvmHandler } from '@ipldx/sdk/evm';
+import { ercXEvmHandler } from '@dapp-connect/sdk/evm';
 
 test('ERC-X EVM wrapper accepts methods without params', async () => {
   const handler = ercXEvmHandler((params, context) => {

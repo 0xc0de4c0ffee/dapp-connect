@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startNostrRelay } from '../../../relay/nostr/relay.ts';
-import { NostrConnectClient, RemoteSigner, createBunkerUri, generateSecretKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
+import { NostrConnectClient, RemoteSigner, createBunkerUri, generateSecretKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
 
 test('live local relay: direct pairing exposes diagnostics', async () => {
   const relay = startNostrRelay({ port: 0 });

@@ -6,8 +6,8 @@ Status: alpha. Normative for standard NIP-46. ERC-X lives separately in
 ## 1. Scope
 
 Nostr Connect (NIP-46) client and remote-signer pairing, transport, and RPC. This
-module MUST NOT import domain libs; it uses only declared `ipldx/shared`,
-`ipldx/pool`, and `ipldx/relay-info` subpaths. It MUST NOT accept ERC-X
+module MUST NOT import domain libs; it uses only declared `dapp-connect/shared`,
+`dapp-connect/pool`, and `dapp-connect/relay-info` subpaths. It MUST NOT accept ERC-X
 connector links or add a compatibility fallback.
 
 Modules: `protocol.ts` (wire types/parsers/pointers), `endpoint.ts` (generic
@@ -78,7 +78,7 @@ metadata, and approval policy belong to the SDK/application layer.
 
 ## 5. Limits
 
-- RPC JSON 64 KiB and 16 KiB param defaults; the Ipldx EVM facades raise both
+- RPC JSON 64 KiB and 16 KiB param defaults; the Dapp Connect EVM facades raise both
   to 1 MiB because one param carries the JSON request. Configurable 30 s request
   timeout covering relay readiness and response, ≤16 params, ≤128-byte method.
 - `NostrConnection` caps encrypted event content at 2× its configured JSON limit

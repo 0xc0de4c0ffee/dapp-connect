@@ -4,12 +4,12 @@ import {
   WalletConnectRelayClient,
   type RelaySubscription,
 } from '../../../relay/walletconnect/client.ts';
-import { WalletConnectSession, type WcMetadata } from '@ipldx/sdk/walletconnect';
-import { decodeWcEnvelope, encodeWcEnvelope } from '@ipldx/sdk/walletconnect';
+import { WalletConnectSession, type WcMetadata } from '@dapp-connect/sdk/walletconnect';
+import { decodeWcEnvelope, encodeWcEnvelope } from '@dapp-connect/sdk/walletconnect';
 import {
   LOCAL_WC_DAPP_KEY_PAIR,
   LOCAL_WC_WALLET_KEY_PAIR,
-} from '@ipldx/sdk/walletconnect';
+} from '@dapp-connect/sdk/walletconnect';
 
 const metadata: WcMetadata = {
   name: 'Live dapp', description: 'Local test', url: 'https://example.com', icons: [],

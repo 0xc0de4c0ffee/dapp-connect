@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { finalizeEvent, generateSecretKey, getEventHash, getPublicKey, nip44 } from 'nostr-tools';
 import type { SimplePool } from 'nostr-tools/pool';
-import { ErcXTransport } from 'ipldx/ercx';
+import { ErcXTransport } from 'dapp-connect/ercx';
 import { outerExpiration } from '../../src/ercx/envelope.ts';
 import { capturePool } from '../support/pool.ts';
 

@@ -5,17 +5,17 @@ import {
   type WcMetadata,
   type WcProposalNamespaces,
   type WcSessionNamespaces,
-} from '@ipldx/sdk/walletconnect';
+} from '@dapp-connect/sdk/walletconnect';
 import {
   deriveWcSymKey,
   encodeWcEnvelope,
   generateWcKeyPair,
-} from '@ipldx/sdk/walletconnect';
+} from '@dapp-connect/sdk/walletconnect';
 import {
   LOCAL_WC_DAPP_KEY_PAIR,
   LOCAL_WC_WALLET_KEY_PAIR,
-} from '@ipldx/sdk/walletconnect';
-import { DebugRecorder, type DebugHandler } from 'ipldx/shared';
+} from '@dapp-connect/sdk/walletconnect';
+import { DebugRecorder, type DebugHandler } from 'dapp-connect/shared';
 
 const address = '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb';
 const expiry = Math.floor(Date.now() / 1_000) + 3_600;

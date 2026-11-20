@@ -1,7 +1,7 @@
 import { generateSecretKey } from 'nostr-tools';
-import type { DebugHandler } from 'ipldx/shared';
-import type { NostrAuthSigner } from 'ipldx/shared';
-import { randomId } from 'ipldx/shared';
+import type { DebugHandler } from 'dapp-connect/shared';
+import type { NostrAuthSigner } from 'dapp-connect/shared';
+import { randomId } from 'dapp-connect/shared';
 import type {
   ClientMetadata, ConnectionPointer, ConnectionState,
 } from './protocol.ts';

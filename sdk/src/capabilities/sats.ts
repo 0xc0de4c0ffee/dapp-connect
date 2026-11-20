@@ -1,8 +1,8 @@
-import type { Requester } from 'ipldx/shared';
+import type { Requester } from 'dapp-connect/shared';
 
 /**
  * `pay.*` capability namespace for sats/payment requests.
- * This is an Ipldx application capability, not NIP-47/NWC wire format.
+ * This is an DappConnect application capability, not NIP-47/NWC wire format.
  */
 export const PAY_METHODS = ['pay.request', 'pay.status'] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];

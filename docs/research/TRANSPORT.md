@@ -66,8 +66,9 @@ bearer material. None of this is a v1 wire or URI grammar.
 ## Envelope and relay routing
 
 All modes use one recipient `p` tag: NIP-59 `21059` (ephemeral), NIP-59 `1059`
-plus one NIP-40 expiration (stored catch-up), or direct NIP-44 `24133`.
-A `route` parameter is rejected.
+plus one NIP-40 expiration (stored catch-up), or direct kind `24133` encrypted
+with NIP-44. NIP-44 does not define the kind, expiry, storage, or relay auth;
+those come from NIP-59/40/42. A `route` parameter is rejected.
 
 | Mode | Relay sees | Retention |
 |---|---|---|
@@ -80,7 +81,7 @@ behind a fresh wrapper; NIP-42 can still expose the authenticated subscriber.
 Neither mode hides IP, relay choice, timing, or size. Reconnect changes `p` but
 leaves those linkable.
 
-Use positive retention only for short catch-up; do not treat direct NIP-44 as a
+Use positive retention only for short catch-up; do not treat the direct mode as a
 privacy upgrade.
 
 ## `whisper://`

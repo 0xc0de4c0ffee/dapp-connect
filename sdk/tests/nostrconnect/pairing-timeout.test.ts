@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ConnectionRpc, createNostrConnectUri, generateSecretKey, getPublicKey, NostrConnectClient, parseConnectionPointer, RemoteSigner } from '@ipldx/sdk/nostrconnect';
+import { ConnectionRpc, createNostrConnectUri, generateSecretKey, getPublicKey, NostrConnectClient, parseConnectionPointer, RemoteSigner } from '@dapp-connect/sdk/nostrconnect';
 import { TestChannel } from '../support/channel.ts';
 
 const relays = ['wss://relay.example'];

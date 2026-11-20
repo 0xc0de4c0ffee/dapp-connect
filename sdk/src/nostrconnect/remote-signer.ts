@@ -2,8 +2,8 @@ import { ConnectionRpc, type Nip46Handler } from './rpc.ts';
 import { Nip46Endpoint, type Nip46EndpointOptions } from './endpoint.ts';
 import { pairingTimeout } from './options.ts';
 import { Nip46Error } from './errors.ts';
-import { emitDebug } from 'ipldx/shared';
-import { randomId } from 'ipldx/shared';
+import { emitDebug } from 'dapp-connect/shared';
+import { randomId } from 'dapp-connect/shared';
 import {
   parseMetadata,
   parseRequest,

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { cidBase32, createCid } from '@ipldx/sdk/ipld';
-import { ManifestBlockLoader, type ManifestRoot } from '@ipldx/sdk/manifest';
+import { cidBase32, createCid } from '@dapp-connect/sdk/ipld';
+import { ManifestBlockLoader, type ManifestRoot } from '@dapp-connect/sdk/manifest';
 
 const abiBytes = new TextEncoder().encode('{"abi":[]}');
 const iconBytes = new Uint8Array([1, 2, 3, 4]);

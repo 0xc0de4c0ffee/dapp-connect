@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { cidBase32, createCid } from '@ipldx/sdk/ipld';
+import { cidBase32, createCid } from '@dapp-connect/sdk/ipld';
 import {
   MANIFEST_LLM_WARNING,
   MANIFEST_PRESENTATION_WARNING,
   buildManifestPresentation,
   type ManifestRoot,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 const abiBytes = new TextEncoder().encode('{"abi":[]}');
 const clearBytes = new TextEncoder().encode('{"context":{}}');

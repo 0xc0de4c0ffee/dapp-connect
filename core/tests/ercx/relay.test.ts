@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey } from 'nostr-tools';
-import { ErcXSession, ErcXTransport } from 'ipldx/ercx';
+import { ErcXSession, ErcXTransport } from 'dapp-connect/ercx';
 import { startNostrRelay } from '../../../relay/nostr/relay.ts';
 
 test('ERC-X sessions connect and request over a local relay', async () => {

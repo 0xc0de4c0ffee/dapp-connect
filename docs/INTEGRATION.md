@@ -1,8 +1,8 @@
 # Integration Specification
 
-Status: application integration for the current `ipldx` and `@ipldx/sdk`
+Status: application integration for the current `dapp-connect` and `@dapp-connect/sdk`
 entrypoints. The target [Dapp Connect `connect=v1`](DAPP-CONNECT.md) draft is
-not fully implemented: `ipldx/ercx` now accepts `dapp://` and `whisper://` as
+not fully implemented: `dapp-connect/ercx` now accepts `dapp://` and `whisper://` as
 explicit profiles with invite-fixed envelopes and pairing confirmation.
 `web3://` remains the separate SDK default for legacy applications and does
 not become a draft URI by reinterpretation. Standard NIP-46, ERC-X core, and
@@ -19,28 +19,28 @@ without a `waitForSession()` caller; do not reuse the claimed invitation secret.
 
 | URI | Parser | Transport / Session | Wire |
 |---|---|---|---|
-| `bunker://…`, `nostrconnect://…` | `parseConnectionPointer` (`@ipldx/sdk/nostrconnect`) | `NostrConnection` + `Ipldx` / `IpldxWallet` | Direct kind `24133` |
-| `dapp://…?connect=v1`, `whisper://…?connect=v1`; legacy `web3://…?connect=v1` | `parseErcXConnectorUri` (`ipldx/ercx`) | `ErcXTransport` + `ErcXIpldx` / `ErcXIpldxWallet` | Invite-fixed NIP-59 (`21059`/`1059`) or direct `24133` |
-| `wc:…@2?…` | `parseWcUri` (`@ipldx/sdk/walletconnect`) | `WalletConnectSession` | WC type 0/1 envelope |
+| `bunker://…`, `nostrconnect://…` | `parseConnectionPointer` (`@dapp-connect/sdk/nostrconnect`) | `NostrConnection` + `DappConnect` / `DappConnectWallet` | Direct kind `24133` |
+| `dapp://…?connect=v1`, `whisper://…?connect=v1`; legacy `web3://…?connect=v1` | `parseErcXConnectorUri` (`dapp-connect/ercx`) | `ErcXTransport` + `ErcXDappConnect` / `ErcXDappConnectWallet` | Invite-fixed NIP-59 (`21059`/`1059`) or direct `24133` |
+| `wc:…@2?…` | `parseWcUri` (`@dapp-connect/sdk/walletconnect`) | `WalletConnectSession` | WC type 0/1 envelope |
 
 A failed parse or handshake MUST surface an error and MUST NOT retry with
 another parser or envelope mode.
 
-## 2. Standard NIP-46 (`@ipldx/sdk/nostrconnect`, `@ipldx/sdk/evm`)
+## 2. Standard NIP-46 (`@dapp-connect/sdk/nostrconnect`, `@dapp-connect/sdk/evm`)
 
 Use the same transport secret key for a side's `NostrConnection` and its
-`Ipldx` / `IpldxWallet` instance. Keep account signing keys inside handlers.
+`DappConnect` / `DappConnectWallet` instance. Keep account signing keys inside handlers.
 
 ```ts
-import { NostrConnection, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
-import { Ipldx, IpldxWallet } from '@ipldx/sdk/evm';
+import { NostrConnection, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
+import { DappConnect, DappConnectWallet } from '@dapp-connect/sdk/evm';
 
 const signerTransport = new NostrConnection({
   secretKey: signerTransportKey,
   relays,
   relayInfo: true,
 });
-const wallet = new IpldxWallet({
+const wallet = new DappConnectWallet({
   secretKey: signerTransportKey,
   channel: signerTransport,
   relays,
@@ -54,7 +54,7 @@ wallet.handleEvm('eth_accounts', () => [accountAddress]);
 await wallet.accept(parseConnectionPointer(uri));
 
 const clientTransport = new NostrConnection({ secretKey: clientTransportKey, relays });
-const dapp = new Ipldx({
+const dapp = new DappConnect({
   secretKey: clientTransportKey,
   channel: clientTransport,
   permissions: ['eth_chainId', 'eth_accounts'],
@@ -67,21 +67,21 @@ await dapp.connect(parseConnectionPointer(uri));
   approval is required; finish with `wallet.respond(id, result)`.
 - Branch on `error instanceof Nip46Error` and `error.code` for protocol errors.
 
-## 3. Current ERC-X core (`ipldx/ercx`, `@ipldx/sdk/evm`)
+## 3. Current ERC-X core (`dapp-connect/ercx`, `@dapp-connect/sdk/evm`)
 
 This section composes the current implementation. The example explicitly uses
 legacy `web3`; the profile-specific differences below also cover `dapp` and
 `whisper`. It is not a second wire specification.
 
-`ErcXIpldx` (default role `'dapp'`) and `ErcXIpldxWallet` (default role
+`ErcXDappConnect` (default role `'dapp'`) and `ErcXDappConnectWallet` (default role
 `'wallet'`) expose an identical symmetric API over `ErcXTransport` and
 `ErcXSession`.
 
 ```ts
-import { ErcXIpldx, ErcXIpldxWallet } from '@ipldx/sdk/evm';
+import { ErcXDappConnect, ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 
 let activeChainId = 1;
-const dapp = new ErcXIpldx({
+const dapp = new ErcXDappConnect({
   relays,
   profile: 'web3',          // legacy default; use 'dapp' or 'whisper' for draft profiles
   chainId: 1,
@@ -101,7 +101,7 @@ const invite = await dapp.createInvite({
   expiry: Math.floor(Date.now() / 1000) + 300,
 });
 
-const wallet = new ErcXIpldxWallet({
+const wallet = new ErcXDappConnectWallet({
   relays,
   chainId: 1,
   providerChainId: () => activeChainId,
@@ -167,7 +167,7 @@ field are alpha names; they do not describe an ERC-X payment or manifest.
   transport key, updates the `RelayScope` NIP-42 identity, confirms with
   `session_ping` within 5 s, and preserves method selections.
 
-## 4. Decentralized Application Manifest and ENSv2 (`@ipldx/sdk/manifest`, `@ipldx/sdk/ens`)
+## 4. Decentralized Application Manifest and ENSv2 (`@dapp-connect/sdk/manifest`, `@dapp-connect/sdk/ens`)
 
 Manifest discovery and verification run in the SDK outside transport. The
 DAG-CBOR dapp manifest is independent of the SDK EVM connector's
@@ -205,8 +205,8 @@ and check chain, address, method, and approval before programmatic calls.
 ```ts
 import { createPublicClient, http } from 'viem';
 import { mainnet } from 'viem/chains';
-import { parseErcXConnectorUri } from 'ipldx/ercx';
-import { EnsResolver, EnsResolverCache } from '@ipldx/sdk/ens';
+import { parseErcXConnectorUri } from 'dapp-connect/ercx';
+import { EnsResolver, EnsResolverCache } from '@dapp-connect/sdk/ens';
 import {
   ManifestBlockLoader,
   buildManifestPresentation,
@@ -215,7 +215,7 @@ import {
   fetchManifest,
   verifyManifestSignatures,
   manifestRootCid,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 const parsed = parseErcXConnectorUri(invite);
 const ensClient = createPublicClient({ chain: mainnet, transport: http(rpcUrl) });
@@ -262,14 +262,14 @@ const presentation = buildManifestPresentation(fetched.root, { loadedBlocks: [] 
   subscription `EOSE` before publishing handshakes or requests; never insert
   fixed sleeps.
 - **Diagnostics:** Pass `debug: recorder.handler` (`DebugRecorder` from
-  `ipldx/shared`) only when troubleshooting or testing. Diagnostics never
+  `dapp-connect/shared`) only when troubleshooting or testing. Diagnostics never
   include plaintext payloads, keys, secrets, addresses, or WC topics.
 
 ## 6. SDK UI and local operations
 
-`ipldx` exports Dapp Connect transport and relay primitives through `./ercx`,
+`dapp-connect` exports Dapp Connect transport and relay primitives through `./ercx`,
 `./pool`, `./relay-info`, and `./shared`; it never imports the SDK.
-`@ipldx/sdk` exports application and
+`@dapp-connect/sdk` exports application and
 optional protocol modules through `./evm`, `./manifest`, `./ipld`,
 `./connectors`, `./ui`, `./capabilities`, `./ens`, `./identity`, `./catalog`,
 `./relays`, `./state`, `./nostrconnect`, and `./walletconnect`. See

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { memory, persist } from '@ipldx/sdk';
+import { memory, persist } from '@dapp-connect/sdk';
 
 describe('SDK state helpers', () => {
   test('stores preferences without owning keys or sessions', () => {

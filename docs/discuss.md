@@ -21,7 +21,7 @@ direction; the wallet still decides account access and approvals.
 The `dapp` profile carries Ethereum provider requests and events; `whisper`
 allows application-defined methods. For short-lived delivery, NIP-59
 uses ephemeral kind `21059`, or stored kind `1059` with NIP-40 expiration
-for `1..300` seconds. Direct NIP-44 uses kind `24133` with retention `0`.
+for `1..300` seconds. Direct NIP-44 encryption is carried in NIP-46 kind `24133` at retention `0`.
 The invitation selects the envelope from the first event.
 
 **Draft:** [Pairwise Sessions over Nostr Relays](DAPP-CONNECT.md).

@@ -1,7 +1,7 @@
 import {
   parseConnectionPointer, type ConnectionPointer, type NostrConnectPeer,
-} from '@ipldx/sdk/nostrconnect';
-import { isErcXConnectorUri } from 'ipldx/ercx';
+} from '@dapp-connect/sdk/nostrconnect';
+import { isErcXConnectorUri } from 'dapp-connect/ercx';
 import type { Wallet } from '../contracts.ts';
 import { getPeer, type PeerSource, type WalletOption } from './base.ts';
 

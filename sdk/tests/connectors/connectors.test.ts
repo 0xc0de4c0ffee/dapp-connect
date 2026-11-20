@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { generateSecretKey, getPublicKey } from 'nostr-tools';
-import { NostrConnectPeer, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
-import { createErcXConnectorUri } from 'ipldx/ercx';
-import type { ErcXEndpoint } from '@ipldx/sdk/evm';
+import { NostrConnectPeer, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
+import { createErcXConnectorUri } from 'dapp-connect/ercx';
+import type { ErcXEndpoint } from '@dapp-connect/sdk/evm';
 import {
   auto, ercx, ercxWalletInvite, group, link, qr,
   walletConnect as walletConnectOption, type WalletConnectAdapter,
-} from '@ipldx/sdk';
+} from '@dapp-connect/sdk';
 
 const metadata = {
   name: 'Example', url: 'https://example.com/', image: 'https://example.com/icon.png',

@@ -1,5 +1,5 @@
-import { assertEvmChainId, ERC_X_MAX_RETENTION_SECONDS, normalizeErcXManifest } from 'ipldx';
-import { isGweiName, isWeiName } from '@ipldx/sdk/identity';
+import { assertEvmChainId, ERC_X_MAX_RETENTION_SECONDS, normalizeErcXManifest } from 'dapp-connect';
+import { isGweiName, isWeiName } from '@dapp-connect/sdk/identity';
 
 export const DEMO_EVM_METHODS = Object.freeze([
   'eth_chainId',

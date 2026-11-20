@@ -227,7 +227,7 @@ export function startWalletConnectRelay(options: WalletConnectRelayOptions = {})
     hostname,
     fetch(request, server) {
       if (server.upgrade(request, { data: { subscriptions: new Map() } })) return;
-      return new Response('Ipldx local WalletConnect relay\n', {
+      return new Response('DappConnect local WalletConnect relay\n', {
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       });
     },

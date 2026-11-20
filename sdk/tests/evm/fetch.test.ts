@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { fetchAbi, fetchDescriptor, fetchManifest } from '@ipldx/sdk/evm';
-import type { EvmAccessManifest } from '@ipldx/sdk/evm';
-import { createCid } from '@ipldx/sdk/ipld';
+import { fetchAbi, fetchDescriptor, fetchManifest } from '@dapp-connect/sdk/evm';
+import type { EvmAccessManifest } from '@dapp-connect/sdk/evm';
+import { createCid } from '@dapp-connect/sdk/ipld';
 
 const encode = new TextEncoder();
 const exchange = (bytes: Uint8Array) => ({ requestBlock: async () => bytes });

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { NostrConnectionOptions, RelayDiagnostic } from '@ipldx/sdk/nostrconnect';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
+import type { NostrConnectionOptions, RelayDiagnostic } from '@dapp-connect/sdk/nostrconnect';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
 import { generateSecretKey } from 'nostr-tools';
-import { RelayPool } from 'ipldx/pool';
+import { RelayPool } from 'dapp-connect/pool';
 
 test('replacement NIP-46 entrypoint exposes transport option types', () => {
   const options: NostrConnectionOptions = {

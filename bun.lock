@@ -3,16 +3,16 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "ipldx-workspace",
+      "name": "dapp-connect-workspace",
       "devDependencies": {
-        "@ipldx/sdk": "workspace:*",
+        "@dapp-connect/sdk": "workspace:*",
         "@noble/curves": "^2.4.0",
         "@noble/hashes": "2.4.0",
         "@playwright/test": "^1.64.1",
         "@types/bun": "^1.3.0",
         "@walletconnect/core": "2.26.0",
         "@walletconnect/utils": "^2.26.0",
-        "ipldx": "workspace:*",
+        "dapp-connect": "workspace:*",
         "mermaid": "^12.3.0",
         "nostr-tools": "2.25.2",
         "typescript": "^5.9.3",
@@ -20,7 +20,7 @@
       },
     },
     "core": {
-      "name": "ipldx",
+      "name": "dapp-connect",
       "version": "0.0.0",
       "dependencies": {
         "@noble/hashes": "2.4.0",
@@ -28,13 +28,13 @@
       },
     },
     "sdk": {
-      "name": "@ipldx/sdk",
+      "name": "@dapp-connect/sdk",
       "version": "0.0.0",
       "dependencies": {
         "@noble/ciphers": "^2.4.0",
         "@noble/curves": "^2.4.0",
         "@noble/hashes": "2.4.0",
-        "ipldx": "0.0.0",
+        "dapp-connect": "0.0.0",
         "nostr-tools": "2.25.2",
         "qr": "0.7.2",
         "viem": "2.57.8",
@@ -114,7 +114,7 @@
 
     "@iconify/utils": ["@iconify/utils@3.1.7", "", { "dependencies": { "@antfu/install-pkg": "^2.0.1", "@iconify/types": "^2.0.0", "import-meta-resolve": "^4.2.0" } }, "sha512-JZHlwdID+dy+lTgbYC8NEC4zeugqeYsc6jewvzb4c58kHauJn+X7rNwQjxz5p2qSjqaEeQoLkCIQ9v/H4PK0/w=="],
 
-    "@ipldx/sdk": ["@ipldx/sdk@workspace:sdk"],
+    "@dapp-connect/sdk": ["@dapp-connect/sdk@workspace:sdk"],
 
     "@mermaid-js/parser": ["@mermaid-js/parser@2.0.1", "", { "dependencies": { "@chevrotain/types": "~13.2.0" } }, "sha512-j37dj/h6p6pots1L7pLPPNuABEEu9WP4OYg9pW1g+nYG331j0+3canE9OagtYdytYvdSAMG+2fKU5cxep6LgjA=="],
 
@@ -428,7 +428,7 @@
 
     "internmap": ["internmap@2.0.3", "", {}, "sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg=="],
 
-    "ipldx": ["ipldx@workspace:core"],
+    "dapp-connect": ["dapp-connect@workspace:core"],
 
     "iron-webcrypto": ["iron-webcrypto@1.2.1", "", {}, "sha512-feOM6FaSr6rEABp/eDfVseKyTMDt+KGpeB35SkVn9Tyn0CqvVsY3EwI0v5i8nMHyJnzCIQf7nsy3p41TPkJZhg=="],
 

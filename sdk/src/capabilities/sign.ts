@@ -1,4 +1,4 @@
-import type { Requester } from 'ipldx/shared';
+import type { Requester } from 'dapp-connect/shared';
 
 /**
  * `sign.*` capability namespace. Handlers/approval live in wallets/apps; this

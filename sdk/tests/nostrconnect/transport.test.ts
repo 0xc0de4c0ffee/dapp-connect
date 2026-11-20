@@ -1,9 +1,9 @@
 import { expect, jest, test } from 'bun:test';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip44 } from 'nostr-tools';
 import { SimplePool } from 'nostr-tools/pool';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
-import { DebugRecorder } from 'ipldx/shared';
-import { RelayPool } from 'ipldx/pool';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
+import { DebugRecorder } from 'dapp-connect/shared';
+import { RelayPool } from 'dapp-connect/pool';
 import { capturePool } from '../support/pool.ts';
 
 test('validates and normalizes transport relay lists', () => {

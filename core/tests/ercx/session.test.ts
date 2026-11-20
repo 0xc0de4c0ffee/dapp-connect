@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey, getPublicKey } from 'nostr-tools';
-import type { ConnectionChannel } from 'ipldx/shared';
+import type { ConnectionChannel } from 'dapp-connect/shared';
 import {
   ERC_X_MAX_PADDING_BYTES, ErcXSession, createErcXConnectorUri, encodeBase64Url,
-} from 'ipldx/ercx';
+} from 'dapp-connect/ercx';
 
 class Channel implements ConnectionChannel {
   publicKey: string;

@@ -1,4 +1,4 @@
-import { emitDebug, type DebugHandler, type Requester } from 'ipldx/shared';
+import { emitDebug, type DebugHandler, type Requester } from 'dapp-connect/shared';
 import {
   BLOCK_BYTES, BlockStore, chunkPayload, MAX_BLOCK_BYTES, parseRef, type PayloadRef,
 } from './blocks.ts';

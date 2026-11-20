@@ -1,4 +1,4 @@
-import { assertEvmChainId, type Requester } from 'ipldx/shared';
+import { assertEvmChainId, type Requester } from 'dapp-connect/shared';
 import { parseCid } from '../ipld/cid.ts';
 import { argsHash, encodeFunctionCall } from './abi.ts';
 import {

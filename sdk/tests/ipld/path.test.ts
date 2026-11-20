@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { BlockStore, DAG_CBOR_CODEC, createCid } from '@ipldx/sdk/ipld';
-import { decodeDagCbor, type DagValue } from '@ipldx/sdk/ipld';
-import { resolvePath } from '@ipldx/sdk/ipld';
+import { BlockStore, DAG_CBOR_CODEC, createCid } from '@dapp-connect/sdk/ipld';
+import { decodeDagCbor, type DagValue } from '@dapp-connect/sdk/ipld';
+import { resolvePath } from '@dapp-connect/sdk/ipld';
 
 const utf8 = new TextEncoder();
 

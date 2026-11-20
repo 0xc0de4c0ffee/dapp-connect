@@ -1,4 +1,4 @@
-import type { ConnectionChannel } from 'ipldx';
+import type { ConnectionChannel } from 'dapp-connect';
 
 /** In-memory connection channel used by core unit tests. */
 export class TestChannel implements ConnectionChannel {

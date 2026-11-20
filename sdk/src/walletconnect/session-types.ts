@@ -1,4 +1,4 @@
-import type { DebugHandler } from 'ipldx/shared';
+import type { DebugHandler } from 'dapp-connect/shared';
 import type { WcKeyPair } from './crypto.ts';
 import type { WcRelay } from './uri.ts';
 import type { WcSessionRequestParams } from './rpc.ts';

@@ -1,15 +1,15 @@
 import { finalizeEvent, generateSecretKey, getPublicKey, nip44, verifyEvent, type Event } from 'nostr-tools';
 import { NostrConnect as NOSTR_CONNECT } from 'nostr-tools/kinds';
 import { SimplePool } from 'nostr-tools/pool';
-import { emitDebug, type DebugHandler } from 'ipldx/shared';
+import { emitDebug, type DebugHandler } from 'dapp-connect/shared';
 import {
   HEX_32, type ConnectionChannel, type NostrAuthSigner,
-} from 'ipldx/shared';
-import { randomId, utf8Chars, utf8Size } from 'ipldx/shared';
+} from 'dapp-connect/shared';
+import { randomId, utf8Chars, utf8Size } from 'dapp-connect/shared';
 import { isExpiredEvent, relayList } from './protocol.ts';
-import { RelayPool } from 'ipldx/pool';
-import { RelayScope } from 'ipldx/pool';
-import { fetchRelayInfo } from 'ipldx/relay-info';
+import { RelayPool } from 'dapp-connect/pool';
+import { RelayScope } from 'dapp-connect/pool';
+import { fetchRelayInfo } from 'dapp-connect/relay-info';
 
 const DEFAULT_MAX_JSON_BYTES = 1_048_576;
 

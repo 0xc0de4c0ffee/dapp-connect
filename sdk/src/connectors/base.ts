@@ -1,4 +1,4 @@
-import type { NostrConnectPeer } from '@ipldx/sdk/nostrconnect';
+import type { NostrConnectPeer } from '@dapp-connect/sdk/nostrconnect';
 
 export type PeerSource = NostrConnectPeer | (() => NostrConnectPeer);
 

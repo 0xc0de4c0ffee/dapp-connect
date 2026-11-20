@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { encodeArgs } from '@ipldx/sdk/evm';
-import { readEip712Domain, type Eip712DomainReader } from '@ipldx/sdk/evm';
+import { encodeArgs } from '@dapp-connect/sdk/evm';
+import { readEip712Domain, type Eip712DomainReader } from '@dapp-connect/sdk/evm';
 
 const target = '0x1111111111111111111111111111111111111111';
 const verifyingContract = '0x2222222222222222222222222222222222222222';

@@ -1,5 +1,5 @@
-import { NostrConnectClient, type NostrConnectClientOptions } from '@ipldx/sdk/nostrconnect';
-import { parseConnectionPointer, type ConnectionPointer, type ConnectionState } from '@ipldx/sdk/nostrconnect';
+import { NostrConnectClient, type NostrConnectClientOptions } from '@dapp-connect/sdk/nostrconnect';
+import { parseConnectionPointer, type ConnectionPointer, type ConnectionState } from '@dapp-connect/sdk/nostrconnect';
 import {
   assertEvmAccounts,
   assertEvmChainId,
@@ -9,7 +9,7 @@ import {
   type EvmAccounts,
   type EvmRequestArguments,
   type EvmRequester,
-} from 'ipldx/shared';
+} from 'dapp-connect/shared';
 
 export type {
   EvmAccounts,
@@ -17,22 +17,22 @@ export type {
   EvmProviderError,
   EvmRequestArguments,
   EvmRequester,
-} from 'ipldx/shared';
+} from 'dapp-connect/shared';
 
-type IpldxHandler = Parameters<NostrConnectClient['handle']>[1];
+type DappConnectHandler = Parameters<NostrConnectClient['handle']>[1];
 
-export type IpldxOptions = NostrConnectClientOptions & { role?: string };
+export type DappConnectOptions = NostrConnectClientOptions & { role?: string };
 
 /**
- * Dapp/client side of Ipldx. It composes one Nostr Connect/NIP-46 client;
+ * Dapp/client side of DappConnect. It composes one Nostr Connect/NIP-46 client;
  * the active NIP-46 connection is the session. Ethereum RPC methods are sent directly
  * as NIP-46 methods with one JSON-encoded params value.
  */
-export class Ipldx implements EvmRequester {
+export class DappConnect implements EvmRequester {
   readonly role: string;
   readonly client: NostrConnectClient;
 
-  constructor(options: IpldxOptions) {
+  constructor(options: DappConnectOptions) {
     this.role = options.role ?? 'dapp';
     this.client = new NostrConnectClient({
       ...options,
@@ -46,7 +46,7 @@ export class Ipldx implements EvmRequester {
   }
 
   /** Register an application method served by this dapp endpoint (symmetric peer). */
-  handle(method: string, handler: IpldxHandler): void {
+  handle(method: string, handler: DappConnectHandler): void {
     this.client.handle(method, handler);
   }
 

@@ -5,7 +5,7 @@ import {
   parseSecret,
   permissionList,
   relayList,
-} from '@ipldx/sdk/nostrconnect';
+} from '@dapp-connect/sdk/nostrconnect';
 
 test('shared parsers reject malformed values and bound relay lists', () => {
   expect(parseSecret('', false)).toBeUndefined();

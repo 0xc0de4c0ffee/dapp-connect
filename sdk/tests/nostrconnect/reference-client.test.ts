@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { finalizeEvent, getPublicKey, nip44, verifyEvent } from 'nostr-tools';
 import { BunkerSigner } from 'nostr-tools/nip46';
 import type { SimplePool } from 'nostr-tools/pool';
-import { type ConnectionChannel } from 'ipldx';
-import { Nip46AuthError, RemoteSigner, createBunkerUri, generateSecretKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { type ConnectionChannel } from 'dapp-connect';
+import { Nip46AuthError, RemoteSigner, createBunkerUri, generateSecretKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 
 const relays = ['wss://relay.example'];
 

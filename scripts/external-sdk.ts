@@ -1,6 +1,6 @@
-import { Ipldx, Rpc } from '@ipldx/sdk/evm';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
-import { parseConnectionPointer, type ConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { DappConnect, Rpc } from '@dapp-connect/sdk/evm';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
+import { parseConnectionPointer, type ConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 
 const uri = process.env.EXTERNAL_BUNKER_URI;
 const timeoutMs = Number(process.env.EXTERNAL_TIMEOUT_MS ?? 30_000);
@@ -38,7 +38,7 @@ if (pointer.kind === 'nostrconnect') {
 }
 
 const transport = new NostrConnection({ relays: pointer.relays });
-const sdk = new Ipldx({
+const sdk = new DappConnect({
   secretKey: transport.secretKey,
   channel: transport,
   pairingTimeoutMs: timeoutMs,

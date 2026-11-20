@@ -10,7 +10,7 @@ function prefix(namespace: string, key: string): string {
 }
 
 /** Browser localStorage adapter for UI preferences and recent wallets. */
-export function web(namespace = 'ipldx', storage: Storage = globalThis.localStorage): Store {
+export function web(namespace = 'dapp-connect', storage: Storage = globalThis.localStorage): Store {
   return {
     get<T>(key: string, fallback: T): T {
       const raw = storage.getItem(prefix(namespace, key));

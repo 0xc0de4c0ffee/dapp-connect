@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { createPublicClient, custom, decodeFunctionData, encodeFunctionResult, parseAbi, toHex, type PublicClient } from 'viem';
 import { mainnet } from 'viem/chains';
 import { namehash, normalize, packetToBytes, toCoinType } from 'viem/ens';
-import { EnsResolver, EnsResolverCache, ensCoinType, normalizeEnsName } from '@ipldx/sdk/ens';
-import { discoverManifest, manifestRootCid, type ManifestRoot } from '@ipldx/sdk/manifest';
+import { EnsResolver, EnsResolverCache, ensCoinType, normalizeEnsName } from '@dapp-connect/sdk/ens';
+import { discoverManifest, manifestRootCid, type ManifestRoot } from '@dapp-connect/sdk/manifest';
 
 const resolverAddress = '0x1234567890123456789012345678901234567890' as const;
 const account = '0x2222222222222222222222222222222222222222' as const;

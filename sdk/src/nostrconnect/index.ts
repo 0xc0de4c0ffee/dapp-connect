@@ -1,5 +1,5 @@
 export { generateSecretKey, getPublicKey } from 'nostr-tools';
-export type { ConnectionChannel } from 'ipldx/shared';
+export type { ConnectionChannel } from 'dapp-connect/shared';
 export {
   isExpiredEvent,
   parseMetadata,

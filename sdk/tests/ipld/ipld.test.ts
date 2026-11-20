@@ -14,8 +14,8 @@ import {
   serveBlocks,
   varint,
   DAG_CBOR_CODEC,
-} from '@ipldx/sdk/ipld';
-import { DebugRecorder } from 'ipldx/shared';
+} from '@dapp-connect/sdk/ipld';
+import { DebugRecorder } from 'dapp-connect/shared';
 
 const EMPTY_CID = 'k2cwueebp9wws0fnm29jatrrbqocjaivp132efhd99cd5phw2odywbit';
 const HELLO_CID = 'k2cwue9rqdypmt3thjky14z1tk9fi9f0o5w7b3ofitdewlcf87lismqs';

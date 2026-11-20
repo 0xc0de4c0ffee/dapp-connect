@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { NostrConnectClient, RemoteSigner, createBunkerUri, createNostrConnectUri, Nip46AuthError, generateSecretKey, getPublicKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { NostrConnectClient, RemoteSigner, createBunkerUri, createNostrConnectUri, Nip46AuthError, generateSecretKey, getPublicKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 import { TestBus } from '../support/bus.ts';
 
 const relays = ['wss://relay.example'];

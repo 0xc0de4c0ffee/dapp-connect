@@ -1,4 +1,4 @@
-import { emitDebug, type DebugHandler } from 'ipldx/shared';
+import { emitDebug, type DebugHandler } from 'dapp-connect/shared';
 import { parseCaip10 } from './caip.ts';
 import { WC_METHODS, type WcMethod } from './constants.ts';
 import {
@@ -57,7 +57,7 @@ export type * from './session-types.ts';
 /**
  * WalletConnect Sign session state machine. It owns WC proposal/settlement,
  * namespace, topic, key, and envelope behavior only. Relay I/O and IRN delivery are
- * supplied by the application; Ipldx is never imported here.
+ * supplied by the application; DappConnect is never imported here.
  */
 export class WalletConnectSession {
   readonly keyPair: WcKeyPair;

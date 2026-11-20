@@ -38,7 +38,7 @@ establish independent interoperability.
 ## Envelope retention
 
 No tag-only routing profile. NIP-59 uses `21059` at retention `0` or stored
-`1059` for `1..300` seconds; direct NIP-44 uses `24133` at retention `0`. The
+`1059` for `1..300` seconds; direct NIP-44-in-24133 uses retention `0`. The
 invitation fixes one mode including the first handshake. There is no fallback.
 
 ## Before submitting

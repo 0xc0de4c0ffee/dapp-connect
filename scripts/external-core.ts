@@ -1,9 +1,9 @@
 import { WalletConnectRelayClient } from '../relay/walletconnect/client.ts';
 import { Core } from '@walletconnect/core';
-import { ErcXSession, ErcXTransport, parseErcXConnectorUri } from 'ipldx';
-import { parseConnectionPointer, NostrConnectClient } from '@ipldx/sdk/nostrconnect';
-import { randomId } from 'ipldx/shared';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
+import { ErcXSession, ErcXTransport, parseErcXConnectorUri } from 'dapp-connect';
+import { parseConnectionPointer, NostrConnectClient } from '@dapp-connect/sdk/nostrconnect';
+import { randomId } from 'dapp-connect/shared';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
 
 interface CheckResult {
   check: string;
@@ -233,7 +233,7 @@ async function checkWalletConnect(): Promise<void> {
         projectId: projectId!,
         relayUrl: base,
         logger: 'error',
-        customStoragePrefix: `ipldx-external-${randomId()}`,
+        customStoragePrefix: `dapp-connect-external-${randomId()}`,
         telemetryEnabled: false,
       }), 'WalletConnect Core IRN authentication');
       await withTimeout(core.relayer.subscribe(topic), 'IRN subscribe');

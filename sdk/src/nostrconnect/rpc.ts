@@ -1,11 +1,11 @@
-import { emitDebug, type DebugHandler } from 'ipldx/shared';
+import { emitDebug, type DebugHandler } from 'dapp-connect/shared';
 import {
   MAX_JSON_BYTES,
   MAX_PARAM_BYTES,
   type ConnectionChannel,
-} from 'ipldx/shared';
-import { ReceivedDedupe } from 'ipldx/shared';
-import { randomId, utf8Size } from 'ipldx/shared';
+} from 'dapp-connect/shared';
+import { ReceivedDedupe } from 'dapp-connect/shared';
+import { randomId, utf8Size } from 'dapp-connect/shared';
 import {
   parseRequest,
   parseResponse,

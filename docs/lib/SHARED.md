@@ -11,10 +11,10 @@ NIP-11 I/O lives in `common/relay-info.ts`.
 `common/shared.ts` is a compatibility facade that re-exports the protocol-neutral
 contracts and helpers. It performs no I/O and no cryptography; the adjacent
 `common/relay-info.ts` performs NIP-11 I/O through the separate
-`ipldx/relay-info` subpath.
+`dapp-connect/relay-info` subpath.
 
 NIP-46 wire types, pointers, metadata parsers, and request/response parsers are
-not part of `ipldx/shared`; import them from `@ipldx/sdk/nostrconnect`.
+not part of `dapp-connect/shared`; import them from `@dapp-connect/sdk/nostrconnect`.
 
 ## 2. Modules
 
@@ -24,9 +24,9 @@ not part of `ipldx/shared`; import them from `@ipldx/sdk/nostrconnect`.
 - `dedupe.ts`: `ReceivedDedupe`, the time-bounded request-ID set used by ERC-X and optional SDK NIP-46.
 - `evm.ts`: EIP-1193 request/result codec and account/chain assertions.
 - `relay-scope.ts`: auth-scoped reference-counted relay lifecycle (exported
-  separately through `ipldx/pool`).
+  separately through `dapp-connect/pool`).
 - `relay-info.ts`: NIP-11 parsing/fetching (exported separately through
-  `ipldx/relay-info`).
+  `dapp-connect/relay-info`).
 
 ## 3. Types
 
@@ -46,7 +46,7 @@ not part of `ipldx/shared`; import them from `@ipldx/sdk/nostrconnect`.
 
 - Parsers MUST reject malformed or oversized values rather than coercing.
 - Metadata is display-only and unauthenticated; it MUST NOT authorize anything.
-- The `ipldx/shared` facade performs no I/O and no cryptography; relay
+- The `dapp-connect/shared` facade performs no I/O and no cryptography; relay
   operations in adjacent common modules use their own subpaths.
 
 ## 6. Open items

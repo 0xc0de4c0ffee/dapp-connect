@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ConnectionRpc, generateSecretKey, getPublicKey } from '@ipldx/sdk/nostrconnect';
+import { ConnectionRpc, generateSecretKey, getPublicKey } from '@dapp-connect/sdk/nostrconnect';
 import { TestChannel } from '../support/channel.ts';
 
 test('NIP-46 ignores ERC-X payloads on the shared direct kind', async () => {

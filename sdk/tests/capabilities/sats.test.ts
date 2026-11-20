@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { PAY_METHODS, Sats } from '@ipldx/sdk/capabilities';
+import { PAY_METHODS, Sats } from '@dapp-connect/sdk/capabilities';
 
 test('sats helpers validate and send payment requests', async () => {
   const calls: Array<{ method: string; params?: unknown }> = [];

@@ -1,4 +1,4 @@
-import type { ConnectionChannel } from 'ipldx';
+import type { ConnectionChannel } from 'dapp-connect';
 
 /** Two-endpoint in-memory transport used by optional SDK pairing tests. */
 export class TestBus {

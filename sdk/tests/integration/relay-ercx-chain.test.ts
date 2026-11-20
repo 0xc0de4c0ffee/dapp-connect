@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { startNostrRelay } from '../../../relay/nostr/relay.ts';
-import { ErcXIpldx, ErcXIpldxWallet } from '@ipldx/sdk/evm';
+import { ErcXDappConnect, ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 
 test('live local relay: handleEvm resolves and enforces the effective chain', async () => {
   const relay = startNostrRelay({ port: 0 });
-  const dapp = new ErcXIpldx({ relays: [relay.url] });
-  const wallet = new ErcXIpldxWallet({ relays: [relay.url], providerChainId: () => 137 });
+  const dapp = new ErcXDappConnect({ relays: [relay.url] });
+  const wallet = new ErcXDappConnectWallet({ relays: [relay.url], providerChainId: () => 137 });
   try {
     const invite = await dapp.createInvite({ authority: 'app.eth' });
     const accepting = wallet.accept(invite);

@@ -24,7 +24,7 @@ const relay = spawn(bin, [
   env: {
     ...process.env,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
-    NOSTR_RELAY_NAME: process.env.NOSTR_RELAY_NAME ?? 'ipldx-go-relay-test',
+    NOSTR_RELAY_NAME: process.env.NOSTR_RELAY_NAME ?? 'dapp-connect-go-relay-test',
   },
   stdio: ['ignore', 'inherit', 'inherit'],
 });

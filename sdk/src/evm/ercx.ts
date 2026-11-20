@@ -9,8 +9,8 @@ import {
   type ErcXRequest,
   type ErcXResponse,
   type ErcXTransportOptions,
-} from 'ipldx/ercx';
-import type { RelayPool } from 'ipldx/pool';
+} from 'dapp-connect/ercx';
+import type { RelayPool } from 'dapp-connect/pool';
 import {
   assertEvmAccounts,
   assertEvmChainId,
@@ -21,7 +21,7 @@ import {
   type EvmRequestArguments,
   type EvmRequester,
   type NostrAuthSigner,
-} from 'ipldx/shared';
+} from 'dapp-connect/shared';
 import type { SimplePool } from 'nostr-tools/pool';
 
 export function ercXEvmHandler(handler: EvmHandler): ErcXHandler {
@@ -87,7 +87,7 @@ function enforceWatchAsset(
   if (chain !== undefined && chain !== effective) throw chainMismatch();
 }
 
-export interface ErcXIpldxOptions {
+export interface ErcXDappConnectOptions {
   relays: string[];
   secretKey?: Uint8Array;
   role?: string;
@@ -124,7 +124,7 @@ type ErcXInviteOptions = {
   retention?: number;
 };
 
-function transportOptions(options: ErcXIpldxOptions): ErcXTransportOptions {
+function transportOptions(options: ErcXDappConnectOptions): ErcXTransportOptions {
   return {
     relays: options.relays,
     ...(options.secretKey === undefined ? {} : { secretKey: options.secretKey }),
@@ -147,10 +147,10 @@ abstract class ErcXEndpointBase implements EvmRequester {
   readonly role: string;
   readonly transport: ErcXTransport;
   readonly session: ErcXSession;
-  readonly #providerChainId: ErcXIpldxOptions['providerChainId'];
+  readonly #providerChainId: ErcXDappConnectOptions['providerChainId'];
   readonly #side: 'dapp' | 'wallet';
 
-  protected constructor(options: ErcXIpldxOptions, defaultRole: 'dapp' | 'wallet') {
+  protected constructor(options: ErcXDappConnectOptions, defaultRole: 'dapp' | 'wallet') {
     this.role = options.role ?? defaultRole;
     this.#side = defaultRole;
     this.#providerChainId = options.providerChainId;
@@ -327,17 +327,17 @@ abstract class ErcXEndpointBase implements EvmRequester {
 }
 
 /** ERC-X dapp/provider endpoint. The exact same method surface works in both directions. */
-export class ErcXIpldx extends ErcXEndpointBase {
-  constructor(options: ErcXIpldxOptions) {
+export class ErcXDappConnect extends ErcXEndpointBase {
+  constructor(options: ErcXDappConnectOptions) {
     super(options, 'dapp');
   }
 }
 
 /** ERC-X wallet/signer endpoint. Account policy and approvals stay in handlers. */
-export class ErcXIpldxWallet extends ErcXEndpointBase {
-  constructor(options: ErcXIpldxOptions) {
+export class ErcXDappConnectWallet extends ErcXEndpointBase {
+  constructor(options: ErcXDappConnectOptions) {
     super(options, 'wallet');
   }
 }
 
-export type ErcXEndpoint = ErcXIpldx | ErcXIpldxWallet;
+export type ErcXEndpoint = ErcXDappConnect | ErcXDappConnectWallet;

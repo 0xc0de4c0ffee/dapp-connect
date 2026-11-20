@@ -14,7 +14,7 @@ import {
   parseManifestRoot,
   validateManifestPair,
   type ManifestRoot,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 const ABI = 'bafkreigfh5bftxwq437zoshoqnt64ice5gpp746572eyzhlikgiix4or6y';
 const CLEAR_SIGNING = 'bafkreihh36vkbxp6eno5ryfllehzab4cwx2yd2jamvb7tlxndyfymlpjmu';

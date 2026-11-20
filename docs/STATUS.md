@@ -16,8 +16,8 @@ unverified.
 
 ## Architecture
 
-- `core/` (`ipldx`): shared relay pool/scope and pairwise ERC-X transport.
-- `sdk/` (`@ipldx/sdk`): EVM facades, optional NIP-46 and WalletConnect,
+- `core/` (`dapp-connect`): shared relay pool/scope and pairwise ERC-X transport.
+- `sdk/` (`@dapp-connect/sdk`): EVM facades, optional NIP-46 and WalletConnect,
   manifest discovery/validation/signatures, IPLD, capabilities, ENSv2, UI,
   connectors, catalog, relay policy, and storage.
 - `relay/` and `example/` are development-only fixtures and demos.

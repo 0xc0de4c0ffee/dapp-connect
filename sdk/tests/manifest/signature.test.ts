@@ -11,7 +11,7 @@ import {
   type Address,
   type Erc1271Request,
   type Signature,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 const ROOT_CID = 'bafyreig5aistsjsjcu5q2x257ylcmgm3vff773otougrk5nncwglqswuky';
 const SIGNER = 'e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13';

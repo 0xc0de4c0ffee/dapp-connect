@@ -8,7 +8,7 @@ import {
   normalizeErcXRelay,
   parseErcXConnectorUri,
   resolveErcXChainContext,
-} from 'ipldx/ercx';
+} from 'dapp-connect/ercx';
 import { nip19 } from 'nostr-tools';
 import { bytesToHex, randomBytes } from '@noble/hashes/utils.js';
 

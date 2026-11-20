@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { PUBLIC_RELAYS, RelayPolicy } from '@ipldx/sdk';
+import { PUBLIC_RELAYS, RelayPolicy } from '@dapp-connect/sdk';
 
 test('relay policy allows curated/local relays and classifies unknown relays', () => {
   expect(PUBLIC_RELAYS).toContain('wss://relay.nostr.net');

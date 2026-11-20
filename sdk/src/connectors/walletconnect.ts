@@ -1,5 +1,5 @@
-import type { ClientMetadata } from '@ipldx/sdk/nostrconnect';
-import type { EvmRequestArguments } from 'ipldx/shared';
+import type { ClientMetadata } from '@dapp-connect/sdk/nostrconnect';
+import type { EvmRequestArguments } from 'dapp-connect/shared';
 import type { ConnectAction, Wallet, WalletInput } from '../contracts.ts';
 import type { WalletOption } from './base.ts';
 

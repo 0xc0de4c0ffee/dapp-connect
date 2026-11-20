@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readContractMetadata } from '@ipldx/sdk/evm';
+import { readContractMetadata } from '@dapp-connect/sdk/evm';
 
 const enc = new TextEncoder();
 

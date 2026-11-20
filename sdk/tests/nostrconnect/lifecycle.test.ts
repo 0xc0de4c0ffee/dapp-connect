@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { finalizeEvent } from 'nostr-tools';
-import { type ConnectionChannel } from 'ipldx';
-import { NostrConnectClient, RemoteSigner, createBunkerUri, createNostrConnectUri, generateSecretKey, getPublicKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { type ConnectionChannel } from 'dapp-connect';
+import { NostrConnectClient, RemoteSigner, createBunkerUri, createNostrConnectUri, generateSecretKey, getPublicKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 
 const relays = ['wss://relay.example'];
 

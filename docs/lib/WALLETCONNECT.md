@@ -8,7 +8,7 @@ WalletConnect v2 backwards compatibility: `wc:` pairing URIs, CAIP-2/CAIP-10
 identifiers, X25519 + HKDF + ChaCha20-Poly1305 envelopes, the `wc_sessionRequest`
 EVM adapter, and the relay-agnostic session lifecycle. It MUST NOT import the
 Nostr Connect core; the shared EIP-1193 codec lives in
-`ipldx/shared`.
+`dapp-connect/shared`.
 
 ## 2. Modules
 

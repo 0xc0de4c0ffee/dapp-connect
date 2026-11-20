@@ -1,4 +1,4 @@
-import type { Requester } from 'ipldx/shared';
+import type { Requester } from 'dapp-connect/shared';
 
 /**
  * `msg.*` capability namespace (pairwise application messaging).

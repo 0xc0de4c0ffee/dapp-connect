@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
-import { cidBase32, createCid } from '@ipldx/sdk/ipld';
+import { cidBase32, createCid } from '@dapp-connect/sdk/ipld';
 import {
   createGatewayCidResolver,
   createHttpFetch,
   type ManifestFetchInit,
   type ManifestFetchResponse,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 const payload = new TextEncoder().encode('{"abi":[]}');
 const cid = cidBase32(createCid(payload));

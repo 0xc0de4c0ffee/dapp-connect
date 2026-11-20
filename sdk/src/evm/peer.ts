@@ -1,9 +1,9 @@
-import type { NostrConnectPeer } from '@ipldx/sdk/nostrconnect';
+import type { NostrConnectPeer } from '@dapp-connect/sdk/nostrconnect';
 import {
   assertEvmAccounts, assertEvmChainId, decodeEvmParams, decodeEvmResult,
   encodeEvmParams, encodeEvmResult, parseEvmRequest,
   type EvmHandler, type EvmRequestArguments,
-} from 'ipldx/shared';
+} from 'dapp-connect/shared';
 
 /** Minimal handler surface shared by the client/remote-signer peer types. */
 export interface EvmHandlerEndpoint {

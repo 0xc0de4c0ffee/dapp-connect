@@ -1,6 +1,6 @@
-import { type EvmRequestArguments } from 'ipldx';
-import { WalletConnectSession, decodeWcEnvelope, encodeWcEnvelope, formatWcUri, isWcPairingExpired, parseCaip10, parseWcUri, type WcMetadata, type WcPairing, type WcProposalNamespaces, type WcSessionNamespaces } from '@ipldx/sdk/walletconnect';
-import type { WalletConnectAdapter, WalletConnectConfig } from '@ipldx/sdk';
+import { type EvmRequestArguments } from 'dapp-connect';
+import { WalletConnectSession, decodeWcEnvelope, encodeWcEnvelope, formatWcUri, isWcPairingExpired, parseCaip10, parseWcUri, type WcMetadata, type WcPairing, type WcProposalNamespaces, type WcSessionNamespaces } from '@dapp-connect/sdk/walletconnect';
+import type { WalletConnectAdapter, WalletConnectConfig } from '@dapp-connect/sdk';
 import { DEMO_EVM_METHODS } from './config.ts';
 import type { DemoWalletCapabilities } from './wallet-capabilities.ts';
 import { connectWcRelay, type WcRelayConnection, type WcRelayMessage } from './wc-relay.ts';
@@ -51,7 +51,7 @@ class Inbox {
 }
 
 function metadata(name: string): WcMetadata {
-  return { name, description: 'Ipldx WalletConnect v2 demo', url: location.origin, icons: [] };
+  return { name, description: 'Dapp Connect WalletConnect v2 demo', url: location.origin, icons: [] };
 }
 
 function relayConfig(config: WalletConnectConfig, inbox: Inbox, onLog?: (message: string) => void) {
@@ -196,7 +196,7 @@ export function walletConnectWallet(options: WcWalletOptions): WalletConnectAdap
       const inbox = new Inbox();
       relay = await connectWcRelay(relayConfig(config, inbox, options.onLog));
       session = new WalletConnectSession('wallet', {
-        metadata: metadata('Ipldx wallet'),
+        metadata: metadata('Dapp Connect wallet'),
         onRequest: (params) => options.capabilities.request(params.request),
       });
       await relay.subscribe(pairing.topic);
@@ -207,7 +207,7 @@ export function walletConnectWallet(options: WcWalletOptions): WalletConnectAdap
       const proposal = JSON.parse(decodeWcEnvelope(proposed.message, pairing.symKey));
       const approval = session.approve(proposal, 2, {
         relay: pairing.relay,
-        metadata: metadata('Ipldx wallet'),
+        metadata: metadata('Dapp Connect wallet'),
         namespaces: approved(options.caipChainId, options.account()),
         expiry: Math.floor(Date.now() / 1_000) + 3_600,
       });

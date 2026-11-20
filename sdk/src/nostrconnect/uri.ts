@@ -1,7 +1,7 @@
 import { getPublicKey } from 'nostr-tools';
 import { BUNKER_REGEX, createNostrConnectURI, toBunkerURL } from 'nostr-tools/nip46';
-import { HEX_32, MAX_URI_LENGTH } from 'ipldx/shared';
-import { randomId } from 'ipldx/shared';
+import { HEX_32, MAX_URI_LENGTH } from 'dapp-connect/shared';
+import { randomId } from 'dapp-connect/shared';
 import {
   parseMetadata,
   parseSecret,

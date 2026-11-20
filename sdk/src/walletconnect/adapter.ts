@@ -1,4 +1,4 @@
-import type { EvmRequester } from 'ipldx/shared';
+import type { EvmRequester } from 'dapp-connect/shared';
 import { MAX_WC_MESSAGE_BYTES } from './constants.ts';
 import { decodeWcEnvelope, encodeWcEnvelope } from './crypto.ts';
 import {

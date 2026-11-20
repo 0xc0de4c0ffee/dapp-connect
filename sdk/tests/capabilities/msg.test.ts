@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Msg, MSG_METHODS } from '@ipldx/sdk/capabilities';
+import { Msg, MSG_METHODS } from '@dapp-connect/sdk/capabilities';
 
 test('msg helpers validate and send capability requests', async () => {
   const calls: Array<{ method: string; params?: unknown }> = [];

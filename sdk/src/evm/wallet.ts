@@ -1,21 +1,21 @@
-import { RemoteSigner, type RemoteSignerOptions } from '@ipldx/sdk/nostrconnect';
-import { parseConnectionPointer, type ConnectionPointer, type ConnectionState } from '@ipldx/sdk/nostrconnect';
-import type { EvmHandler } from 'ipldx/shared';
+import { RemoteSigner, type RemoteSignerOptions } from '@dapp-connect/sdk/nostrconnect';
+import { parseConnectionPointer, type ConnectionPointer, type ConnectionState } from '@dapp-connect/sdk/nostrconnect';
+import type { EvmHandler } from 'dapp-connect/shared';
 import { handle } from './peer.ts';
 
-type IpldxHandler = Parameters<RemoteSigner['handle']>[1];
+type DappConnectHandler = Parameters<RemoteSigner['handle']>[1];
 
-export type IpldxWalletOptions = RemoteSignerOptions & { role?: string };
+export type DappConnectWalletOptions = RemoteSignerOptions & { role?: string };
 
 /**
- * Wallet/signer side of Ipldx. It composes one NIP-46 remote signer; account
+ * Wallet/signer side of DappConnect. It composes one NIP-46 remote signer; account
  * keys, supported chains, approvals, and authorization remain application-owned.
  */
-export class IpldxWallet {
+export class DappConnectWallet {
   readonly role: string;
   readonly signer: RemoteSigner;
 
-  constructor(options: IpldxWalletOptions) {
+  constructor(options: DappConnectWalletOptions) {
     this.role = options.role ?? 'wallet';
     this.signer = new RemoteSigner({
       ...options,
@@ -47,11 +47,11 @@ export class IpldxWallet {
   }
 
   /** Register a standard NIP-46 application method. */
-  handle(method: string, handler: IpldxHandler): void {
+  handle(method: string, handler: DappConnectHandler): void {
     this.signer.handle(method, handler);
   }
 
-  /** Register an Ethereum RPC method with the Ipldx JSON parameter codec. */
+  /** Register an Ethereum RPC method with the DappConnect JSON parameter codec. */
   handleEvm(method: string, handler: EvmHandler): void {
     handle(this.signer, method, handler);
   }

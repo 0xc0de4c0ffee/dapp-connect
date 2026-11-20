@@ -2,11 +2,11 @@ import { startNostrRelay } from '../relay/nostr/relay.ts';
 import { finalizeEvent, verifyEvent } from 'nostr-tools';
 import { BunkerSigner } from 'nostr-tools/nip46';
 import { SimplePool } from 'nostr-tools/pool';
-import { NostrConnectClient, RemoteSigner, createBunkerUri, createNostrConnectUri, generateSecretKey, getPublicKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
-import { Ipldx } from '@ipldx/sdk/evm';
-import { IpldxWallet } from '@ipldx/sdk/evm';
-import { BlockExchange, serveBlocks } from '@ipldx/sdk/ipld';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
+import { NostrConnectClient, RemoteSigner, createBunkerUri, createNostrConnectUri, generateSecretKey, getPublicKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
+import { DappConnect } from '@dapp-connect/sdk/evm';
+import { DappConnectWallet } from '@dapp-connect/sdk/evm';
+import { BlockExchange, serveBlocks } from '@dapp-connect/sdk/ipld';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
 
 const externalRelay = process.env.RELAY_URL;
 const relay = externalRelay === undefined ? startNostrRelay({ port: 0 }) : undefined;
@@ -99,7 +99,7 @@ async function evmPayload(): Promise<void> {
     remoteSignerSecretKey: signerKey, relays: [url],
   }));
   const signerTransport = new NostrConnection({ secretKey: signerKey, relays: [url] });
-  const wallet = new IpldxWallet({
+  const wallet = new DappConnectWallet({
     secretKey: signerKey, channel: signerTransport, relays: [url],
   });
   const bytecode = '0x' + '60'.repeat(payloadRepeat);
@@ -108,7 +108,7 @@ async function evmPayload(): Promise<void> {
   await wallet.accept(pointer);
 
   const clientTransport = new NostrConnection({ relays: [url] });
-  const dapp = new Ipldx({
+  const dapp = new DappConnect({
     secretKey: clientTransport.secretKey,
     channel: clientTransport,
     permissions: ['eth_chainId', 'eth_getCode'],
@@ -130,13 +130,13 @@ async function blockExchange(): Promise<void> {
     remoteSignerSecretKey: signerKey, relays: [url],
   }));
   const signerTransport = new NostrConnection({ secretKey: signerKey, relays: [url] });
-  const wallet = new IpldxWallet({ secretKey: signerKey, channel: signerTransport, relays: [url] });
+  const wallet = new DappConnectWallet({ secretKey: signerKey, channel: signerTransport, relays: [url] });
   const walletBlocks = new BlockExchange();
   serveBlocks(wallet, walletBlocks);
   await wallet.accept(pointer);
 
   const clientTransport = new NostrConnection({ relays: [url] });
-  const dapp = new Ipldx({ secretKey: clientTransport.secretKey, channel: clientTransport });
+  const dapp = new DappConnect({ secretKey: clientTransport.secretKey, channel: clientTransport });
   await dapp.connect(pointer);
 
   const payload = new TextEncoder().encode('0x' + '60'.repeat(blockRepeat));
@@ -160,7 +160,7 @@ try {
   await directReverse();
   console.log('relay: direct reverse pair passed');
   await evmPayload();
-  console.log('relay: Ipldx EVM payload passed');
+  console.log('relay: DappConnect EVM payload passed');
   await blockExchange();
   console.log('relay: ipld_get exchange passed');
 } finally {

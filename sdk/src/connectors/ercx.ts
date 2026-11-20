@@ -1,4 +1,4 @@
-import { parseErcXConnectorUri } from 'ipldx/ercx';
+import { parseErcXConnectorUri } from 'dapp-connect/ercx';
 import type { Wallet, Connector } from '../contracts.ts';
 import type { ErcXEndpoint } from '../evm/ercx.ts';
 import type { WalletOption } from './base.ts';

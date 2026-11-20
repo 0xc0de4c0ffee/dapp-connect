@@ -1,6 +1,6 @@
-import { ErcXIpldx, EvmConnector } from '@ipldx/sdk/evm';
-import { assertEvmAccounts, assertEvmChainId, type EvmRequestArguments } from 'ipldx';
-import { generateSecretKey, NostrConnectPeer } from '@ipldx/sdk/nostrconnect';
+import { ErcXDappConnect, EvmConnector } from '@dapp-connect/sdk/evm';
+import { assertEvmAccounts, assertEvmChainId, type EvmRequestArguments } from 'dapp-connect';
+import { generateSecretKey, NostrConnectPeer } from '@dapp-connect/sdk/nostrconnect';
 import { walletConnectDapp } from '../../shared/wc-local.ts';
 import {
   demoConfig, DEMO_PERMISSIONS, publicDemoConfig,
@@ -29,7 +29,7 @@ import {
   request as evmRequest,
   web,
   type DappInfo,
-} from '@ipldx/sdk';
+} from '@dapp-connect/sdk';
 
 const relay = demoConfig.nostrRelayUrl;
 const relayPolicy = new RelayPolicy({ allowLocalhost: true, unknown: 'warn' });
@@ -44,12 +44,12 @@ const qrLogo = `data:image/svg+xml,${encodeURIComponent(
 const permissions = [...DEMO_PERMISSIONS];
 
 const dapp: DappInfo = {
-  id: 'ipldx-dapp',
+  id: 'dapp-connect',
   name: 'Example dapp',
   url: location.origin,
 };
 
-const prefs = web('ipldx-demo');
+const prefs = web('dapp-connect-demo');
 const status = document.querySelector<HTMLPreElement>('#status');
 const themeButton = document.querySelector<HTMLButtonElement>('#theme')!;
 const config = document.querySelector<HTMLPreElement>('#config')!;
@@ -78,7 +78,7 @@ let sessionAccount: string | undefined;
 let sessionChain: string | undefined;
 let rpc: Rpc | undefined;
 let disconnectActive: (() => Promise<void>) | undefined;
-let ercXEndpoint: ErcXIpldx | undefined;
+let ercXEndpoint: ErcXDappConnect | undefined;
 interface SavedDapp { connectedAt: number }
 const sessions = persist<SavedDapp>(prefs, 'dapp-session', 1);
 let theme = prefs.get<'light' | 'dark'>('theme', 'light');
@@ -301,9 +301,9 @@ function createDappPeer(secretKey = generateSecretKey()): NostrConnectPeer {
 }
 
 function connectModal(current: NostrConnectPeer): ConnectModal {
-  let ercEndpoint: ErcXIpldx | undefined;
-  const createErcEndpoint = (profile: 'dapp' | 'whisper'): ErcXIpldx => {
-    const endpoint = new ErcXIpldx({
+  let ercEndpoint: ErcXDappConnect | undefined;
+  const createErcEndpoint = (profile: 'dapp' | 'whisper'): ErcXDappConnect => {
+    const endpoint = new ErcXDappConnect({
       relays: [relay], profile, chainId: demoConfig.chainNumber, origin: location.origin,
       envelope: demoConfig.ercxEnvelope,
       retention: demoConfig.ercxRetention,
@@ -346,7 +346,7 @@ function connectModal(current: NostrConnectPeer): ConnectModal {
     title: 'Connect to Nebula Vault',
     subtitle: 'Choose a wallet flow. The wallet stays in control of keys and approvals.',
     iconUrl: qrLogo,
-    footer: { text: `Ipldx demo · WC ${demoConfig.walletConnectMode}` },
+    footer: { text: `Dapp Connect demo · WC ${demoConfig.walletConnectMode}` },
     config: () => ({
       title: 'Connection config',
       items: [

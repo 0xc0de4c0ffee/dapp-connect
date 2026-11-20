@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   loadCatalog, parseCatalog, parseDapp, registry, withManifest, type DappInfo,
-} from '@ipldx/sdk';
+} from '@dapp-connect/sdk';
 
 const dapp: DappInfo = {
   id: 'example',

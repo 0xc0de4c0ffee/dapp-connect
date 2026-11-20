@@ -1,6 +1,6 @@
 import { verifyEvent, type Event } from 'nostr-tools';
 import { matchFilter, matchFilters, type Filter } from 'nostr-tools/filter';
-import { isExpiredEvent } from '@ipldx/sdk/nostrconnect';
+import { isExpiredEvent } from '@dapp-connect/sdk/nostrconnect';
 
 const MAX_MESSAGE_BYTES = 1_048_576;
 const MAX_EVENTS = 10_000;
@@ -214,7 +214,7 @@ export function startNostrRelay(options: NostrRelayOptions = {}): StartedNostrRe
     hostname,
     fetch(request, server) {
       if (server.upgrade(request, { data: { subscriptions: new Map(), authed: new Set() } })) return;
-      return new Response('Ipldx local Nostr relay\n', {
+      return new Response('DappConnect local Nostr relay\n', {
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       });
     },

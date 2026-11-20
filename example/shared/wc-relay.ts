@@ -28,7 +28,7 @@ function localMessage(subscription: RelaySubscription): WcRelayMessage {
 /**
  * Connect through the development relay or the official WalletConnect Core
  * relayer. The official package is example/test-only; core protocol crypto
- * remains the Noble-based implementation under `@ipldx/sdk/walletconnect`.
+ * remains the Noble-based implementation under `@dapp-connect/sdk/walletconnect`.
  */
 export async function connectWcRelay(config: WcRelayConfig): Promise<WcRelayConnection> {
   if (!config.projectId) {
@@ -54,7 +54,7 @@ export async function connectWcRelay(config: WcRelayConfig): Promise<WcRelayConn
     projectId: config.projectId,
     relayUrl: config.relayUrl,
     logger: 'error',
-    customStoragePrefix: `ipldx-demo-${crypto.randomUUID()}`,
+    customStoragePrefix: `dapp-connect-demo-${crypto.randomUUID()}`,
     telemetryEnabled: false,
   });
   const listener = (event: WcRelayMessage): void => config.onMessage(event);

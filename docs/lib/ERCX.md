@@ -31,7 +31,7 @@ parsers reject them and NIP-46 parsers reject ERC-X links.
 | `session-state.ts` | Explicit idle → connecting → active ⇄ reconnecting → closed state machine |
 | `session-utils.ts` | Relay intersection, method normalization, wire error mapping |
 
-Package subpath: `ipldx/ercx`.
+Package subpath: `dapp-connect/ercx`.
 
 ## Invariants
 
@@ -44,7 +44,7 @@ Package subpath: `ipldx/ercx`.
 - Envelope selection is session-scoped and mutually exclusive:
   - `nip59` with ephemeral kind `21059` at retention `0`, or stored kind `1059`
     with a 1..300 second NIP-40 outer expiration;
-  - `nip44` direct NIP-44 v2 kind `24133`, requiring retention `0`.
+  - `nip44` direct kind `24133` (NIP-46 kind, NIP-44-encrypted), requiring retention `0`.
   There is no fallback between profiles.
 - NIP-59 uses seal kind `13`; ERC-X's encrypted rumor reuses NIP-46 kind `24133`. The rumor carries
   one NIP-40 expiration no later than 600 seconds. Outer/seal times are
@@ -204,6 +204,11 @@ compression is not defined; oversized requests use the negotiated
 `24133` and requires retention `0`. Receivers reject extra rumor tags and enforce the outer
 expiration after decryption. The session applies the selection before
 subscribing and rejects any mismatch in `session_connect`.
+
+- NIP-44 is encryption only; it defines no kind, expiration, storage, or relay
+  authorization. Stored/auth-gated delivery is the NIP-59 `1059` path with
+  NIP-40 expiration and NIP-42 access. Direct mode reuses NIP-46 kind `24133`
+  and is retention `0`.
 
 `idleTimeoutMs` optionally closes an active session after that much silence; `0`
 disables it. The timeout is local policy and is not sent in the URI or handshake.

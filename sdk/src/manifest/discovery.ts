@@ -1,4 +1,4 @@
-import { normalizeErcXManifest } from 'ipldx/ercx';
+import { normalizeErcXManifest } from 'dapp-connect/ercx';
 import { canonicalCid } from './codec.ts';
 import { isLoopback } from './loopback.ts';
 import { MANIFEST_LIMITS } from './model.ts';

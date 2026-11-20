@@ -29,7 +29,7 @@ not redefine those methods or grant approval.
 
 ## 3. Facades
 
-- `Ipldx` composes `NostrConnectClient`; `IpldxWallet` composes `RemoteSigner`.
+- `DappConnect` composes `NostrConnectClient`; `DappConnectWallet` composes `RemoteSigner`.
 - `handleEvm(method, handler)` receives decoded params and returns JSON.
 - Both expose `handle()` and correlated request paths; method selection and
   approval remain application policy.

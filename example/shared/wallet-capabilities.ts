@@ -1,8 +1,8 @@
 import { finalizeEvent, getPublicKey, type EventTemplate } from 'nostr-tools';
-import type { EvmRequestArguments } from 'ipldx';
-import type { NostrConnectPeer } from '@ipldx/sdk/nostrconnect';
-import { handle } from '@ipldx/sdk';
-import { manifestCid, type EvmAccessManifest, type ErcXIpldxWallet } from '@ipldx/sdk/evm';
+import type { EvmRequestArguments } from 'dapp-connect';
+import type { NostrConnectPeer } from '@dapp-connect/sdk/nostrconnect';
+import { handle } from '@dapp-connect/sdk';
+import { manifestCid, type EvmAccessManifest, type ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 import { DEMO_EVM_METHODS } from './config.ts';
 import type { DemoEvmAccount } from './evm-account.ts';
 
@@ -67,7 +67,7 @@ export class DemoWalletCapabilities {
     }
   }
 
-  bindErcx(endpoint: ErcXIpldxWallet): void {
+  bindErcx(endpoint: ErcXDappConnectWallet): void {
     for (const method of DEMO_EVM_METHODS) {
       endpoint.handleEvm(method, (params) => this.request({ method, params }));
     }

@@ -2,7 +2,7 @@ import { keccak_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { createCid, parseCid } from '../ipld/cid.ts';
 import { parseReturnTypes, parseSignature } from './abi.ts';
-import { assertEvmChainId } from 'ipldx/shared';
+import { assertEvmChainId } from 'dapp-connect/shared';
 
 export type EvmFunctionKind = 'read' | 'write' | 'admin';
 

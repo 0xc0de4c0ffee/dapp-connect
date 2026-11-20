@@ -9,7 +9,7 @@ test('SDK UI stays independent from connectors, catalog, evm, and state', () => 
   expect(modal).not.toContain("../catalog/");
   expect(modal).not.toContain("../evm/");
   expect(modal).not.toContain("../state/");
-  expect(modal).not.toContain("ipldx/");
+  expect(modal).not.toContain("dapp-connect/");
   expect(modal).toContain("from '../contracts.ts'");
   expect(modal).toContain("from './qr.ts'");
   expect(modal).toContain("from './theme.ts'");
@@ -34,18 +34,18 @@ test('SDK public entry is the only barrel', () => {
     "./identity.ts",
     "./ens.ts",
   ]) expect(index).toContain(path);
-  expect(read('src/contracts.ts')).not.toContain("ipldx/");
+  expect(read('src/contracts.ts')).not.toContain("dapp-connect/");
   expect(read('src/contracts.ts')).not.toContain("../evm/");
   expect(read('src/catalog/dapps.ts')).toContain('export interface DappInfo');
   expect(read('src/catalog/dapps.ts')).not.toContain('../evm/');
-  expect(read('src/catalog/dapps.ts')).not.toContain('ipldx/');
+  expect(read('src/catalog/dapps.ts')).not.toContain('dapp-connect/');
   expect(read('src/connectors/walletconnect.ts')).toContain('export interface WalletConnectAdapter');
 });
 
 test('SDK source is package-contained', () => {
   const pkg = JSON.parse(read('package.json'));
   expect(Object.keys(pkg.dependencies).sort()).toEqual([
-    '@noble/ciphers', '@noble/curves', '@noble/hashes', 'ipldx',
+    '@noble/ciphers', '@noble/curves', '@noble/hashes', 'dapp-connect',
     'nostr-tools', 'qr', 'viem',
   ]);
   expect(pkg.files).toEqual(['src']);

@@ -32,10 +32,10 @@ changes. Update the matching module spec, `docs/INTEGRATION.md`, and
   aligned with specifications.
 - Manifest, ABI, clear-signing, method hints, identities, origins, and names are
   application context (peer claims unless locally bound), never authorization.
-  Manifest retrieval and verification stay in `@ipldx/sdk/manifest`; core
+  Manifest retrieval and verification stay in `@dapp-connect/sdk/manifest`; core
   transport ignores `manifest`.
-- SDK EVM extensions live in `sdk/src/evm/` (`Ipldx`/`IpldxWallet` for NIP-46,
-  `ErcXIpldx`/`ErcXIpldxWallet` for ERC-X). CAIP-2/10, `wc:`, IRN, X25519/HKDF,
+- SDK EVM extensions live in `sdk/src/evm/` (`DappConnect`/`DappConnectWallet` for NIP-46,
+  `ErcXDappConnect`/`ErcXDappConnectWallet` for ERC-X). CAIP-2/10, `wc:`, IRN, X25519/HKDF,
   topics, and `wc_session*` stay strictly in `sdk/src/walletconnect/`. NIP-47
   (`nostr+walletconnect://`) is a separate Lightning protocol.
 - Relay connections are pooled and reference-counted (`core/src/common/pool.ts`,
@@ -73,10 +73,10 @@ Do not commit `.playwright-mcp/`, relay data, dependencies, build output, or
 
 - Bun + strict TypeScript; source imports include `.ts` extensions.
 - Dependency direction: `core/src/ercx` → `core/src/common/*`; SDK modules
-  depend on core through declared `ipldx` package subpaths only. Core never
+  depend on core through declared `dapp-connect` package subpaths only. Core never
   imports SDK; SDK EVM never imports WalletConnect. Optional SDK NIP-46 and
-  WalletConnect import core via `ipldx/shared`, `ipldx/pool`, and
-  `ipldx/relay-info`; do not restore removed core entrypoints.
+  WalletConnect import core via `dapp-connect/shared`, `dapp-connect/pool`, and
+  `dapp-connect/relay-info`; do not restore removed core entrypoints.
 - Keep package exports stable except for the reviewed breaking move of
   NIP-46 and WalletConnect to SDK subpaths.
 - Add regression tests for every fix using local relays or test doubles.

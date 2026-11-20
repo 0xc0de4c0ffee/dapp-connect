@@ -1,4 +1,4 @@
-/** Shared EVM provider request codec used by Ipldx and the WC bridge. */
+/** Shared EVM provider request codec used by DappConnect and the WC bridge. */
 
 export interface EvmRequestArguments {
   method: string;

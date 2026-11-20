@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { cidBase32, createCid } from '@ipldx/sdk/ipld';
+import { cidBase32, createCid } from '@dapp-connect/sdk/ipld';
 import {
   MANIFEST_ACCEPT,
   discoverManifest,
@@ -14,7 +14,7 @@ import {
   type ManifestEnvelope,
   type ManifestFetchResponse,
   type ManifestRoot,
-} from '@ipldx/sdk/manifest';
+} from '@dapp-connect/sdk/manifest';
 
 const root: ManifestRoot = { version: 1, name: 'Example', updatedAt: 0 };
 const rootCid = manifestRootCid(root);

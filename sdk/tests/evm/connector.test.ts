@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { EvmConnector, EVM_METHODS } from '@ipldx/sdk/evm';
-import { manifestCid, type EvmAccessManifest } from '@ipldx/sdk/evm';
+import { EvmConnector, EVM_METHODS } from '@dapp-connect/sdk/evm';
+import { manifestCid, type EvmAccessManifest } from '@dapp-connect/sdk/evm';
 
 const manifest: EvmAccessManifest = {
   v: 1,
@@ -62,7 +62,7 @@ test('signTypedData keeps the eth_signTypedData_v4 command and validates inputs'
 
 test('accepts bigint ABI arguments and passes chain context on the envelope', async () => {
   const requests: Array<Record<string, unknown>> = [];
-  const { Rpc } = await import('@ipldx/sdk');
+  const { Rpc } = await import('@dapp-connect/sdk');
   const rpc = new Rpc({
     request: async (request) => {
       requests.push(request as Record<string, unknown>);

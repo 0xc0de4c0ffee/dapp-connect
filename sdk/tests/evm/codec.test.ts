@@ -6,13 +6,13 @@ import {
   decodeEvmResult,
   encodeEvmParams,
   encodeEvmResult,
-} from 'ipldx/shared';
+} from 'dapp-connect/shared';
 
 test('EVM provider codec is plain JSON', () => {
   const params = ['0x' + '60'.repeat(50_000)];
   const encoded = encodeEvmParams(params);
   expect(encoded).toBe(JSON.stringify(params));
-  expect(encoded).not.toContain('__ipldx__');
+  expect(encoded).not.toContain('__dapp-connect__');
   expect(decodeEvmParams(encoded)).toEqual(params);
   expect(decodeEvmResult(encodeEvmResult({ bytecode: '0x60' }))).toEqual({ bytecode: '0x60' });
 });

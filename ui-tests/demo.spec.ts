@@ -29,7 +29,7 @@ test('dapp modal exposes all connection methods', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await expect(page.locator('.oc-modal')).toHaveAttribute('data-size', 'wide');
   await expect(dialog).toContainText('Connect to Nebula Vault');
-  await expect(dialog).toContainText('Ipldx demo · WC local');
+  await expect(dialog).toContainText('Dapp Connect demo · WC local');
   for (const id of ['ercx', 'ercx-accept', 'nostrconnect', 'bunker-link', 'walletconnect']) {
     await expect(dialog.locator(`[data-wallet="${id}"]`)).toBeVisible();
   }

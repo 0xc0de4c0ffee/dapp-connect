@@ -7,7 +7,7 @@
 
 The [Dapp Connect `connect=v1` draft](./docs/DAPP-CONNECT.md) specifies
 `dapp://` and reverse `whisper://` invitations with an invite-selected
-NIP-59/NIP-44 envelope. The [manifest draft](./docs/DAPP-MANIFEST.md) defines
+NIP-59/NIP-44 encrypted envelope. The [manifest draft](./docs/DAPP-MANIFEST.md) defines
 content-addressed application metadata. Pairing and metadata are implemented
 locally; neither grants account access or approval.
 
@@ -26,8 +26,8 @@ approval, persistence, and UI remain application-owned.
 
 ## Layout
 
-- `core/src/` (`ipldx`): ERC-X transport and relay primitives.
-- `sdk/src/` (`@ipldx/sdk`): NIP-46, WalletConnect, EVM, manifest, IPLD,
+- `core/src/` (`dapp-connect`): ERC-X transport and relay primitives.
+- `sdk/src/` (`@dapp-connect/sdk`): NIP-46, WalletConnect, EVM, manifest, IPLD,
   capabilities, ENS, UI, and connectors.
 - `relay/`, `example/`, `tests/`, `ui-tests/`: local fixtures, demos, and checks.
 - `docs/`: specifications, module contracts, status, and research.
@@ -36,7 +36,7 @@ approval, persistence, and UI remain application-owned.
 
 ```sh
 bun install
-bun run all          # local Nostr + WC relays and both demo apps
+bun run all          # local relays + both demos; logs go to logs/*.log
 bun run verify       # full local validation
 ```
 
@@ -46,4 +46,5 @@ bun run verify       # full local validation
 - [Manifest draft](./docs/DAPP-MANIFEST.md)
 - [Protocol overview](./docs/PROTOCOL.md) and [integration](./docs/INTEGRATION.md)
 - [Module specs](./docs/lib/) and [research notes](./docs/research/README.md)
+- Development logs: [logs/](./logs/README.md)
 - [Status](./docs/STATUS.md), [tasks](./docs/TASK.md), [agent guide](./AGENTS.md)

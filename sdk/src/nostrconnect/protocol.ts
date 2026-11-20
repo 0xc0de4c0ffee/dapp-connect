@@ -2,8 +2,8 @@
 
 import type { ClientMetadata } from 'nostr-tools/nip46';
 import type { Event } from 'nostr-tools';
-import { HEX_32, MAX_JSON_BYTES, MAX_PARAM_BYTES } from 'ipldx/shared';
-import { utf8Size } from 'ipldx/shared';
+import { HEX_32, MAX_JSON_BYTES, MAX_PARAM_BYTES } from 'dapp-connect/shared';
+import { utf8Size } from 'dapp-connect/shared';
 
 export type { ClientMetadata };
 

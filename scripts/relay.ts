@@ -4,7 +4,7 @@ const port = Number(process.env.PORT ?? 4444);
 const hostname = process.env.HOST ?? '127.0.0.1';
 const relay = startNostrRelay({ port, hostname });
 
-console.log(`Ipldx local Nostr relay: ${relay.url} (in-memory)`);
+console.log(`DappConnect local Nostr relay: ${relay.url} (in-memory)`);
 
 const shutdown = (): void => {
   relay.close();

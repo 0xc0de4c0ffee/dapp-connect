@@ -6,7 +6,7 @@ import {
   encodeArgs,
   encodeFunctionCall,
   parseSignature,
-} from '@ipldx/sdk/evm';
+} from '@dapp-connect/sdk/evm';
 
 function word(value: bigint | number): string {
   return BigInt(value).toString(16).padStart(64, '0');

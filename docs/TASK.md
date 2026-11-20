@@ -6,7 +6,7 @@ Research: [notes](research/README.md).
 
 ## Completed locally
 
-- ERC-X URI parser; NIP-59 (`21059`/`1059`) and direct NIP-44 (`24133`)
+- ERC-X URI parser; NIP-59 (`21059`/`1059`) and direct NIP-44-in-24133
   transport; NIP-11 limit merge; auth-scoped relay pool/scope; secret claim,
   invite expiry, early-request buffering, dedupe, closed controls, reconnect
   verification.
@@ -61,6 +61,10 @@ Research: [notes](research/README.md).
   `%2e%2e%5c` reaches fetch; a gateway treating `\` as a separator can traverse.
 - Retrieval does not verify signatures or compare a session origin; ENS
   contenthash inclusion proof is not enforced for arbitrary resolvers.
+- NIP-44 is encryption only. `nip44` currently requires retention `0`; a
+  stored/auth-gated direct-encryption DM mode is not implemented. NIP-59
+  `1059` + NIP-40 + NIP-42 is the existing stored path; any direct stored mode
+  needs an explicit kind and policy, not a reinterpretation of NIP-44.
 - NIP-05 maintainer binding is syntax-checked only; the demo wallet
   acknowledges `evm_manifest` without verification.
 - CI runs every verify step except the Playwright UI suite.

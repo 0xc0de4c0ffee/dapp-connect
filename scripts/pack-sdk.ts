@@ -45,17 +45,17 @@ try {
   run('npm', ['pack', join(root, 'core'), '--pack-destination', corePack]);
   run('npm', ['pack', join(root, 'sdk'), '--pack-destination', sdkPack]);
 
-  await mkdir(join(install, '@ipldx'), { recursive: true });
-  await mkdir(join(install, 'ipldx'));
-  await mkdir(join(install, '@ipldx/sdk'));
-  run('tar', ['-xzf', await tarball(corePack), '-C', join(install, 'ipldx'), '--strip-components=1']);
-  run('tar', ['-xzf', await tarball(sdkPack), '-C', join(install, '@ipldx/sdk'), '--strip-components=1']);
-  if (existsSync(join(install, 'ipldx/sdk')) || existsSync(join(install, 'ipldx/core'))) {
+  await mkdir(join(install, '@dapp-connect'), { recursive: true });
+  await mkdir(join(install, 'dapp-connect'));
+  await mkdir(join(install, '@dapp-connect/sdk'));
+  run('tar', ['-xzf', await tarball(corePack), '-C', join(install, 'dapp-connect'), '--strip-components=1']);
+  run('tar', ['-xzf', await tarball(sdkPack), '-C', join(install, '@dapp-connect/sdk'), '--strip-components=1']);
+  if (existsSync(join(install, 'dapp-connect/sdk')) || existsSync(join(install, 'dapp-connect/core'))) {
     throw new Error('core package must not include another workspace package');
   }
-  if (existsSync(join(install, '@ipldx/sdk/src/common')) ||
-      existsSync(join(install, 'ipldx/src/nostrconnect')) ||
-      existsSync(join(install, 'ipldx/src/walletconnect'))) {
+  if (existsSync(join(install, '@dapp-connect/sdk/src/common')) ||
+      existsSync(join(install, 'dapp-connect/src/nostrconnect')) ||
+      existsSync(join(install, 'dapp-connect/src/walletconnect'))) {
     throw new Error('packed packages must not include each other’s sources');
   }
 
@@ -76,7 +76,7 @@ try {
   }
   for (const dependency of dependencies) {
     // Workspace packages are already extracted above.
-    if (dependency === 'ipldx' || dependency === '@ipldx/sdk') continue;
+    if (dependency === 'dapp-connect' || dependency === '@dapp-connect/sdk') continue;
     const target = dependencyRoots
       .map((base) => join(base, dependency))
       .find((candidate) => existsSync(candidate));
@@ -88,15 +88,15 @@ try {
     await symlink(target, link, 'dir');
   }
 
-  for (const packageDir of [join(install, 'ipldx'), join(install, '@ipldx/sdk')]) {
+  for (const packageDir of [join(install, 'dapp-connect'), join(install, '@dapp-connect/sdk')]) {
     const manifest = await readFile(join(packageDir, 'package.json'), 'utf8');
     if (manifest.includes('workspace:')) {
       throw new Error(`packed package contains an unpublished workspace spec: ${packageDir}`);
     }
   }
 
-  const coreEntries = await buildEntries('core', join(install, 'ipldx'));
-  const sdkEntries = await buildEntries('sdk', join(install, '@ipldx/sdk'));
+  const coreEntries = await buildEntries('core', join(install, 'dapp-connect'));
+  const sdkEntries = await buildEntries('sdk', join(install, '@dapp-connect/sdk'));
   console.log(
     `sdk pack: ${coreEntries} core + ${sdkEntries} SDK entrypoints build from tarballs`,
   );

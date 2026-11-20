@@ -3,8 +3,8 @@ import { ConnectionRpc } from './rpc.ts';
 import { Nip46Endpoint, type Nip46EndpointOptions } from './endpoint.ts';
 import { pairingTimeout } from './options.ts';
 import { Nip46Error } from './errors.ts';
-import { emitDebug } from 'ipldx/shared';
-import { HEX_32 } from 'ipldx/shared';
+import { emitDebug } from 'dapp-connect/shared';
+import { HEX_32 } from 'dapp-connect/shared';
 import {
   parseMetadata,
   parseResponse,

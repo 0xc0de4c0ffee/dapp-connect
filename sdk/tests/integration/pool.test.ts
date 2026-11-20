@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey } from 'nostr-tools';
-import { NostrConnection } from '@ipldx/sdk/nostrconnect';
-import { RelayPool, RelayScope } from 'ipldx/pool';
+import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
+import { RelayPool, RelayScope } from 'dapp-connect/pool';
 import { startNostrRelay } from '../../../relay/nostr/relay.ts';
 
 test('relay references close only when the last holder releases', () => {

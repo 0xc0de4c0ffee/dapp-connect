@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createBunkerUri, createNostrConnectUri, generateSecretKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { createBunkerUri, createNostrConnectUri, generateSecretKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 
 const relays = ['wss://relay.example'];
 

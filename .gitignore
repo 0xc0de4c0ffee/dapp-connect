@@ -33,6 +33,7 @@ relay/**/bin/
 *.key
 
 # Logs and caches
+logs/*.log
 *.log
 .bun/
 .cache/

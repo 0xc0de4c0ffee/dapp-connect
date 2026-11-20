@@ -1,8 +1,8 @@
-import { NostrConnection, createBunkerUri, generateSecretKey, getPublicKey, parseConnectionPointer } from '@ipldx/sdk/nostrconnect';
+import { NostrConnection, createBunkerUri, generateSecretKey, getPublicKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 import {
-  EvmConnector, Ipldx, IpldxWallet, manifestCid, type EvmAccessManifest,
-} from '@ipldx/sdk/evm';
-import { Rpc } from '@ipldx/sdk';
+  EvmConnector, DappConnect, DappConnectWallet, manifestCid, type EvmAccessManifest,
+} from '@dapp-connect/sdk/evm';
+import { Rpc } from '@dapp-connect/sdk';
 
 const relays = ['wss://relay.example'];
 const evmAddress = '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb';
@@ -10,7 +10,7 @@ const evmAddress = '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb';
 // Wallet side: NIP-46 transport plus application-owned signing/EVM policy.
 const signerKey = generateSecretKey();
 const signerTransport = new NostrConnection({ secretKey: signerKey, relays });
-const wallet = new IpldxWallet({
+const wallet = new DappConnectWallet({
   secretKey: signerKey,
   channel: signerTransport,
   relays: signerTransport.relays,
@@ -47,7 +47,7 @@ await wallet.accept(pointer);
 
 // Dapp side: the same NIP-46 connection carries Nostr and EVM requests.
 const clientTransport = new NostrConnection({ relays });
-const client = new Ipldx({
+const client = new DappConnect({
   secretKey: generateSecretKey(),
   channel: clientTransport,
   permissions: ['get_public_key', 'sign_event:1', 'eth_accounts', 'eth_chainId', 'personal_sign'],

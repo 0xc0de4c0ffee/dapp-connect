@@ -1,7 +1,7 @@
 import { getPublicKey } from 'nostr-tools';
-import type { ConnectionChannel } from 'ipldx/shared';
+import type { ConnectionChannel } from 'dapp-connect/shared';
 import { ConnectionRpc, type Nip46Handler } from './rpc.ts';
-import { clone } from 'ipldx/shared';
+import { clone } from 'dapp-connect/shared';
 import { Nip46Error } from './errors.ts';
 import { rpcOptions, type Nip46TimingOptions } from './options.ts';
 import type { ConnectionState } from './protocol.ts';
