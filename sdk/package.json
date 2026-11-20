@@ -1,0 +1,39 @@
+{
+  "name": "@ipldx/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/ui/index.ts",
+    "./connectors": "./src/connectors/index.ts",
+    "./evm": "./src/evm/index.ts",
+    "./state": "./src/state/index.ts",
+    "./catalog": "./src/catalog/index.ts",
+    "./relays": "./src/relays.ts",
+    "./ipld": "./src/ipld/index.ts",
+    "./manifest": "./src/manifest/index.ts",
+    "./identity": "./src/identity.ts",
+    "./ens": "./src/ens.ts",
+    "./capabilities": "./src/capabilities/index.ts",
+    "./nostrconnect": "./src/nostrconnect/index.ts",
+    "./walletconnect": "./src/walletconnect/index.ts"
+  },
+  "scripts": {
+    "test": "bun test tests",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.4.0",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "2.4.0",
+    "ipldx": "0.0.0",
+    "nostr-tools": "2.25.2",
+    "qr": "0.7.2",
+    "viem": "2.57.8"
+  }
+}

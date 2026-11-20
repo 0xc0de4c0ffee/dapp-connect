@@ -1,0 +1,25 @@
+{
+  "name": "ipldx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./shared": "./src/common/shared.ts",
+    "./pool": "./src/common/pool.ts",
+    "./ercx": "./src/ercx/index.ts",
+    "./relay-info": "./src/common/relay-info.ts"
+  },
+  "scripts": {
+    "test": "bun test tests",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.4.0",
+    "nostr-tools": "2.25.2"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "secret": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "relays": [
+    "wss://relay.example",
+    "wss://backup.example"
+  ],
+  "uri": "web3://app.eth:137/?connect=v1&role=agent&secret=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20&envelope=nip59&relays=wss%3A%2F%2Fbackup.example%2F&relays=wss%3A%2F%2Frelay.example%2F&pubkey=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&origin=https%3A%2F%2Fapp.example&methods=eth_call&methods=personal_sign&manifest=.%2Fmanifest.cbor&expiry=2000000000"
+}

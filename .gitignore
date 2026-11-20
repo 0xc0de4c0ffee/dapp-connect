@@ -1,0 +1,51 @@
+# Legacy reference projects
+archive/
+
+# Trailmark tool checkout and local analysis artifacts
+/trailmark/
+
+# Bun / Node dependencies and lockfile-local artifacts
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+dist-*/
+coverage/
+*.tsbuildinfo
+.tmp/
+
+# Demo app outputs
+.output/
+.vercel/
+.netlify/
+
+# Local relay data
+relay/data*/
+relay/**/data*/
+relay/**/bin/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and caches
+*.log
+.bun/
+.cache/
+.turbo/
+
+# Playwright MCP artifacts
+.playwright-mcp/
+
+# OS / editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Playwright test output
+playwright-report/
+test-results/

@@ -1,0 +1,75 @@
+import { expect, test } from 'bun:test';
+import { hexToBytes } from '@noble/hashes/utils.js';
+import { DemoEvmAccount } from '../../../example/shared/evm-account.ts';
+import { DemoWalletCapabilities } from '../../../example/shared/wallet-capabilities.ts';
+
+const key = hexToBytes('11'.repeat(32));
+
+function runtime(approve = true) {
+  const account = new DemoEvmAccount(key);
+  const approvals: string[] = [];
+  let changes = 0;
+  const capabilities = new DemoWalletCapabilities({
+    account: () => account,
+    chainId: '0x1',
+    approve: async (title) => { approvals.push(title); return approve; },
+    onAccountChange: () => { changes++; },
+  });
+  return { account, approvals, capabilities, changes: () => changes };
+}
+
+test('demo wallet serves read and manifest capabilities consistently', async () => {
+  const { account, capabilities } = runtime();
+  expect(await capabilities.request({ method: 'eth_chainId' })).toBe('0x1');
+  expect(await capabilities.request({ method: 'eth_accounts' })).toEqual([account.address]);
+  expect(await capabilities.request({ method: 'eth_call', params: [{ data: '0x70a08231' }] }))
+    .toBe(account.balance().hex);
+  expect(await capabilities.request({ method: 'eth_estimateGas', params: [{ data: '0x' }] }))
+    .toBe('0x5208');
+  const manifest = {
+    v: 1 as const,
+    chainId: '0x1',
+    contracts: [{
+      address: account.address,
+      functions: [{ signature: 'balanceOf(address)', kind: 'read' as const }],
+    }],
+  };
+  expect(await capabilities.request({ method: 'evm_manifest', params: [{ manifest }] }))
+    .toMatchObject({ accepted: true, cid: expect.stringMatching(/^k/) });
+  await expect(capabilities.request({ method: 'evm_manifest', params: [{}] })).rejects.toThrow('required');
+  await expect(capabilities.request({ method: 'wallet_unknown' })).rejects.toThrow('Unsupported');
+});
+
+test('demo wallet gates every signing and transaction capability on local approval', async () => {
+  const { account, approvals, capabilities, changes } = runtime();
+  expect(await capabilities.request({ method: 'personal_sign', params: ['hello', account.address] }))
+    .toMatch(/^0x[0-9a-f]{130}$/);
+  expect(await capabilities.request({
+    method: 'eth_signTypedData_v4',
+    params: [account.address, {
+      types: {
+        EIP712Domain: [{ name: 'name', type: 'string' }],
+        Message: [{ name: 'contents', type: 'string' }],
+      },
+      primaryType: 'Message',
+      domain: { name: 'Demo' },
+      message: { contents: 'hello' },
+    }],
+  })).toMatch(/^0x[0-9a-f]{130}$/);
+  expect(await capabilities.request({
+    method: 'eth_sendTransaction',
+    params: [{ to: account.address, value: '0x0', data: '0x' }],
+  })).toMatch(/^0x[0-9a-f]{64}$/);
+  expect(approvals).toEqual(['Sign message', 'Sign typed data', 'Send transaction']);
+  expect(changes()).toBe(1);
+});
+
+test('demo wallet returns an application error when approval is rejected', async () => {
+  const { account, capabilities } = runtime(false);
+  await expect(capabilities.request({ method: 'personal_sign', params: ['no', account.address] }))
+    .rejects.toThrow('Rejected by user');
+  await expect(capabilities.request({
+    method: 'eth_sendTransaction', params: [{ to: account.address, value: '0x0' }],
+  })).rejects.toThrow('Rejected by user');
+  expect(account.nonce()).toBe('0x0');
+});

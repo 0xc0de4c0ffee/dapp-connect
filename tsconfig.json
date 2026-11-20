@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": [
+    "tests",
+    "example",
+    "relay",
+    "scripts",
+    "ui-tests",
+    "playwright.config.ts"
+  ]
+}
