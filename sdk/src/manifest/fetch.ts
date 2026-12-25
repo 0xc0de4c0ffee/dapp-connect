@@ -319,7 +319,7 @@ export async function fetchManifestCid(
   return { ...result, envelopeCid: cid };
 }
 
-/** Retrieve exactly one already-selected location. No fallback is attempted. */
+/** Retrieve exactly one already-selected location. */
 export async function fetchManifest(
   location: ManifestLocation,
   options: ManifestFetchOptions = {},

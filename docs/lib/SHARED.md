@@ -1,63 +1,48 @@
 # `lib/shared` specification
 
-Status: alpha. Normative.
+Status: alpha. Normative for protocol-neutral core helpers.
 
-## 1. Scope
+## Scope
 
-Protocol-neutral contracts, bounds, byte/ID helpers, explicit diagnostics, and the
-shared EVM wire codec. NIP-46 wire types live in `sdk/src/nostrconnect/protocol.ts`;
-NIP-11 I/O lives in `common/relay-info.ts`.
+`dapp-connect/shared` exports protocol-neutral contracts, bounds, byte and ID
+helpers, diagnostics, dedupe, and the shared EVM wire codec. It performs no I/O
+and no cryptography. NIP-46 parsers live in `@dapp-connect/sdk/nostrconnect`.
+NIP-11 I/O uses the separate `dapp-connect/relay-info` subpath.
 
-`common/shared.ts` is the shared helper surface that re-exports the
-protocol-neutral contracts and helpers. It performs no I/O and no cryptography;
-the adjacent `common/relay-info.ts` performs NIP-11 I/O through the separate
-`dapp-connect/relay-info` subpath.
+## Modules
 
-NIP-46 wire types, pointers, metadata parsers, and request/response parsers are
-not part of `dapp-connect/shared`; import them from `@dapp-connect/sdk/nostrconnect`.
-
-## 2. Modules
-
-- `contracts.ts`: `ConnectionChannel`, `Requester`, `NostrAuthSigner`, bounds.
+- `contracts.ts`: `ConnectionChannel`, `Requester`, `NostrAuthSigner`, limits.
 - `util.ts`: `randomId`, `clone`, `utf8Size`, `utf8Chars`.
 - `debug.ts`: `DebugHandler`, `emitDebug`, `DebugRecorder`.
-- `dedupe.ts`: `ReceivedDedupe`, the time-bounded request-ID set used by ERC-X and optional SDK NIP-46.
-- `evm.ts`: EIP-1193 request/result codec, account/chain assertions,
-  `EvmRequester`/`EvmRequestContext`, and `EvmHandlerContext`.
-- `pool.ts`: `RelayPool` and `RelayScope` auth-scoped reference-counted relay
-  lifecycle (exported through `dapp-connect/pool`).
-- `relay-info.ts`: NIP-11 parsing/fetching (exported separately through
+- `dedupe.ts`: `ReceivedDedupe`, a time-bounded request-ID set.
+- `evm.ts`: EIP-1193 request/result codec, chain/account assertions,
+  `EvmRequester`, `EvmRequestContext`, and `EvmHandlerContext`.
+- `pool.ts`: `RelayPool` and `RelayScope` (subpath `dapp-connect/pool`).
+- `relay-info.ts`: NIP-11 parsing and fetching (subpath
   `dapp-connect/relay-info`).
-- `relay-subscription.ts`: owned per-relay EOSE/CLOSED subscription seam
-  (exported through `dapp-connect/relay-subscription` and the package root).
+- `relay-subscription.ts`: owned per-relay subscription seam (subpath
+  `dapp-connect/relay-subscription` and package root).
 
-## 3. Types
+## Contracts
 
-- `ConnectionChannel` is the protocol-neutral transport contract: `send`,
-  `subscribe`, optional `subscribeOn`, `ready`, and `setRelays`.
-- ERC-X adds `setEnvelope`, `createRotation`, and optional `canSend` in `transport/channel.ts`.
-- `Requester` is `{ request({ method, params?, chainId? }): Promise<unknown> }`;
-  the protocol-neutral call contract. `EvmRequester` adds an optional
-  `EvmRequestContext` second argument (`chainId`) for chain-bound bridges;
-  `EvmHandlerContext` adds optional effective `chainId` for ERC-X handlers.
+- `ConnectionChannel`: `send`, `subscribe`, optional `subscribeOn`, `ready`,
+  and `setRelays`.
+- `Requester`: `{ request({ method, params?, chainId? }): Promise<unknown> }`.
+- `EvmRequester`: `request(request, context?: EvmRequestContext)`. The optional
+  context carries `chainId` for chain-bound bridges.
+- `EvmHandlerContext`: handler `id`, `method`, and optional effective `chainId`.
 
-## 4. Bounds
+ERC-X extends the channel contract with `setEnvelope`, `createRotation`, and
+optional `canSend` in `core/src/transport/channel.ts`.
 
-- `MAX_JSON_BYTES` = 65,536; `MAX_PARAM_BYTES` = 16,384;
-  `MAX_URI_LENGTH` = 8,192; 64-hex (`HEX_32`) for pubkeys/keys.
-- Relay lists are normalized (ws/wss only, deduplicated, bounded count).
+## Bounds
 
-## 5. Security
+`MAX_JSON_BYTES = 65,536`, `MAX_PARAM_BYTES = 16,384`, `MAX_URI_LENGTH =
+8,192`, and `HEX_32` for 32-byte hex keys. Relay lists are normalized and
+deduplicated by the protocol layers.
 
-- Parsers MUST reject malformed or oversized values rather than coercing.
-- Metadata is display-only and unauthenticated; it MUST NOT authorize anything.
-- The `dapp-connect/shared` surface performs no I/O and no cryptography; relay
-  operations in adjacent common modules use their own subpaths.
+## Security
 
-## 6. Open items
-
-- Capability profile types (per-app method sets) are not defined here yet.
-
-## 7. References
-
-- NIP-46: https://github.com/nostr-protocol/nips/blob/master/46.md
+Parsers reject malformed or oversized values. Metadata is display context and
+does not authorize actions. Shared helpers do not perform relay I/O or key
+handling.

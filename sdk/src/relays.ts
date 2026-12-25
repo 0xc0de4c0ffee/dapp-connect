@@ -27,7 +27,7 @@ export interface RelayPolicyOptions {
   allowed?: string[];
   /** Explicitly blocked relay URLs. */
   blacklist?: string[];
-  /** Allow ws(s)://localhost and loopback for local demos. */
+  /** Allow ws(s)://localhost and loopback for local development. */
   allowLocalhost?: boolean;
   unknown?: UnknownRelayPolicy;
 }

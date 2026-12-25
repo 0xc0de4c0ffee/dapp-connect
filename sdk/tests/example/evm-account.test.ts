@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
-import { DemoEvmAccount } from '../../../example/shared/evm-account.ts';
+import { DemoEvmAccount, DemoPublicAccount } from '../../../example/shared/evm-account.ts';
 
 const key = hexToBytes('11'.repeat(32));
 
@@ -65,4 +65,16 @@ test('demo account signs typed data and statefully processes transactions', () =
     to: account.address,
     value: `0x${(account.balance().wei + 1n).toString(16)}`,
   })).toThrow('Insufficient demo balance');
+});
+
+test('demo account disposes transient key material and public account keeps reads', () => {
+  const account = new DemoEvmAccount(key);
+  expect(account.key.some((byte) => byte !== 0)).toBe(true);
+  account.dispose();
+  expect(account.key.every((byte) => byte === 0)).toBe(true);
+  const publicAccount = new DemoPublicAccount(account.address, 2n * 10n ** 18n, 3n);
+  expect(publicAccount.balance().display).toBe('2');
+  expect(publicAccount.nonce()).toBe('0x3');
+  expect(publicAccount.call('0x')).toBe(publicAccount.balance().hex);
+  expect(publicAccount.estimateGas({ data: '0x' })).toBe('0x5208');
 });

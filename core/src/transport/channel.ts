@@ -40,6 +40,8 @@ export interface Channel extends ConnectionChannel {
   ): () => void;
   /** Size-check a candidate without publishing; required for adaptive chunk sizing. */
   canSend?(recipient: string, plaintext: string, relays?: string[]): Promise<boolean>;
+  /** Relays admitted by the latest subscription after readiness. */
+  admittedRelays?(relays: readonly string[]): string[];
   /** Optional envelope switch; applied before subscribing. */
   setEnvelope?(envelope: Envelope, retention?: Retention): void;
   /** Optional reconnect support; apply() activates the fresh transport key. */

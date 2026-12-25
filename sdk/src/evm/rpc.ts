@@ -33,8 +33,8 @@ const RPC_METHODS = {
 } as const;
 
 /**
- * Opt-in app/transport RPC adapter. Chain/account/call/transaction methods are
- * deliberately separate from `EvmConnector`, which owns ABI context and signing.
+ * Opt-in application RPC adapter. Chain, account, call, and transaction methods
+ * are separate from `EvmConnector`, which owns ABI context and signing.
  */
 export class Rpc {
   readonly #connector: EvmConnector;

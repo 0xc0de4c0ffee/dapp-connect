@@ -1,0 +1,5 @@
+# Dapp Connect Example Vault
+
+Informational application context for the Dapp Connect demo.
+Manifest metadata is unverified display context and never authorizes wallet actions.
+Signing and transaction requests are approved locally in the wallet.

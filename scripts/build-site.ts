@@ -40,6 +40,7 @@ function slug(text: string): string {
 }
 
 function outputFor(sourceRel: string): string {
+  if (sourceRel === 'tests/fixtures/raw/README.md') return 'docs/raw/README/index.html';
   return sourceRel.endsWith('.md') ? `${sourceRel.slice(0, -3)}/index.html` : sourceRel;
 }
 
@@ -58,7 +59,8 @@ function renderMarkdown(sourceRel: string, markdown: string): { title: string; h
     const hash = hashIndex < 0 ? '' : raw.slice(hashIndex);
     if (!pathPart) return raw;
     const targetRel = posix.normalize(posix.join(posix.dirname(sourceRel), pathPart));
-    if (!targetRel.startsWith('docs/') || !existsSync(join(root, targetRel))) return raw;
+    if ((!targetRel.startsWith('docs/') && targetRel !== 'tests/fixtures/raw/README.md') ||
+        !existsSync(join(root, targetRel))) return raw;
     return `${relativeUrl(currentOutput, outputFor(targetRel))}${hash}`;
   };
   const inline = (text: string): string => text.split(/(`[^`]+`)/g).map((part) => {
@@ -180,22 +182,13 @@ cpSync(join(root, 'site', 'icon.svg'), join(dist, 'icon.svg'));
 cpSync(join(root, 'example', 'dapp', 'public', 'fonts'), join(dist, 'fonts'), { recursive: true });
 writeFileSync(join(dist, '.nojekyll'), '');
 
-// Render every markdown document into static HTML and copy linked raw assets.
-for (const file of walk(docsRoot)) {
-  const sourceRel = `docs/${file}`;
-  const sourcePath = join(root, sourceRel);
-  if (!file.endsWith('.md')) {
-    const target = join(dist, sourceRel);
-    mkdirSync(dirname(target), { recursive: true });
-    cpSync(sourcePath, target);
-    continue;
-  }
-  const rendered = renderMarkdown(sourceRel, readFileSync(sourcePath, 'utf8'));
+function renderPage(sourceRel: string): void {
+  const rendered = renderMarkdown(sourceRel, readFileSync(join(root, sourceRel), 'utf8'));
   const targetRel = outputFor(sourceRel);
   const target = join(dist, targetRel);
   mkdirSync(dirname(target), { recursive: true });
   const assetRoot = relative(dirname(target), dist).split('\\').join('/') || '.';
-  const sourceUrl = `https://github.com/0xc0de4c0ffee/dapp-connect/blob/dapp-connect/${sourceRel}`;
+  const sourceUrl = `https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/${sourceRel}`;
   const page = `<!doctype html>
 <html lang="en">
   <head>
@@ -203,11 +196,24 @@ for (const file of walk(docsRoot)) {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(rendered.title)} — Dapp Connect</title>
     <link rel="icon" type="image/svg+xml" href="${assetRoot}/icon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/schibsted-grotesk-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/instrument-serif-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/ibm-plex-mono-400-latin.woff2" crossorigin />
+    <style>html{background:#E8E0CC;color:#1A1A1A}body{margin:0;background:#E8E0CC;color:#1A1A1A}</style>
     <link rel="stylesheet" href="${assetRoot}/site.css" />
   </head>
   <body>
+    <header class="site-header">
+      <a class="brand" href="${assetRoot}/"><img src="${assetRoot}/icon.svg" alt="" width="30" height="30" /><span>Dapp Connect</span></a>
+      <nav aria-label="Primary">
+        <a href="${assetRoot}/dapp/" target="_blank" rel="noopener noreferrer">Dapp</a>
+        <a href="${assetRoot}/wallet/" target="_blank" rel="noopener noreferrer">Wallet</a>
+        <a href="${assetRoot}/docs/DAPP-CONNECT/">Spec</a>
+        <a href="https://github.com/0xc0de4c0ffee/dapp-connect">GitHub</a>
+      </nav>
+    </header>
     <main class="doc-body">
-      <a class="doc-back" href="${assetRoot}/#docs">← Home &amp; docs</a>
+      <a class="doc-back" href="${assetRoot}/">← Home &amp; docs</a>
       ${rendered.html}
       <p><a href="${sourceUrl}">Source on GitHub</a></p>
     </main>
@@ -216,5 +222,11 @@ for (const file of walk(docsRoot)) {
 `;
   writeFileSync(target, page);
 }
+
+// Render every markdown document into static HTML.
+for (const file of walk(docsRoot)) {
+  if (file.endsWith('.md')) renderPage(`docs/${file}`);
+}
+renderPage('tests/fixtures/raw/README.md');
 
 console.log(`site built: ${relative(root, dist)}/ (home, docs, /dapp, /wallet)`);

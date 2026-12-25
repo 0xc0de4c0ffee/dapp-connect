@@ -2,7 +2,7 @@
 
 import type { EventTemplate, VerifiedEvent } from 'nostr-tools';
 import { emitDebug, type DebugHandler } from '../common/debug.ts';
-import { utf8Size } from '../common/util.ts';
+import { relayPublishError, utf8Size } from '../common/util.ts';
 import type { RelayScope } from '../common/pool.ts';
 import type { PreparedEvent } from './channel.ts';
 import type { RelayInfoStore } from './relay-policy.ts';
@@ -19,6 +19,8 @@ import { isHex64 } from '../wire/validation.ts';
 import type { Envelope, Retention } from '../wire/types.ts';
 
 const PREPARED_LIFETIME_SECONDS = 120;
+/** Skip a relay that just rejected a publish to avoid hammering rate limits. */
+const RELAY_COOLDOWN_MS = 30_000;
 
 interface PreparedState {
   event: import('nostr-tools').Event;
@@ -46,9 +48,46 @@ export interface OutboundHost {
 export class OutboundPublisher {
   readonly #host: OutboundHost;
   readonly #prepared = new WeakMap<PreparedEvent, PreparedState>();
+  readonly #cooldownUntil = new Map<string, number>();
+  #cursor = 0;
 
   constructor(host: OutboundHost) {
     this.#host = host;
+  }
+
+  /**
+   * Publish to one relay at a time, rotating relays and failing over on
+   * rejection. One successful relay confirms publication; unsent relays are
+   * not contacted for the same event.
+   */
+  async #publish(targets: string[], event: import('nostr-tools').Event): Promise<void> {
+    const now = Date.now();
+    const ready = targets.filter((relay) =>
+      (this.#cooldownUntil.get(relay) ?? 0) <= now);
+    const cooling = targets.filter((relay) => !ready.includes(relay));
+    const start = this.#cursor++;
+    const rotate = (list: string[]) => {
+      if (!list.length) return list;
+      const offset = start % list.length;
+      return [...list.slice(offset), ...list.slice(0, offset)];
+    };
+    const errors: unknown[] = [];
+    for (const relay of [...rotate(ready), ...rotate(cooling)]) {
+      try {
+        const attempts = this.#host.scope.pool.publish([relay], event, {
+          onauth: async (template) => this.#host.signAuth(template),
+        });
+        const attempt = attempts[0];
+        if (!attempt) throw new Error('relay publish unavailable');
+        await attempt;
+        this.#cooldownUntil.delete(relay);
+        return;
+      } catch (error) {
+        errors.push(error);
+        this.#cooldownUntil.set(relay, Date.now() + RELAY_COOLDOWN_MS);
+      }
+    }
+    throw relayPublishError(new AggregateError(errors, 'all relays rejected publish'));
   }
 
   async canSend(recipient: string, plaintext: string, relays = this.#host.relays()): Promise<boolean> {
@@ -112,10 +151,8 @@ export class OutboundPublisher {
     emitDebug(this.#host.debug, 'ercx.transport', 'publish_started', {
       relays: targets.length, bytes: utf8Size(plaintext),
     });
-    await Promise.any(this.#host.scope.pool.publish(targets, event, {
-      onauth: async (template) => this.#host.signAuth(template),
-    }));
-    emitDebug(this.#host.debug, 'ercx.transport', 'publish_succeeded', { relays: targets.length });
+    await this.#publish(targets, event);
+    emitDebug(this.#host.debug, 'ercx.transport', 'publish_succeeded', { relays: 1 });
   }
 
   async prepareEvent(
@@ -194,8 +231,6 @@ export class OutboundPublisher {
     }
     assertRelayEventLimits(state.event, mergeRelayLimits(infos, undefined, now));
     this.#prepared.delete(prepared);
-    await Promise.any(this.#host.scope.pool.publish(state.relays, state.event, {
-      onauth: async (template) => this.#host.signAuth(template),
-    }));
+    await this.#publish(state.relays, state.event);
   }
 }

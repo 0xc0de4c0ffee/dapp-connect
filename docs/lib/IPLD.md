@@ -1,77 +1,62 @@
-# IPLD specification (`sdk/src/ipld`)
+# IPLD module specification
 
-Status: alpha. Normative.
+Status: alpha. Normative for `sdk/src/ipld/`.
 
-## 1. Scope
+## Scope
 
-Content-addressed block exchange (`ipld_get`) over the encrypted connection,
-instead of libp2p. CIDs hash the exact uncompressed block bytes; the DAG-CBOR
-encoder produces canonical bytes before hashing, while raw blocks need not
-have a canonical representation. Any future storage or application
-compression stays below the CID layer. `ipld_get`
-exchanges and verifies CIDv1 `sha2-256` blocks with any codec as opaque bytes.
-Only the local path resolver decodes/traverses `dag-cbor`; neither `ipld_get`
-nor that resolver supplies UnixFS file proof.
-Manifest leaves are single CID-verified blocks; `sdk/src/manifest` does not
-traverse `dag-pb`/UnixFS.
-Manifest decoding lives in `sdk/src/manifest` (DAG-CBOR only); this module still
-traverses `dag-cbor` only. CID mechanics use `multiformats`, DAG-CBOR uses
-`@ipld/dag-cbor`/`cborg` behind strict local wrappers, and manifest schema
-conversion is local; see [dependencies](../research/DEPENDENCIES.md).
+Content-addressed block exchange (`ipld_get`) over an encrypted connection.
+CIDs hash exact uncompressed block bytes. DAG-CBOR encoders produce canonical
+bytes before hashing; raw blocks are opaque byte sequences. `ipld_get` exchanges
+and verifies CIDv1 `sha2-256` blocks. The local path resolver decodes `dag-cbor`
+only. Manifest leaves are single verified blocks; UnixFS file proofs are not
+provided.
 
-## 2. CID
+## CID
 
 - CIDv1 only: `0x01 || varint(codec) || varint(0x12 sha2-256) || varint(len) || digest`.
-- Codec constants: `raw 0x55` (default writer) and `dag-cbor 0x71` (path
-  decoder); other codec values can be transported as opaque CID-verified
-  blocks. Text: base36 (`k…`, emitted) or base32 (`b…`, accepted) via
-  `multiformats` bases. Dapp manifest links require canonical lowercase base32,
-  so convert a base36 CID before using it there.
-- The local wrapper still requires minimal LEB128 varints, CIDv1, `sha2-256`,
-  and 32-byte digests; `multiformats` supplies the multibase/CID primitives.
+- `raw` codec `0x55` is the default; `dag-cbor` codec `0x71` is used for path
+  traversal. Other codec values are transported as opaque verified blocks.
+- Text uses base36 (`k…`, emitted) or base32 (`b…`, accepted). Dapp manifest
+  links require canonical base32.
+- `multiformats` supplies CID, multihash, multibase, and varint primitives. The
+  wrapper enforces CIDv1, `sha2-256`, 32-byte digests, supported bases, and
+  canonical varints.
 
-## 3. Blocks
+## Blocks and DAG-CBOR
 
-- Fixed 64 KiB chunks for payloads; chunk size 4 KiB–1 MiB; payload ≤8 MiB;
-  a single block ≤2 MiB. `putPayload()` is deprecated as a payload API: it
-  returns independent chunk CIDs, not a root; multi-block manifests and
-  reassembly are application-owned.
-- `BlockStore`: LRU keyed by canonical base36 CID text, default 512 blocks /
-  128 MiB. Lookups accept base32 or base36 text and canonicalize before access,
-  so the same block resolves under either form. It copies bytes on insert and
-  read so callers cannot mutate a CID-keyed block.
-- DAG-CBOR decoding uses `cborg` in strict mode then verifies exact canonical
-  re-encoding, rejecting non-minimal integer/tag/length encodings, non-text map
-  keys, duplicate or non-deterministically ordered map keys, floats, invalid
-  UTF-8, and indefinite lengths. Map keys use byte-length-first, then bytewise
-  order. Encoding uses `@ipld/dag-cbor` after converting manifest links to CIDs.
-- `ipfs://<cid>` references; `ipfs://<cid>/<path>` supports bounded DAG-CBOR
-  traversal (≤64 segments/hops, ≤8 KiB path). `payload=cid` descriptor:
+- Fixed payload chunks are 64 KiB; accepted chunk sizes are 4 KiB to 1 MiB;
+  payloads are at most 8 MiB; one block is at most 2 MiB. `putPayload()`
+  returns independent chunk CIDs, not a root.
+- `BlockStore` is an LRU keyed by canonical base36 CID text, defaulting to 512
+  blocks and 128 MiB. Base32 and base36 lookups canonicalize to the same entry.
+  Bytes are copied on insert and read.
+- DAG-CBOR decoding uses strict `cborg` with `useMaps`, followed by canonical
+  re-encoding comparison. Decoders reject non-minimal integer/tag/length
+  encodings, non-text keys, duplicate or unordered keys, floats, invalid UTF-8,
+  indefinite lengths, and oversize input. Encoding uses `@ipld/dag-cbor`.
+- `ipfs://<cid>` and `ipfs://<cid>/<path>` support bounded DAG-CBOR traversal up
+  to 64 segments and 8 KiB of path. `payload=cid` descriptors use
   `{"v":1,"cid":…,"size":…}`.
 
-## 4. Wire
+## Wire
 
-- Request `ipld_get`: `{ cid, path? }` or `{ ref: "ipfs://<cid>/<path>" }`;
-  response `{ cid, size, data }` with canonical padded base64 terminal-block
-  bytes (standard RFC 4648 alphabet). Path traversal
-  follows dag-cbor links (≤64 segments/hops, ≤2 MiB per block) using the local
-  store or the peer exchange, never a public gateway.
-- Receivers MUST verify the multihash before storing and MUST NOT use mismatched
-  bytes (`ipld_block_hash_mismatch`); missing blocks are `ipld_block_missing`.
-- `serveBlocks(target, exchange)` registers the server on either peer.
-- Private payloads MUST NOT be fetched from public networks by this lib.
+- Request `ipld_get`: `{ cid, path? }` or `{ ref: "ipfs://<cid>/<path>" }`.
+- Response `{ cid, size, data }` uses standard padded base64 terminal-block
+  bytes.
+- Path traversal follows DAG-CBOR links up to 64 segments/hops and 2 MiB per
+  block using the local store or peer exchange.
+- Receivers verify the multihash before storing and reject mismatches with
+  `ipld_block_hash_mismatch`; missing blocks return `ipld_block_missing`.
+- `serveBlocks(target, exchange)` registers the `ipld_get` handler.
+- Private payloads are not fetched from public networks by this module.
 
-## 5. Limits & errors
+## Limits and errors
 
-- `ipld_request_invalid`, `ipld_block_missing`, `ipld_block_hash_mismatch`,
-  `Payload is too large`, `Chunk size is invalid`.
+`ipld_request_invalid`, `ipld_block_missing`, `ipld_block_hash_mismatch`,
+`Payload is too large`, `Chunk size is invalid`.
 
-## 6. Non-goals
+## Non-goals
 
-Possession/ack protocols, CAR batches, per-field link graphs, and public-gateway
-fallback are not part of the minimal encrypted block exchange. Applications may
-fetch explicitly public payloads under their own gateway policy.
-
-## 7. References
-
-- Multiformats CID/multihash; IPFS trustless gateway.
+Possession protocols, CAR batches, per-field link graphs, and public gateway
+retrieval are outside this module. Applications may fetch explicitly public
+payloads under their own gateway policy.

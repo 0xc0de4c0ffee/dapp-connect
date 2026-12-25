@@ -21,9 +21,9 @@ coverage/
 .netlify/
 
 # Local relay data
-relay/data*/
-relay/**/data*/
-relay/**/bin/
+tests/relay/data*/
+tests/relay/**/data*/
+tests/relay/**/bin/
 
 # Secrets and local configuration
 .env
@@ -33,7 +33,7 @@ relay/**/bin/
 *.key
 
 # Logs and caches
-logs/*.log
+/logs/
 *.log
 .bun/
 .cache/

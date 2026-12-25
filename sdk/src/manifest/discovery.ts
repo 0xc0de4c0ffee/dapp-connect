@@ -30,8 +30,8 @@ export interface ManifestHttpLocation extends LocationBase {
 export type ManifestLocation = ManifestCidLocation | ManifestHttpLocation;
 
 /**
- * Explicit manifest inputs only. Name resolution (well-known paths, ENS text
- * records) is host-owned policy and never an implicit fallback here.
+ * Explicit manifest inputs only. Name resolution, including well-known paths
+ * and ENS text records, is host-owned policy.
  */
 export interface ManifestDiscoveryInput {
   /** Connector origin, e.g. `https://app.example`; required for relative paths. */

@@ -1,33 +1,29 @@
 # `lib/relay-info` specification
 
-Status: alpha. Normative for core-internal NIP-11 use.
+Status: alpha. Normative for core NIP-11 handling.
 
-## 1. Scope
+## Scope
 
-Parse and fetch a relay's `application/nostr+json` metadata for transport
-limits and policy. This module performs the only NIP-11 I/O in core; it MUST NOT
-be re-exported as shared protocol state.
+Parse and fetch relay `application/nostr+json` metadata for transport limits
+and policy. Core uses this module through `dapp-connect/relay-info`; the parser
+is not exported as shared protocol state.
 
-## 2. Fields
+## Fields
 
-- Read `limitation.max_message_length`, `max_content_length`,
-  `max_event_tags`, and `created_at_lower_limit` as positive/non-negative safe
-  integers; ignore invalid individual values. NIP-11 does not disambiguate
-  `created_at_lower_limit`, and relays have been observed to publish both
-  absolute Unix timestamps and past-offset seconds; consumers apply the
-  stricter reading as a compatibility heuristic, not a guarantee.
+- `limitation.max_message_length`, `max_content_length`, `max_event_tags`, and
+  `created_at_lower_limit` are read as safe integers; invalid individual values
+  are ignored.
+- `created_at_lower_limit` may encode an absolute timestamp or a past-offset
+  duration. Consumers apply the stricter interpretation as a compatibility
+  heuristic.
 - Preserve `auth_required`, `payment_required`, `restricted_writes`, and sorted
-  deduplicated `supported_nips`.
-- Fetch with `Accept: application/nostr+json`, a bounded timeout (default 5 s),
-  and abort on timeout.
+  distinct `supported_nips`.
+- Fetch with `Accept: application/nostr+json`, a 5-second default timeout, and a
+  bounded response body.
 
-## 3. Rules
+## Rules
 
-- Invalid documents, limitations, or `supported_nips` arrays MUST throw.
-- Core ERC-X merges advertised limits onto local defaults; NIP-46 treats
-  unadvertised relays as imposing no client-side limit.
-- Relay metadata is policy input, never authorization.
-
-## 4. References
-
-- NIP-11; `core/src/common/relay-info.ts`.
+Invalid documents, limitation objects, or `supported_nips` arrays throw. Core
+ERC-X merges advertised limits onto local defaults; NIP-46 treats unadvertised
+relays as imposing no client-side limit. Relay metadata is policy input, never
+authorization.

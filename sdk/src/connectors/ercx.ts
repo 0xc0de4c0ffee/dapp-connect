@@ -29,6 +29,7 @@ export interface ErcXDisclosure {
   manifest?: string;
   envelope: 'nip59' | 'nip44';
   retention?: number;
+  expiry?: number;
   pubkey?: string;
 }
 
@@ -49,6 +50,7 @@ export function ercxDisclosure(
     ...(parsed.manifest === undefined ? {} : { manifest: parsed.manifest }),
     envelope: parsed.envelope,
     ...(parsed.retention === undefined ? {} : { retention: parsed.retention }),
+    ...(parsed.expiry === undefined ? {} : { expiry: parsed.expiry }),
     ...(parsed.pubkey === undefined ? {} : { pubkey: parsed.pubkey }),
   };
 }

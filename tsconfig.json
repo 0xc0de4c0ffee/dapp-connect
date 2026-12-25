@@ -3,9 +3,7 @@
   "include": [
     "tests",
     "example",
-    "relay",
     "scripts",
-    "ui-tests",
     "playwright.config.ts"
   ]
 }

@@ -10,7 +10,7 @@ export type ModalSize = 'compact' | 'wide';
 export type ModalLayout = 'list' | 'grid';
 export interface ModalFooter { text: string; href?: string }
 
-/** Host-facing copy. Every field has a sensible default. */
+/** Host-facing copy overrides; defaults follow below. */
 export interface ModalLabels {
   title: string;
   subtitle: string;
@@ -23,6 +23,7 @@ export interface ModalLabels {
   scan: string;
   preparing: string;
   connecting: string;
+  approving: string;
   waiting: string;
   connected: string;
   pastePlaceholder: string;
@@ -69,7 +70,7 @@ export interface ConnectModalOptions {
 export const DEFAULT_LABELS: ModalLabels = {
   title: 'Connect wallet',
   subtitle: 'Choose how to connect over Nostr.',
-  config: 'Config',
+  config: 'Connection details',
   close: 'Close',
   back: 'Back',
   connect: 'Connect',
@@ -78,6 +79,7 @@ export const DEFAULT_LABELS: ModalLabels = {
   scan: 'Scan QR image',
   preparing: 'Preparing connection…',
   connecting: 'Connecting…',
+  approving: 'Waiting for wallet approval…',
   waiting: 'Waiting for the other peer to connect…',
   connected: 'Connected',
   pastePlaceholder: 'Paste a connect=v1 invitation',

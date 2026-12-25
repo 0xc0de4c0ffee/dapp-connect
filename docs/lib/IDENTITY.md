@@ -1,43 +1,39 @@
 # `lib/identity` specification
 
-Status: alpha. Normative.
+Status: alpha. Normative syntax helpers.
 
-## 1. Scope
+## Scope
 
-Pure syntax helpers for identity/naming. **No network, no resolution, no fetch.**
+Pure syntax validation for identity and naming. No network, resolution, or
+fetching.
 
-## 2. API
+## API
 
-- `parseNip05(value)` → `{ local, domain }`: exactly one `@`, local
-  `[a-z0-9\-_.]{1,64}`, lowercase domain (labels, 1–63 chars, TLD 2–63).
-- `nip05Url({local, domain})` → `https://<domain>/.well-known/nostr.json?name=<local>`.
+- `parseNip05(value)` → `{ local, domain }`: one `@`, local
+  `[a-z0-9\\-_.]{1,64}`, lowercase domain with labels of 1–63 characters and a
+  2–63 character TLD.
+- `nip05Url({ local, domain })` → `https://<domain>/.well-known/nostr.json?name=<local>`.
 - `isEthName(value)`: lowercase labels ending in `.eth`.
-- `isWeiName(value)` / `isGweiName(value)`: single label + suffix.
+- `isWeiName(value)` / `isGweiName(value)`: single label plus `.wei` or `.gwei`.
 
-ENSv2 reads live in [`lib/ens`](ENS.md), not here.
+ENS reads live in [`lib/ens`](ENS.md).
 
-## 3. Rules
+## Rules
 
-- Validation only; the caller resolves ENS/CCIP-Read, the `.wei`/`.gwei`
-  registries, or fetches NIP-05 documents.
-- `.wei`/`.gwei` are application naming hints; they imply no origin, issuer, or
-  authority.
-- NIP-05 identifies a pubkey under a DNS name — not a person and not
-  authorization; fetching must verify the returned pubkey hex.
+- Helpers validate syntax only. Callers resolve ENS, `.wei`/`.gwei` records, or
+  NIP-05 documents.
+- `.eth`, `.wei`, and `.gwei` are naming conventions. They imply no origin,
+  issuer, or authority.
+- `.wei` and `.gwei` are single-label application names under ENS conventions.
+- NIP-05 maps a DNS name to a pubkey and does not identify a person or grant
+  authorization. Fetching clients verify the returned pubkey.
 
-## 4. Security
+## Security
 
-- `*.eth.limo` is a hosted gateway view; an HTTPS response alone is neither
-  ENS ownership proof nor CID proof. Callers that require identity attribution
-  must verify the ENS record and content separately.
-- A name never authorizes an operation; trust roots stay the resolver owner.
+`*.eth.limo` is a hosted gateway view; an HTTPS response alone proves neither
+ENS ownership nor CID content. Callers requiring attribution verify the ENS
+record and content separately. Names never authorize operations.
 
-## 5. Open items
+## References
 
-- CAIP-10 display helpers and ENS reverse (forward-checked) are app-side; the
-  ENSv2 adapter exposes reverse lookup but leaves display policy to the app.
-- No NIP-05 fetcher here by design.
-
-## 6. References
-
-- NIP-05; ENSIP-5/10/19; [`ens`](ENS.md); [names and identity](../research/ECOSYSTEM.md#names-and-identity).
+NIP-05; ENSIP-5/10/19; [`ens`](ENS.md); [names and identity](../research/ECOSYSTEM.md#names-and-identity).

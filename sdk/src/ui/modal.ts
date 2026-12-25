@@ -18,6 +18,7 @@ export class ConnectModal {
   #configButton: HTMLButtonElement | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #connected = false;
+  #settling = false;
   #generation = 0;
   #previousFocus: HTMLElement | undefined;
   #keydown: ((event: KeyboardEvent) => void) | undefined;
@@ -54,21 +55,23 @@ export class ConnectModal {
     modal.dataset.size = this.#options.size ?? 'compact';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-label', this.#options.title ?? this.#labels.title);
     modal.tabIndex = -1;
 
     const head = element('header', 'oc-head');
     const brand = element('div', 'oc-brand');
     brand.append(this.#appIcon());
     const heading = element('div', 'oc-wallet-copy');
+    const title = element('h2', 'oc-title', this.#options.title ?? this.#labels.title);
+    title.id = 'oc-modal-title';
+    modal.setAttribute('aria-labelledby', title.id);
     heading.append(
-      element('h2', 'oc-title', this.#options.title ?? this.#labels.title),
+      title,
       element('p', 'oc-subtitle', this.#options.subtitle ?? this.#labels.subtitle),
     );
     brand.append(heading);
     const headActions = element('div', 'oc-head-actions');
     if (this.#options.config && this.#options.showConfig !== false) {
-      const configButton = element('button', 'oc-config-button', '⚙');
+      const configButton = element('button', 'oc-config-button', 'Details');
       configButton.type = 'button';
       configButton.setAttribute('aria-label', this.#labels.config);
       configButton.addEventListener('click', () => this.#renderConfig(body));
@@ -90,7 +93,29 @@ export class ConnectModal {
       if (event.target === root) this.close();
     });
     this.#keydown = (event) => {
-      if (event.key === 'Escape') this.close();
+      if (event.key === 'Escape') {
+        this.close();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = [...modal.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      )].filter((node) => !node.hidden && node.getClientRects().length > 0);
+      if (!focusable.length) {
+        event.preventDefault();
+        modal.focus();
+        return;
+      }
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !modal.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !modal.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', this.#keydown);
     document.body.append(root);
@@ -108,11 +133,13 @@ export class ConnectModal {
     this.#configButton = undefined;
     const connector = this.#connector;
     const connected = this.#connected;
+    const settling = this.#settling;
     this.#connector = undefined;
     this.#wallet = undefined;
     this.#connected = false;
+    this.#settling = false;
     this.#clearTimer();
-    if (!connected) void connector?.disconnect().catch(() => undefined);
+    if (!connected || settling) void connector?.disconnect().catch(() => undefined);
     if (this.#keydown) document.removeEventListener('keydown', this.#keydown);
     this.#keydown = undefined;
     document.body.style.overflow = this.#bodyOverflow;
@@ -171,6 +198,51 @@ export class ConnectModal {
     return footer;
   }
 
+  #configSnapshot(): { title?: string; items: Array<{ label: string; value: string }> } | undefined {
+    if (!this.#options.config) return undefined;
+    return typeof this.#options.config === 'function'
+      ? this.#options.config()
+      : this.#options.config;
+  }
+
+  #configItems(config: { items: Array<{ label: string; value: string }> }): Array<{ label: string; value: string }> {
+    const items: Array<{ label: string; value: string }> = [];
+    const seen = new Set<string>();
+    for (const item of config.items) {
+      if (!item || typeof item.label !== 'string' || typeof item.value !== 'string') continue;
+      const label = item.label.trim();
+      const value = item.value.trim();
+      if (!label || !value) continue;
+      const key = `${label}\u0000${value}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push({ label, value });
+      if (items.length >= 32) break;
+    }
+    return items;
+  }
+
+  #configList(config: { items: Array<{ label: string; value: string }> }): HTMLElement {
+    const list = element('div', 'oc-config-list');
+    for (const item of this.#configItems(config)) {
+      const row = element('div', 'oc-config-row');
+      row.append(element('span', '', item.label), element('span', '', item.value));
+      list.append(row);
+    }
+    return list;
+  }
+
+  #inlineDetails(): HTMLElement | undefined {
+    const config = this.#configSnapshot();
+    if (!config || !this.#configItems(config).length) return undefined;
+    const details = element('details', 'oc-inline-details');
+    details.append(
+      element('summary', '', `${config.title ?? this.#labels.config}`),
+      this.#configList(config),
+    );
+    return details;
+  }
+
   #cancelActive(): Wallet | undefined {
     this.#generation++;
     const connector = this.#connector;
@@ -222,18 +294,10 @@ export class ConnectModal {
   #renderConfig(body: HTMLElement): void {
     this.#clearTimer();
     body.replaceChildren();
-    const config = typeof this.#options.config === 'function'
-      ? this.#options.config()
-      : this.#options.config;
+    const config = this.#configSnapshot();
     if (!config) return this.#renderList(body);
     body.append(element('h3', 'oc-title', config.title ?? this.#labels.config));
-    const list = element('div', 'oc-config-list');
-    for (const item of config.items) {
-      const row = element('div', 'oc-config-row');
-      row.append(element('span', '', item.label), element('span', '', item.value));
-      list.append(row);
-    }
-    body.append(list);
+    body.append(this.#configList(config));
     const back = element('button', 'oc-button secondary', this.#labels.back);
     back.type = 'button';
     back.addEventListener('click', () => this.#renderList(body));
@@ -262,6 +326,8 @@ export class ConnectModal {
 
   #status(text: string, busy = false): HTMLElement {
     const status = element('div', 'oc-status');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
     if (busy) status.append(element('span', 'oc-spinner'));
     status.append(element('span', '', text));
     return status;
@@ -341,6 +407,8 @@ export class ConnectModal {
     });
     actions.append(connect);
     body.append(input, actions, status);
+    const details = this.#inlineDetails();
+    if (details) body.append(details);
     if (this.#options.allowScan !== false) {
       const label = element('label', 'oc-file', this.#labels.scan);
       const scan = element('input');
@@ -403,6 +471,8 @@ export class ConnectModal {
     actions.append(copy);
     const expiry = element('p', 'oc-expiry', 'Expires in 05:00');
     body.append(frame, input, actions, expiry, status);
+    const details = this.#inlineDetails();
+    if (details) body.append(details);
     status.replaceChildren(
       element('span', 'oc-spinner'),
       element('span', '', this.#labels.waiting),
@@ -444,9 +514,21 @@ export class ConnectModal {
       this.#clearTimer();
       this.#connected = true;
       status.removeAttribute('data-error');
+      status.replaceChildren(
+        element('span', 'oc-spinner'),
+        element('span', '', this.#labels.approving),
+      );
       const wallet = this.#wallet;
-      if (wallet) await this.#options.onConnected?.(result, wallet);
-      if (generation !== this.#generation || connector !== this.#connector) return;
+      this.#settling = true;
+      try {
+        if (wallet) await this.#options.onConnected?.(result, wallet);
+      } finally {
+        this.#settling = false;
+      }
+      if (generation !== this.#generation || connector !== this.#connector) {
+        void connector.disconnect().catch(() => undefined);
+        return;
+      }
       if (this.#options.closeOnConnected ?? true) {
         this.close();
         return;
@@ -498,6 +580,7 @@ export class ConnectModal {
 
   #fail(error: unknown, status: HTMLElement, wallet = this.#wallet): void {
     this.#clearTimer();
+    if (this.#configButton) this.#configButton.disabled = false;
     status.dataset.error = 'true';
     status.replaceChildren(element('span', '', error instanceof Error ? error.message : String(error)));
     this.#options.onError?.(error, wallet);

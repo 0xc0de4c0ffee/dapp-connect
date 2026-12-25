@@ -41,10 +41,10 @@ test('transport uses ephemeral NIP-59 wrapper and encrypted rumor', async () => 
   expect(rumor.tags[0][0]).toBe('expiration');
   expect(Number(rumor.tags[0][1])).toBeGreaterThan(rumor.created_at);
   const twoDays = 2 * 24 * 60 * 60;
-  for (const createdAt of [seal.created_at, event.created_at]) {
-    expect(createdAt).toBeLessThan(rumor.created_at);
-    expect(createdAt).toBeGreaterThanOrEqual(rumor.created_at - twoDays);
-  }
+  expect(event.created_at).toBeLessThan(rumor.created_at);
+  expect(event.created_at).toBeGreaterThanOrEqual(rumor.created_at - 60);
+  expect(seal.created_at).toBeLessThan(rumor.created_at);
+  expect(seal.created_at).toBeGreaterThanOrEqual(rumor.created_at - twoDays);
   transport.close();
 });
 
@@ -219,9 +219,7 @@ test('reported closure after EOSE must revoke transport readiness', async () => 
   }
 });
 
-test('a real SimplePool must not count a rejected relay as EOSE admission', async () => {
-  let rejectSeen!: () => void;
-  const rejected = new Promise<void>((resolve) => { rejectSeen = resolve; });
+test('a real SimplePool admits EOSE relays and excludes rejected relays', async () => {
   const requests: string[] = [];
   const serve = (label: 'eose' | 'restricted') => Bun.serve({
     port: 0,
@@ -229,15 +227,13 @@ test('a real SimplePool must not count a rejected relay as EOSE admission', asyn
       return server.upgrade(request) ? undefined : new Response('upgrade required', { status: 426 });
     },
     websocket: {
-      async message(socket, payload) {
+      message(socket, payload) {
         const wire = JSON.parse(String(payload)) as [string, string];
         if (wire[0] !== 'REQ') return;
         requests.push(label);
         if (label === 'restricted') {
           socket.send(JSON.stringify(['CLOSED', wire[1], 'restricted: read']));
-          rejectSeen();
         } else {
-          await rejected;
           socket.send(JSON.stringify(['EOSE', wire[1]]));
         }
       },
@@ -245,20 +241,85 @@ test('a real SimplePool must not count a rejected relay as EOSE admission', asyn
   });
   const a = serve('eose');
   const b = serve('restricted');
-  const relays = [`ws://127.0.0.1:${a.port}/`, `ws://127.0.0.1:${b.port}/`];
+  const eoseRelay = `ws://127.0.0.1:${a.port}/`;
+  const restrictedRelay = `ws://127.0.0.1:${b.port}/`;
   const pool = new SimplePool();
-  const transport = new Transport({ secretKey: generateSecretKey(), relays, pool });
+  const transport = new Transport({
+    secretKey: generateSecretKey(), relays: [eoseRelay, restrictedRelay], pool,
+  });
   const unsubscribe = transport.subscribe(() => {});
   try {
-    await rejected;
+    await transport.ready();
     expect(requests.sort()).toEqual(['eose', 'restricted']);
-    await expect(transport.ready()).rejects.toThrow(/restricted|subscription closed/);
+    expect(transport.admittedRelays([eoseRelay, restrictedRelay])).toEqual([eoseRelay]);
+
+    const blocked = new Transport({
+      secretKey: generateSecretKey(), relays: [restrictedRelay], pool,
+    });
+    const stop = blocked.subscribe(() => {});
+    try {
+      await expect(blocked.ready()).rejects.toThrow(/restricted|subscription closed/);
+    } finally {
+      stop();
+      blocked.close();
+    }
   } finally {
     unsubscribe();
     transport.close();
     pool.destroy();
     a.stop(true);
     b.stop(true);
+  }
+});
+
+test('publish rotates relays, fails over, and cools down rejected relays', async () => {
+  const calls: string[][] = [];
+  const pool = {
+    publish: (relays: string[]) => {
+      calls.push(relays);
+      return relays.map((relay) => relay.includes('b.example')
+        ? Promise.reject(new Error('rate-limited: slow down'))
+        : Promise.resolve('accepted'));
+    },
+    subscribeMany: () => ({ close: () => {} }),
+  } as unknown as SimplePool;
+  const transport = new Transport({
+    secretKey: generateSecretKey(),
+    relays: ['wss://a.example', 'wss://b.example', 'wss://c.example'],
+    pool,
+  });
+  try {
+    const recipient = getPublicKey(generateSecretKey());
+    await transport.send(recipient, 'one');
+    await transport.send(recipient, 'two');
+    await transport.send(recipient, 'three');
+    expect(calls).toEqual([
+      ['wss://a.example/'],
+      ['wss://b.example/'],
+      ['wss://c.example/'],
+      ['wss://a.example/'],
+    ]);
+    expect(calls.every((relays) => relays.length === 1)).toBe(true);
+
+    const blockedPool = {
+      publish: (relays: string[]) => relays.map(() =>
+        Promise.reject(new Error('rate-limited: slow down'))),
+      subscribeMany: () => ({ close: () => {} }),
+    } as unknown as SimplePool;
+    const blocked = new Transport({
+      secretKey: generateSecretKey(), relays: ['wss://a.example', 'wss://b.example'],
+      pool: blockedPool,
+    });
+    try {
+      const error = await blocked.send(recipient, 'four').catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(AggregateError);
+      expect((error as Error).message).toContain('all relay publishes failed');
+      expect((error as Error).message).toContain('rate-limited');
+    } finally {
+      blocked.close();
+    }
+  } finally {
+    transport.close();
   }
 });
 

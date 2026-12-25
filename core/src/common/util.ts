@@ -14,3 +14,19 @@ export function utf8Chars(value: string): number {
   for (const _char of value) count++;
   return count;
 }
+
+/** Replace Promise.any's generic failure with bounded per-relay causes. */
+export function relayPublishError(
+  error: unknown,
+  redact: (message: string) => string = (message) => message,
+): AggregateError {
+  const errors = error instanceof AggregateError ? error.errors : [error];
+  const reasons = [...new Set(errors.map((item) =>
+    redact(item instanceof Error ? item.message : typeof item === 'string' ? item : 'relay publish failed')
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .trim()
+      .slice(0, 160),
+  ).filter(Boolean))];
+  const detail = reasons.length ? `: ${reasons.join('; ')}` : '';
+  return new AggregateError(errors, `all relay publishes failed${detail}`);
+}

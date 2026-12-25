@@ -1,4 +1,4 @@
-/** Shared PWA lifecycle and lightweight hash-routed SPA shell for both demos. */
+/** Shared PWA lifecycle and hash-routed SPA shell for both examples. */
 
 function views(): string[] {
   return [...document.querySelectorAll<HTMLElement>('[data-spa-view]')]

@@ -1,72 +1,53 @@
-# `lib/pool` specification
+# Relay pool and subscription specification
 
-Status: alpha. Normative.
+Status: alpha. Normative for `core/src/common/pool.ts` and
+`core/src/common/relay-subscription.ts`.
 
-## 1. Scope
+## Scope
 
-Shared relay pool for Nostr connections. Connections with the same known auth
-identity MUST share one `SimplePool`; distinct identities MUST use separate
-pools because `nostr-tools` caches one NIP-42 AUTH per relay socket. When an
-application `authSigner` uses a key that cannot be derived from the transport
-key, the connection uses a private scope. This module knows relays and
-auth-identity scopes only.
+The pool shares `SimplePool` instances by NIP-42 auth identity. `nostr-tools`
+caches one AUTH state per relay socket, so distinct identities use separate
+pools. Application `authSigner` connections use a private scope.
 
-## 2. Model
+## RelayPool and RelayScope
 
-- `RelayPool` wraps one `SimplePool` per auth identity and maintains a reference
-  count per relay within that identity.
-- `RelayScope` (co-located in `common/pool.ts`) is the per-connection
-  composition wrapper: transports retain and release through it instead of
-  duplicating pool/auth bookkeeping.
-- `lease(relays)` acquires an independent reference-counted lease for a
-  subscription under the active auth identity; `setAuthKey(authKey)` rotates the
-  primary identity (e.g. ERC-X transport key rotation) while open subscription
-  leases release the identity and relays they were opened with. The new
-  identity's references are acquired before the switch commits, so a pool-cap
-  failure leaves the old identity owning its relays and `close()` consistent.
-- `retain([relay], authKey)` increments; `release([relay], authKey)` decrements
-  and closes the relay only at zero. The default identity is `''`.
-- An application `authSigner` is not derivable from the transport key, so
-  connections using one receive a private pool scope instead of sharing.
-- `poolFor(authKey)` returns the identity-scoped `SimplePool`.
-- `relays()` returns the sorted distinct set held by at least one connection.
-- `close()` releases everything and clears counts.
-- `sharedRelayPool()` returns the process-wide pool (lazily created);
-  `closeSharedRelayPool()` closes and drops it.
-- `subscribeRelays()` (contract version 1) is the per-relay admission seam:
-  it subscribes through `ensureRelay` when available, exposes NIP-67 EOSE
-  hints and per-relay CLOSED reasons, and retries an initial NIP-42
-  `auth-required:` close through the supplied signer. Pools without per-relay
-  APIs are adapted from aggregate callbacks.
+- `RelayPool` owns one `SimplePool` per auth identity and reference counts per
+  relay within that identity.
+- `RelayScope` composes per-connection retention. `lease(relays)` acquires a
+  reference-counted subscription lease under the active auth identity.
+- `setAuthKey(authKey)` rotates the primary identity while open leases continue
+  to hold their original identity and relays. The replacement identity is
+  acquired before the switch commits.
+- `retain` and `release` update counts for a relay and identity; a relay pool
+  closes at count zero. The default identity is `''`.
+- `relays()` returns sorted distinct retained relays. `close()` releases the
+  scope.
+- `sharedRelayPool()` returns a process-wide pool; `closeSharedRelayPool()`
+  closes it.
 
-## 3. Connection lifecycle
+`subscribeRelays()` (contract version 1) is the per-relay admission seam. It
+uses `ensureRelay` when available, exposes NIP-67 EOSE hints and per-relay
+CLOSED reasons, retries an initial NIP-42 `auth-required:` close through the
+supplied signer, and adapts aggregate callbacks for pools without per-relay
+APIs.
 
-- `NostrConnection` retains its initial relays at construction.
-- `setRelays` (pointer or `switch_relays`) retains additions immediately and
-  schedules removals after the 5-second RPC overlap window; re-adding a relay
-  before the timer cancels the release without double-counting.
-- `close()` clears timers and releases every retained relay.
+## Connection lifecycle
 
-## 4. Limits
+`NostrConnection` retains initial relays at construction. Relay-switch updates
+retain additions immediately and release removals after the 5-second overlap
+window; re-adding a relay cancels the pending release. `close()` clears timers
+and releases retained relays.
 
-- `maxRelays` (default 64) bounds distinct auth-identity/relay pairs and MUST
-  reject additions transactionally: a rejected retain leaves counts unchanged.
-- Protocol transports normalize and deduplicate relay URLs before retaining them;
-  the pool only counts the normalized URLs it receives.
+## Limits and security
 
-## 5. Security
+- `maxRelays` defaults to 64 auth-identity/relay pairs. Additions are
+  transactional: a rejected retain leaves counts unchanged.
+- Transport layers normalize and deduplicate relay URLs before retention.
+- The pool stores no messages, keys, or session state. Relay selection is
+  transport configuration, not identity or approval.
 
-- The pool MUST NOT store messages, keys, or session state; it is a socket
-  registry only.
-- Relay selection is not trust: relays remain unauthenticated transport.
-- `nostr-tools` caches one NIP-42 AUTH per relay connection. The pool isolates
-  sockets by auth identity so distinct identities never share an AUTH scope.
+## Open items
 
-## 6. Open items
-
-- Health/backoff metrics per relay are not exposed yet.
-- Optional dedup of subscriptions across sessions is not implemented.
-
-## 7. References
-
-- nostr-tools `SimplePool`; NIP-01 relay model.
+Relay health metrics and cross-session subscription dedupe are not implemented.
+Transports keep a bounded per-connection publish cooldown; the pool itself does
+not schedule retries.

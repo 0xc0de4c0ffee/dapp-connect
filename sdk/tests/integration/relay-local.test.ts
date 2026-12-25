@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import { Relay } from 'nostr-tools/relay';
-import { startNostrRelay } from '../../../relay/nostr/relay.ts';
-import { WalletConnectRelayClient } from '../../../relay/walletconnect/client.ts';
-import { startWalletConnectRelay } from '../../../relay/walletconnect/relay.ts';
+import { startNostrRelay } from '../../../tests/relay/nostr/relay.ts';
+import { WalletConnectRelayClient } from '../../../tests/relay/walletconnect/client.ts';
+import { startWalletConnectRelay } from '../../../tests/relay/walletconnect/relay.ts';
 
 test('local Nostr relay stores and streams matching events', async () => {
   const relay = startNostrRelay({ port: 0 });

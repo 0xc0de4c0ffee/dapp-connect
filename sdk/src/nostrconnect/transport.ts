@@ -5,13 +5,14 @@ import { emitDebug, type DebugHandler } from 'dapp-connect/shared';
 import {
   HEX_32, type ConnectionChannel, type NostrAuthSigner,
 } from 'dapp-connect/shared';
-import { randomId, utf8Chars, utf8Size } from 'dapp-connect/shared';
+import { randomId, relayPublishError, utf8Chars, utf8Size } from 'dapp-connect/shared';
 import { isExpiredEvent, relayList } from './protocol.ts';
 import { RelayPool } from 'dapp-connect/pool';
 import { RelayScope } from 'dapp-connect/pool';
 import { fetchRelayInfo } from 'dapp-connect/relay-info';
 
 const DEFAULT_MAX_JSON_BYTES = 1_048_576;
+const RELAY_COOLDOWN_MS = 30_000;
 
 interface Nip46RelayLimits {
   maxMessageBytes: number;
@@ -89,6 +90,8 @@ export class NostrConnection implements ConnectionChannel {
   readonly #relayInfoConfig: { fetch?: typeof fetch; timeoutMs?: number };
   readonly #relayLimits = new Map<string, Nip46RelayLimits>();
   readonly #relayInfoPending = new Set<string>();
+  readonly #cooldownUntil = new Map<string, number>();
+  #cursor = 0;
   #infoReady: Promise<void> = Promise.resolve();
 
   constructor(options: NostrConnectionOptions) {
@@ -244,40 +247,56 @@ export class NostrConnection implements ConnectionChannel {
       throw new Error('Nostr message exceeds relay limits');
     }
     const onauth = async (template: Parameters<typeof finalizeEvent>[0]) => this.#signAuth(template);
-    // NIP-46 needs one accepting relay, not success from every configured relay.
-    const published = this.#scope.pool.publish(targets, event, { onauth });
-    const attempts = published.map((promise, index) => {
-      const relay = targets[index];
-      if (!relay) return promise;
+    const safeMessage = (error: unknown) => {
+      const message = error instanceof Error ? error.message : typeof error === 'string' ? error : 'Relay publish failed';
+      return message
+        .replaceAll(plaintext, '[redacted]')
+        .replaceAll(event.id, '[event]')
+        .replaceAll(event.content, '[ciphertext]')
+        .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+        .trim()
+        .slice(0, 256) || 'Relay publish failed';
+    };
+    const now = Date.now();
+    const ready = targets.filter((relay) => (this.#cooldownUntil.get(relay) ?? 0) <= now);
+    const cooling = targets.filter((relay) => !ready.includes(relay));
+    const start = this.#cursor++;
+    const rotate = (list: string[]) => {
+      if (!list.length) return list;
+      const offset = start % list.length;
+      return [...list.slice(offset), ...list.slice(0, offset)];
+    };
+    const errors: unknown[] = [];
+    for (const relay of [...rotate(ready), ...rotate(cooling)]) {
+      const index = targets.indexOf(relay);
       const diagnostic = this.#debug ? this.#diagnostic(relay) : undefined;
       if (diagnostic) diagnostic.publishes++;
-      return promise.then((result) => {
+      try {
+        const attempts = this.#scope.pool.publish([relay], event, { onauth });
+        const attempt = attempts[0];
+        if (!attempt) throw new Error('Relay publish unavailable');
+        await attempt;
+        this.#cooldownUntil.delete(relay);
         if (diagnostic) diagnostic.lastSuccessAt = Date.now();
         emitDebug(this.#debug, 'nostr.transport', 'relay_publish_succeeded', { relay: index });
-        return result;
-      }, (error: unknown) => {
+        emitDebug(this.#debug, 'nostr.transport', 'publish_succeeded', { relays: 1 }, 'info');
+        return;
+      } catch (error) {
+        errors.push(error);
+        this.#cooldownUntil.set(relay, Date.now() + RELAY_COOLDOWN_MS);
+        const lastError = safeMessage(error);
         if (diagnostic) {
           diagnostic.failures++;
           diagnostic.lastFailureAt = Date.now();
+          diagnostic.lastError = lastError;
         }
-        const message = error instanceof Error ? error.message : typeof error === 'string' ? error : 'Relay publish failed';
-        const lastError = message
-          .replaceAll(plaintext, '[redacted]')
-          .replaceAll(event.id, '[event]')
-          .replaceAll(event.content, '[ciphertext]')
-          .replace(/[\u0000-\u001f\u007f]+/g, ' ')
-          .trim()
-          .slice(0, 256) || 'Relay publish failed';
-        if (diagnostic) diagnostic.lastError = lastError;
         emitDebug(this.#debug, 'nostr.transport', 'relay_publish_failed', {
           relay: index,
           error: lastError,
         }, 'warn');
-        throw error;
-      });
-    });
-    await Promise.any(attempts);
-    emitDebug(this.#debug, 'nostr.transport', 'publish_succeeded', { relays: targets.length }, 'info');
+      }
+    }
+    throw relayPublishError(new AggregateError(errors, 'all relays rejected publish'), safeMessage);
   }
 
   subscribe(handler: (senderPubkey: string, plaintext: string) => void): () => void {

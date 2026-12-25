@@ -1,0 +1,121 @@
+{
+  "manifestCid": "bafyreiadcbmse5wbd4xi3ogv2oycgz4sr54u7jgfy2hwrdjfozw6jdhv2a",
+  "rootCid": "bafyreicwl67ohy4vblet4tea5lp5iz6gocecx3sozez24ti44ttc5i7mmm",
+  "envelope": {
+    "version": 1,
+    "root": {
+      "/": "bafyreicwl67ohy4vblet4tea5lp5iz6gocecx3sozez24ti44ttc5i7mmm"
+    }
+  },
+  "root": {
+    "version": 1,
+    "name": "Dapp Connect Example Vault",
+    "updatedAt": 1798176000,
+    "id": "dapp-connect-example-vault",
+    "description": "Simulated vault context for pairwise Dapp Connect sessions over Nostr relays.",
+    "methods": [
+      "eth_accounts",
+      "eth_call",
+      "eth_chainId",
+      "eth_estimateGas",
+      "eth_sendTransaction",
+      "eth_signTypedData_v4",
+      "evm_manifest",
+      "personal_sign"
+    ],
+    "icon": {
+      "/": "bafkreickfzpd3awfk37v2rxvibsvjd24yhitneg2ea7govonm7qla254ou"
+    },
+    "agents": {
+      "/": "bafkreifpwadempawe2jvalvdtgyl3tqtqjv2p73ys3thmatgcrk5bvfngi"
+    },
+    "maintainers": [
+      "Dapp Connect example"
+    ],
+    "contracts": [
+      {
+        "chainId": 1,
+        "address": "0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb",
+        "abi": {
+          "/": "bafkreibtpyb2b44krpb6urhs5f2ouzozngop67k6cq7fknvqembplgvory"
+        },
+        "name": "Example Vault",
+        "standards": [
+          20
+        ],
+        "clearSigning": {
+          "/": "bafkreib2umafyh3xvvdm6meazrevf4u2q23xxkg5ugjvsdn4ufy5a4x7zm"
+        }
+      }
+    ],
+    "blocks": {
+      "bafkreickfzpd3awfk37v2rxvibsvjd24yhitneg2ea7govonm7qla254ou": {
+        "size": 484,
+        "mediaType": "image/svg+xml",
+        "description": "Dapp Connect example icon"
+      },
+      "bafkreibtpyb2b44krpb6urhs5f2ouzozngop67k6cq7fknvqembplgvory": {
+        "size": 600,
+        "mediaType": "application/json",
+        "name": "vault-abi.json",
+        "description": "Simulated vault ABI"
+      },
+      "bafkreib2umafyh3xvvdm6meazrevf4u2q23xxkg5ugjvsdn4ufy5a4x7zm": {
+        "size": 779,
+        "mediaType": "application/json",
+        "name": "vault-clear-signing.json",
+        "description": "Simulated vault clear-signing descriptor"
+      },
+      "bafkreifpwadempawe2jvalvdtgyl3tqtqjv2p73ys3thmatgcrk5bvfngi": {
+        "size": 245,
+        "mediaType": "text/markdown",
+        "name": "llms.txt",
+        "description": "Informational application context"
+      }
+    }
+  },
+  "blocks": {
+    "bafkreickfzpd3awfk37v2rxvibsvjd24yhitneg2ea7govonm7qla254ou": {
+      "role": "icon",
+      "mediaType": "image/svg+xml",
+      "size": 484,
+      "file": "blocks/bafkreickfzpd3awfk37v2rxvibsvjd24yhitneg2ea7govonm7qla254ou"
+    },
+    "bafkreibtpyb2b44krpb6urhs5f2ouzozngop67k6cq7fknvqembplgvory": {
+      "role": "abi",
+      "mediaType": "application/json",
+      "size": 600,
+      "file": "blocks/bafkreibtpyb2b44krpb6urhs5f2ouzozngop67k6cq7fknvqembplgvory"
+    },
+    "bafkreib2umafyh3xvvdm6meazrevf4u2q23xxkg5ugjvsdn4ufy5a4x7zm": {
+      "role": "clearSigning",
+      "mediaType": "application/json",
+      "size": 779,
+      "file": "blocks/bafkreib2umafyh3xvvdm6meazrevf4u2q23xxkg5ugjvsdn4ufy5a4x7zm"
+    },
+    "bafkreifpwadempawe2jvalvdtgyl3tqtqjv2p73ys3thmatgcrk5bvfngi": {
+      "role": "agents",
+      "mediaType": "text/markdown",
+      "size": 245,
+      "file": "blocks/bafkreifpwadempawe2jvalvdtgyl3tqtqjv2p73ys3thmatgcrk5bvfngi"
+    }
+  },
+  "paths": {
+    "localDev": "./manifest/envelope.cbor",
+    "localBuild": "./dapp/manifest/envelope.cbor",
+    "githubPages": "./dapp-connect/dapp/manifest/envelope.cbor",
+    "localEnvelope": "/dapp/manifest/envelope.cbor",
+    "localBlocks": "/dapp/manifest/blocks/",
+    "githubPagesEnvelope": "/dapp-connect/dapp/manifest/envelope.cbor",
+    "githubPagesBlocks": "/dapp-connect/dapp/manifest/blocks/"
+  },
+  "gateways": {
+    "local": "http://127.0.0.1:8080/ipfs/<cid>",
+    "tacit": [
+      "https://api.tacit.finance/ipfs/<cid>",
+      "https://ipfs.filebase.io/ipfs/<cid>",
+      "https://ipfs.orbitor.dev/ipfs/<cid>",
+      "https://gateway.pinata.cloud/ipfs/<cid>"
+    ]
+  }
+}

@@ -6,15 +6,37 @@ import {
   type EvmRequestArguments,
 } from '@dapp-connect/sdk/evm';
 import { DEMO_EVM_METHODS } from './config.ts';
-import type { DemoEvmAccount } from './evm-account.ts';
+import type { DemoAccountReader, DemoEvmAccount } from './evm-account.ts';
 
-export type DemoApproval = (title: string, detail: string) => Promise<boolean>;
+export interface ApprovalContext {
+  method: string;
+  peerPubkey?: string | undefined;
+  authority?: string | undefined;
+  origin?: string | undefined;
+  relays?: readonly string[] | undefined;
+  sessionId?: string | undefined;
+  sessionLabel?: string | undefined;
+  localPubkey?: string | undefined;
+}
+
+export type DemoApproval = (
+  title: string,
+  detail: string,
+  context?: ApprovalContext,
+) => Promise<boolean>;
 
 export interface DemoWalletCapabilitiesOptions {
-  account: () => DemoEvmAccount;
+  /** Public account view for reads; signing never uses a cached private key. */
+  account: () => DemoAccountReader;
   chainId: string;
   approve: DemoApproval;
   onAccountChange?: () => void;
+  /** Derive a transient signing key from a fresh passkey assertion. */
+  signWithPasskey?: <T>(
+    operation: (account: DemoEvmAccount) => T | Promise<T>,
+  ) => Promise<T>;
+  /** Display context for local approval; never authorization. */
+  approvalContext?: () => Omit<ApprovalContext, 'method'>;
 }
 
 function values(params: EvmRequestArguments['params']): unknown[] {
@@ -31,6 +53,15 @@ function object(value: unknown): Record<string, unknown> {
 /** Application-owned EVM handlers; pairing never grants approval. */
 export class DemoWalletCapabilities {
   constructor(readonly options: DemoWalletCapabilitiesOptions) {}
+
+  #context(method: string): ApprovalContext {
+    return { method, ...(this.options.approvalContext?.() ?? {}) };
+  }
+
+  async #sign<T>(operation: (account: DemoEvmAccount) => T | Promise<T>): Promise<T> {
+    if (this.options.signWithPasskey) return await this.options.signWithPasskey(operation);
+    return await operation(this.options.account() as DemoEvmAccount);
+  }
 
   async request(
     request: EvmRequestArguments,
@@ -59,28 +90,28 @@ export class DemoWalletCapabilities {
         const manifest = parseAccessManifest(proposed);
         const cid = manifestCid(manifest);
         const details = `Untrusted access context on ${manifest.chainId}: ${manifest.contracts.length} contract(s). CID: ${cid}. Acknowledgment does not approve future requests.`;
-        if (!await this.options.approve('Review access context', details)) {
+        if (!await this.options.approve('Review access context', details, this.#context(request.method))) {
           throw new Error('Rejected by user');
         }
         return { cid, accepted: true };
       }
       case 'personal_sign': {
         const message = String(params[0] ?? '');
-        if (!await this.options.approve('Sign message', message)) throw new Error('Rejected by user');
-        return account.personalSign(message);
+        if (!await this.options.approve('Sign message', message, this.#context(request.method))) throw new Error('Rejected by user');
+        return await this.#sign((signer) => signer.personalSign(message));
       }
       case 'eth_signTypedData_v4': {
-        if (!await this.options.approve('Sign typed data', JSON.stringify(params[1], null, 2))) {
+        if (!await this.options.approve('Sign typed data', JSON.stringify(params[1], null, 2), this.#context(request.method))) {
           throw new Error('Rejected by user');
         }
-        return account.signTypedData(params[1]);
+        return await this.#sign((signer) => signer.signTypedData(params[1]));
       }
       case 'eth_sendTransaction': {
         const transaction = object(params[0]);
-        if (!await this.options.approve('Send transaction', JSON.stringify(transaction, null, 2))) {
+        if (!await this.options.approve('Send transaction', JSON.stringify(transaction, null, 2), this.#context(request.method))) {
           throw new Error('Rejected by user');
         }
-        const hash = account.sendTransaction(transaction);
+        const hash = await this.#sign((signer) => signer.sendTransaction(transaction));
         this.options.onAccountChange?.();
         return hash;
       }

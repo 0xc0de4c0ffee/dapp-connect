@@ -72,5 +72,7 @@ test('passkey storage keeps only credential IDs and addresses', () => {
   expect(loadPasskeys(storage)).toEqual({ main: { credentialId: 'AQID', address } });
   const stored = JSON.parse(map.get(PASSKEY_STORAGE_KEY)!);
   expect(JSON.stringify(stored)).not.toContain('private');
+  expect(JSON.stringify(stored)).not.toContain('prf');
+  expect(Object.keys(stored.main).sort()).toEqual(['address', 'credentialId']);
   expect(stored.main).toEqual({ credentialId: 'AQID', address });
 });

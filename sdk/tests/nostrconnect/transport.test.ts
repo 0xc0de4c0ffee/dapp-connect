@@ -36,7 +36,7 @@ test('sends direct NIP-46 events and supports partial relay success', async () =
   const recipientKey = generateSecretKey();
   const captured: { event?: any; filter?: any } = {};
   const transport = new NostrConnection({
-    secretKey: senderKey, relays: ['wss://relay.example', 'wss://backup.example'], pool: capturePool(captured, { failFirstWithMultiple: true }),
+    secretKey: senderKey, relays: ['wss://relay.example', 'wss://backup.example'], pool: capturePool(captured, { failRelay: 'wss://relay.example/' }),
     debug: () => {},
   });
   await transport.send(getPublicKey(recipientKey), JSON.stringify({ id: '1', result: 'pong' }));

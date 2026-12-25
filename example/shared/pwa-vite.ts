@@ -45,6 +45,32 @@ function digestDirectory(directory: string): string {
   return hash.digest('hex').slice(0, 12);
 }
 
+
+/** Inline the shared stylesheet in the document head for first paint in dev and build. */
+export function inlineStylesheet(target: string): Plugin {
+  const cssPath = resolve(target);
+  return {
+    name: 'dapp-connect-inline-style',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        const css = readFileSync(cssPath, 'utf8');
+        return html.replace(
+          '</head>',
+          `<style data-source="shared/example.css">\n${css}\n</style>\n  </head>`,
+        );
+      },
+    },
+    handleHotUpdate({ file, server }) {
+      if (resolve(file) === cssPath) {
+        server.ws.send({ type: 'full-reload' });
+        return [];
+      }
+      return undefined;
+    },
+  };
+}
+
 /** Relative-path production PWA worker with a hash-versioned cache; dev retires workers. */
 export function pwaPlugin(cacheName: string): Plugin {
   let outDir = 'dist';

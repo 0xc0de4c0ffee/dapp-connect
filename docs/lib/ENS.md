@@ -2,64 +2,62 @@
 
 Status: alpha. SDK/application-only. Not an ERC-X wire requirement.
 
-## 1. Scope
+## Scope
 
-ENSv2 reads for application identity through viem. Manifest discovery never
-calls ENS; hosts may combine this module with explicit manifest references.
-The SDK adds no namehash, DNS encoding, Universal Resolver ABI, ENSIP-21
-batch-gateway, or CCIP-Read implementation of its own; viem supplies those.
-ERC-X core never imports this module.
+ENSv2 reads for application identity through viem. Manifest discovery does not
+call ENS; applications combine ENS records with explicit manifest references.
+Namehash, DNS encoding, Universal Resolver ABI, ENSIP-21 batch-gateway, and
+CCIP-Read handling come from viem. Core never imports this module.
 
-## 2. API
+## API
 
-- `normalizeEnsName(value)` → ENSIP-15 normalization with SDK boundary checks.
-- `ensCoinType(chainId)` → ENSIP-11 coin type as `bigint`; chain 1 is `60n`.
+- `normalizeEnsName(value)`: ENSIP-15 normalization with SDK boundary checks.
+- `ensCoinType(chainId)`: ENSIP-11 coin type as `bigint`; chain 1 is `60n`.
 - `EnsResolver({ client, cache? })`:
-  - `address(name, chainId = 1)` → viem `getEnsAddress`;
-  - `text(name, key)` → viem `getEnsText`;
-  - `reverse(address, chainId = 1)` → viem `getEnsName`.
-- `EnsResolverCache({ ttlMs?, maxEntries?, now? })` → shared TTL/LRU cache with
-  in-flight coalescing. Pass one instance to multiple resolvers to share reads.
+  - `address(name, chainId = 1)` via `getEnsAddress`;
+  - `text(name, key)` via `getEnsText`;
+  - `reverse(address, chainId = 1)` via `getEnsName`.
+- `EnsResolverCache({ ttlMs?, maxEntries?, now? })`: shared TTL/LRU cache with
+  in-flight coalescing.
 
-`client` is a viem `PublicClient` configured with an ENSv2-ready L1 chain
-(mainnet or Sepolia). Use viem 2.35.0 or later; this repository pins 2.57.8. ENS
-resolution starts on Ethereum even for L2 applications. The SDK does not pin a
-Universal Resolver address; viem selects the canonical proxy from the chain
-definition and handles resolver routing.
+`client` is a viem `PublicClient` for an ENSv2-ready L1 chain (mainnet or
+Sepolia). The repository pins viem 2.57.8; ENS resolution starts on Ethereum
+for L2 applications. The SDK does not pin a Universal Resolver address; viem
+uses the chain definition and handles resolver routing.
 
-## 3. Rules
+## Names and rules
 
-- `.eth`, `.wei`, and `.gwei` are authority/identity hints. `.wei` and `.gwei`
-  are application conventions, not ENS-issued TLD guarantees. An ENS-style
-  authority never implies an HTTPS origin.
-- ENSv2 uses hierarchical registries, but read APIs are unchanged. Unmigrated
-  names resolve through the v1 mirror.
-- A reverse record is not proof. viem's Universal Resolver path performs the
-  forward-address check; application display policy still decides what to trust.
-- Records are hints, never authorization for ERC-X methods, accounts, manifests,
-  or signing.
+- ENS names include `.eth` and the application conventions `.wei` and `.gwei`.
+  `.wei` and `.gwei` identify names and roles within ENS; they do not imply an
+  issuer, HTTPS origin, or resolution result.
+- An ENS-style authority never supplies an implicit HTTPS origin. A separate
+  `origin` is required for a relative manifest path.
+- ENS resolution uses hierarchical registries; unmigrated names resolve through
+  the v1 mirror.
+- A reverse record is not proof. Viem's Universal Resolver path performs the
+  forward-address check; display trust remains application policy.
+- Records are identity hints and never authorize ERC-X methods, accounts,
+  manifests, or signing.
 
-## 4. Transport and caching
+## Caching and transport
 
-The caller owns RPC, proxying, and retries. Viem performs EIP-3668
-`OffchainLookup` and ENSIP-21 batch-gateway handling. Pass `gatewayUrls` to
-`EnsResolver` when an application proxy or custom gateway policy is required;
-otherwise viem uses its local batch gateway. Do not add a second resolver
-implementation in the SDK.
+The caller owns RPC, proxying, and retry policy. Viem handles EIP-3668
+`OffchainLookup` and ENSIP-21 batch gateways. Pass `gatewayUrls` to
+`EnsResolver` to configure an application proxy or gateway policy; otherwise
+viem uses its local batch gateway.
 
-`EnsResolverCache` is scoped by viem client and gateway configuration, then keyed
-by record type, chain/coin type, normalized name, and text key. It caches misses
-as well as hits. Entries expire after `ttlMs` and are evicted least-recently-used
-beyond `maxEntries`; concurrent identical loads share one request. The cache is
-process-memory only and is never authorization.
+`EnsResolverCache` is scoped by viem client and gateway configuration, then
+keyed by record type, chain/coin type, normalized name, and text key. It caches
+hits and misses, evicts expired and least-recently-used entries, coalesces
+concurrent loads, and stays in process memory. Cached values are never
+authorization.
 
-## 5. Open items
+## Open items
 
-- Live ENSv2 Sepolia/mainnet fixtures with a real CCIP-Read transport.
-- Optional approval-flow helpers (`normalize` is available; writes are out of
-  scope).
+Live ENSv2 Sepolia/mainnet fixtures with a real CCIP-Read transport are deferred.
+Write and approval helpers are out of scope.
 
-## 6. References
+## References
 
 ENSIP-9, ENSIP-10, ENSIP-11, ENSIP-15, ENSIP-19, ENSIP-21, ENSIP-23, EIP-3668;
 viem ENS actions; [names and identity](../research/ECOSYSTEM.md#names-and-identity).

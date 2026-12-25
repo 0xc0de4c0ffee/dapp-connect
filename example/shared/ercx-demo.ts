@@ -3,19 +3,21 @@
 import { ercxDisclosure, type ErcXDisclosure } from '@dapp-connect/sdk/connectors';
 import type { ErcXDappConnectOptions, SessionState } from '@dapp-connect/sdk/evm';
 import type { DemoConfig } from './config.ts';
+import { demoManifestRelativePath } from './demo-manifest.ts';
 import type { DemoManifestPreviewInput } from './manifest-preview.ts';
 import type { ErcXView } from './ercx-view.ts';
 
 export type DemoProfile = 'dapp' | 'whisper';
 
-/** Endpoint options shared by both demo sides; enables NIP-11 policy discovery. */
+/** Endpoint options shared by both example sides; enables NIP-11 policy discovery. */
 export function ercXDemoOptions(
   config: DemoConfig,
   profile: DemoProfile,
   origin: string,
+  relays: readonly string[] = config.nostrRelays,
 ): ErcXDappConnectOptions {
   return {
-    relays: [...config.nostrRelays],
+    relays: [...relays],
     profile,
     chainId: config.chainNumber,
     origin,
@@ -39,12 +41,17 @@ export function ercXViewFromUri(
   return {
     direction,
     role: info.role,
+    scheme: info.scheme,
     authority: info.authority,
     chainId: info.chainId,
     ...(info.origin === undefined ? {} : { origin: info.origin }),
     ...(info.manifest === undefined ? {} : { manifest: info.manifest }),
     relays: relays ?? info.relays,
     methods: methods ?? info.methods,
+    envelope: info.envelope,
+    retention: info.retention ?? 0,
+    ...(info.expiry === undefined ? {} : { expiry: info.expiry }),
+    ...(info.pubkey === undefined ? {} : { pubkey: info.pubkey }),
   };
 }
 
@@ -52,12 +59,16 @@ export function ercXViewFromUri(
 export function ercXManifestInput(
   config: DemoConfig,
   view: ErcXView | undefined,
+  href?: string,
 ): DemoManifestPreviewInput | undefined {
   if (!view?.manifest) return undefined;
+  const fallback = href === undefined ? undefined : demoManifestRelativePath(href);
   return {
     manifest: view.manifest,
     ...(view.origin === undefined ? {} : { origin: view.origin }),
     ...(config.manifestGateway === undefined ? {} : { gateway: config.manifestGateway }),
+    gateways: [...config.manifestGateways],
+    ...(fallback === undefined ? {} : { fallbackManifest: fallback }),
   };
 }
 

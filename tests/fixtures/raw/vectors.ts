@@ -10,17 +10,17 @@ import { getEventHash, getPublicKey, nip44, verifyEvent, type Event } from 'nost
 import {
   hashMessage, hashTypedData, recoverMessageAddress, recoverTypedDataAddress,
 } from 'viem';
-import { buildEvent, openEvent } from '../../core/src/wire/envelope.ts';
-import { parseRequest, parseResponse } from '../../core/src/wire/validation.ts';
-import { providerEvent } from '../../core/src/methods/provider-event.ts';
-import { createCid, cidBase32, parseCid } from '../../sdk/src/ipld/cid.ts';
-import { encodeDagCbor } from '../../sdk/src/manifest/cbor.ts';
-import { decodeManifestValue } from '../../sdk/src/manifest/decode.ts';
+import { buildEvent, openEvent } from '../../../core/src/wire/envelope.ts';
+import { parseRequest, parseResponse } from '../../../core/src/wire/validation.ts';
+import { providerEvent } from '../../../core/src/methods/provider-event.ts';
+import { createCid, cidBase32, parseCid } from '../../../sdk/src/ipld/cid.ts';
+import { encodeDagCbor } from '../../../sdk/src/manifest/cbor.ts';
+import { decodeManifestValue } from '../../../sdk/src/manifest/decode.ts';
 import {
   manifestEip712Digest, manifestSigningMessage, recoverManifestSigner,
   verifyNostrManifestSignature,
-} from '../../sdk/src/manifest/signature.ts';
-import { manifestCid, parseAccessManifest } from '../../sdk/src/evm/manifest.ts';
+} from '../../../sdk/src/manifest/signature.ts';
+import { manifestCid, parseAccessManifest } from '../../../sdk/src/evm/manifest.ts';
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
 const utf8 = new TextEncoder();
@@ -663,7 +663,7 @@ function checkChunk(vector: ChunkVector): void {
 
 async function main(): Promise<void> {
   const command = process.argv[2] ?? 'check';
-  assert(command === 'write' || command === 'check', 'usage: bun docs/raw/vectors.ts [write|check]');
+  assert(command === 'write' || command === 'check', 'usage: bun tests/fixtures/raw/vectors.ts [write|check]');
   if (command === 'write') {
     await writeFile(`${DIR}manifest.json`, `${JSON.stringify(makeManifest(), null, 2)}\n`);
     await writeFile(`${DIR}chunk.json`, `${JSON.stringify(makeChunk(), null, 2)}\n`);

@@ -12,6 +12,7 @@ class Channel implements ConnectionChannel {
   peer: Channel | undefined;
   handler: ((sender: string, payload: string) => void) | undefined;
   sent: string[] = [];
+  admittedRelays?: (relays: readonly string[]) => string[];
   readonly steps: string[] = [];
   constructor(secretKey: Uint8Array, relays: string[]) {
     this.publicKey = getPublicKey(secretKey);
@@ -870,4 +871,31 @@ test('session_event rejects extra nested members and a message without data', as
     .toThrow('event is invalid');
   expect(responder.state.status).toBe('active');
   await responder.close();
+});
+
+test('invite and connect advertise only relay-admitted relays', async () => {
+  const { a, b } = pair('wss://a.example', 'wss://b.example');
+  const admitted = {
+    a: ['wss://a.example/'],
+    b: ['wss://a.example/', 'wss://b.example/'],
+  };
+  a.admittedRelays = (relays: readonly string[]) =>
+    relays.filter((relay) => admitted.a.includes(relay));
+  b.admittedRelays = (relays: readonly string[]) =>
+    relays.filter((relay) => admitted.b.includes(relay));
+  const inviter = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
+  });
+  const consumer = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
+  });
+  try {
+    const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
+    expect(new URL(invite).searchParams.getAll('relays')).toEqual(['wss://a.example/']);
+    admitted.b = ['wss://b.example/'];
+    await expect(consumer.accept(invite)).rejects.toThrow('no admitted relay');
+  } finally {
+    await inviter.close();
+    await consumer.close();
+  }
 });

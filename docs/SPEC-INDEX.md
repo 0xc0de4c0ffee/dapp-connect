@@ -1,73 +1,53 @@
 # Specifications and module contracts
 
-[Dapp Connect `connect=v1`](DAPP-CONNECT.md) and the
-[Dapp manifest](DAPP-MANIFEST.md) are proposed specifications. The implemented
-`session_chunk`/`session_chunk_ready` event-ID transfer supports large
-requests and chunked responses; draft profiles require a chunk-capable channel
-and both controls in Connect and Accept. There is no legacy profile or fallback;
-[one-way indexed chunk delivery](research/SIMPLE-CHUNKS.md) remains research.
-The manifest draft is addressed by its envelope CID; name resolution is
-host-owned policy, not manifest discovery, and SDK discovery accepts explicit
-CID or relative-path references only. Signature domains are fixed by the draft;
-no contenthash or subpath proof is used.
+[Dapp Connect](DAPP-CONNECT.md) and the [Dapp Manifest](DAPP-MANIFEST.md) are
+the proposed wire specifications. `docs/lib/` documents the current module APIs
+and implementation limits. Research notes are informative and do not extend
+either wire format.
 
 ## Names
 
 | Name | Refers to |
 |---|---|
-| `dapp-connect` | This repository. |
-| `dapp-connect-workspace` | Root workspace package (private; not published). |
-| `dapp-connect`, `@dapp-connect/sdk` | Package names for `core/` and `sdk/`; both are private until publication. |
-| Dapp Connect | Repository-level product name for the implementation. |
-| pairwise session / session invitation | Generic names used by the ERC draft texts; the drafts assign no brand. |
-| ERC-X | Standalone protocol code and tests (`core/src/`); not a draft title. |
+| `dapp-connect` | This repository and core package. |
+| `@dapp-connect/sdk` | SDK package. |
+| Dapp Connect | Repository-level implementation name. |
+| ERC-X | Standalone core protocol implementation in `core/src/` and `core/tests/`. |
 
-## Document authority
+## Authority
 
 | Document | Defines | Does not define |
 |---|---|---|
-| [Dapp Connect](DAPP-CONNECT.md) | Proposed `v1` invitation/session, base controls and EVM profile | Optional inline invitation/handshake research, SDK defaults, wallet approval |
-| [Protocol overview](PROTOCOL.md) | NIP-46 relationship and profile comparison, no-fallback routing | A second wire definition |
-| [Dapp manifest](DAPP-MANIFEST.md) | Application graph, content addressing, verified fetch | Session admission, name resolution, account grants, compiler provenance |
-| `docs/lib/` contracts below | Current module APIs, optional wire extensions and implementation limits | Conformance of every module to an ERC draft |
-| [Integration](INTEGRATION.md) | How to compose current APIs and perform host-owned checks | A second definition of either ERC wire |
-| [Status](STATUS.md) / [tasks](TASK.md) | Local evidence, gaps and work remaining | Protocol requirements |
-| [Research](research/README.md) | Alternatives and experiments | Advertised or enabled features |
+| [Dapp Connect](DAPP-CONNECT.md) | `connect=v1` invitation, session, controls, chunking, and EVM profile | SDK defaults, wallet approval, or host policy |
+| [Dapp Manifest](DAPP-MANIFEST.md) | Manifest graph, content addressing, retrieval, and signatures | Session admission, name resolution, or account grants |
+| [Protocol overview](PROTOCOL.md) | Relationship between NIP-46, Dapp Connect, and WalletConnect; module map | A second wire specification |
+| `docs/lib/` | Module contracts and implementation limits | Conformance to unrelated modules |
+| [Integration](INTEGRATION.md) | API composition, host-owned checks, examples, and local operation | Wire rules owned by the specifications |
+| [Status](STATUS.md), [tasks](TASK.md) | Local evidence, gaps, and remaining work | Protocol requirements |
+| [Research](research/README.md) | Alternatives, experiments, and design notes | Implemented wire behavior |
 
-Normative language in a module contract applies to that module or opt-in
-extension, not automatically to the base ERC. A draft/implementation mismatch
-is a conformance gap to record, not a reason to silently reinterpret either.
-SDK examples illustrate composition; they are not additional protocol branches.
+Normative language in a module contract applies to that module or its optional
+extensions. Draft and implementation differences are recorded as gaps.
 
-| Module contract | Owner / boundary | Tests |
+| Module | Boundary | Tests |
 |---|---|---|
-| [Shared](lib/SHARED.md) | Core contracts, EVM codec, bounded diagnostics, dedupe | `core/tests/common` |
+| [Shared](lib/SHARED.md) | Core contracts, EVM codec, diagnostics, dedupe | `core/tests/common` |
 | [Relay pool](lib/POOL.md) | Auth-scoped sockets and subscription leases | `core/tests/common` |
 | [Relay subscription](lib/POOL.md) | Per-relay EOSE hints, NIP-42 retry, CLOSED evidence | `core/tests/common/relay-subscription.test.ts` |
-| [Relay info](lib/RELAY-INFO.md) | NIP-11 discovery and limits | `core/tests/ercx`, `sdk/tests/nostrconnect` |
-| [NIP-46](lib/NOSTRCONNECT.md) | Standard `bunker://`/`nostrconnect://` only | `sdk/tests/nostrconnect` |
-| [Current ERC-X core](lib/ERCX.md) | `dapp://`/`whisper://` pairing; default-enabled `session_chunk`/`session_chunk_ready`; not certified interoperable | `core/tests/ercx` |
-| [WalletConnect](lib/WALLETCONNECT.md) | Separate WC v2/CAIP session | `sdk/tests/walletconnect` |
-| [EVM](lib/EVM.md) | SDK provider/wallet facades, ABI connector, optional RPC | `sdk/tests/evm` |
-| [IPLD](lib/IPLD.md) | Content-addressed block exchange | `sdk/tests/ipld` |
-| [ENS](lib/ENS.md) / [identity](lib/IDENTITY.md) | ENSv2 reads / pure identity syntax | `sdk/tests/ens.test.ts`, `sdk/tests/identity.test.ts` |
-| [Capabilities](lib/CAPABILITIES.md) | Sign, message, and sats application helpers; not new core transports | `sdk/tests/capabilities` |
+| [Relay info](lib/RELAY-INFO.md) | NIP-11 parsing and limits | `core/tests/ercx`, `sdk/tests/nostrconnect` |
+| [NIP-46](lib/NOSTRCONNECT.md) | Standard `bunker://` and `nostrconnect://` | `sdk/tests/nostrconnect` |
+| [ERC-X core](lib/ERCX.md) | `dapp://` and `whisper://` implementation | `core/tests/ercx` |
+| [WalletConnect](lib/WALLETCONNECT.md) | WalletConnect v2/CAIP session and EVM adapter | `sdk/tests/walletconnect` |
+| [EVM](lib/EVM.md) | EVM facades, ABI connector, optional RPC | `sdk/tests/evm` |
+| [IPLD](lib/IPLD.md) | CID blocks, DAG-CBOR traversal, block exchange | `sdk/tests/ipld` |
+| [ENS](lib/ENS.md), [identity](lib/IDENTITY.md) | ENS reads and identity syntax | `sdk/tests/ens.test.ts`, `sdk/tests/identity.test.ts` |
+| [Capabilities](lib/CAPABILITIES.md) | Sign, message, and sats helpers | `sdk/tests/capabilities` |
 
-The current SDK manifest APIs and known draft differences are documented in
-[integration](INTEGRATION.md#4-manifest-and-ens)
-and [status](STATUS.md#known-gaps); the [manifest ERC](DAPP-MANIFEST.md) is
-the proposed wire specification, not an SDK module contract. Tests:
-`sdk/tests/manifest`.
+Manifest SDK APIs are summarized in
+[integration](INTEGRATION.md#4-manifest-and-ens). Raw wire vectors are
+described in [raw/README](../tests/fixtures/raw/README.md). Core does not import the SDK; SDK EVM
+does not import WalletConnect. UI, connectors, catalog, relay policy, storage,
+and examples are host-facing utilities.
 
-[Raw wire vectors](raw/README.md) pair decrypted JSON-RPC with signed Nostr
-events and include one canonical DAG-CBOR variant of one signed manifest graph.
-`bun run check:raw` verifies
-their signatures, payloads, CIDs, and linked leaf bytes; these specimens are
-not independent-peer interoperability evidence.
-
-Core never imports SDK; SDK EVM never imports WalletConnect. Optional NIP-46
-and WalletConnect entrypoints are SDK subpaths. UI, connector factories,
-catalog, relay policy, and storage are host-facing SDK utilities, not new wire
-specifications. Their public entrypoints and test commands are listed in
-[integration](INTEGRATION.md#6-sdk-ui-and-local-operations).
-[Status and external gates](STATUS.md); [work plan](TASK.md).
+See [integration](INTEGRATION.md#6-sdk-ui-and-local-operation),
+[status](STATUS.md#known-gaps), and [work plan](TASK.md).

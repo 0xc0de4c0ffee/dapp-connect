@@ -1,17 +1,20 @@
 # Research notes
 
-Informative design and conformance notes for the proposed [session](../DAPP-CONNECT.md) and [manifest](../DAPP-MANIFEST.md) ERCs. They do not extend either wire format or imply current SDK conformance.
+Informative design notes for the [Dapp Connect](../DAPP-CONNECT.md) and
+[Dapp Manifest](../DAPP-MANIFEST.md) specifications. They do not extend either
+wire format or claim protocol conformance.
 
-| Note | Distinct subject |
+| Note | Subject |
 |---|---|
-| [ERC-REVIEW](ERC-REVIEW.md) | Draft ownership, corrected errors, release gaps |
-| [TRANSPORT](TRANSPORT.md) | Nostr DM alternatives, relay storage/auth, deferred session designs |
-| [BLE](BLE.md) | Separate BLE transport: browser GATT limits, framing, E2EE, open items |
+| [ERC-REVIEW](ERC-REVIEW.md) | Draft boundaries, retained decisions, implementation evidence |
+| [TRANSPORT](TRANSPORT.md) | Nostr transport alternatives, relay storage and authentication |
+| [BLE](BLE.md) | Separate Bluetooth Low Energy transport proposal |
 | [TOR-RELAYS](TOR-RELAYS.md) | `.onion` reachability, relay metadata, list encoding |
-| [IPLD-GATEWAYS](IPLD-GATEWAYS.md) | Manifest codecs, content proofs, SDK gaps |
-| [ECOSYSTEM](ECOSYSTEM.md) | EVM, identity, ENS, compiler metadata boundaries |
-| [DEPENDENCIES](DEPENDENCIES.md) | Dependency boundary, viem ABI decision, local CID/IPLD codecs |
-| [SIMPLE-CHUNKS](SIMPLE-CHUNKS.md) | Research on lost chunks and one-way indexed chunk delivery; not v1 wire |
-| [ROUTING](ROUTING.md) | Deferred per-message inbox and key compromise |
-| [stealth](stealth.md) | Separate stealth notifications and refund research |
-| [SUBMISSION](SUBMISSION.md) | Two-ERC publication gates and registrations |
+| [IPLD-GATEWAYS](IPLD-GATEWAYS.md) | Manifest codecs, retrieval evidence, deferred proofs |
+| [ECOSYSTEM](ECOSYSTEM.md) | EVM, names, ENS, compiler metadata boundaries |
+| [DEPENDENCIES](DEPENDENCIES.md) | Dependency choices and wrapper responsibilities |
+| [SESSION-GROUPS](SESSION-GROUPS.md) | Attached wallet/helper sessions and group composition research |
+| [SIMPLE-CHUNKS](SIMPLE-CHUNKS.md) | Deferred one-way chunk delivery research |
+| [ROUTING](ROUTING.md) | Deferred per-message inbox design |
+| [stealth](stealth.md) | Deferred stealth notification and refund research |
+| [SUBMISSION](SUBMISSION.md) | Publication requirements for both drafts |

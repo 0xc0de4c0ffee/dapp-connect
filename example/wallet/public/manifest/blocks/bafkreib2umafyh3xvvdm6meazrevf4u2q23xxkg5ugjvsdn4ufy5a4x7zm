@@ -1,0 +1,39 @@
+{
+  "context": {
+    "contract": {
+      "deployments": []
+    }
+  },
+  "metadata": {
+    "owner": "Dapp Connect Example"
+  },
+  "display": {
+    "formats": {
+      "balanceOf(address)": {
+        "intent": "Read simulated vault balance",
+        "fields": [
+          {
+            "path": "#.account",
+            "label": "Account",
+            "format": "address"
+          }
+        ]
+      },
+      "transfer(address,uint256)": {
+        "intent": "Transfer simulated vault units",
+        "fields": [
+          {
+            "path": "#.to",
+            "label": "Recipient",
+            "format": "address"
+          },
+          {
+            "path": "#.amount",
+            "label": "Amount",
+            "format": "tokenAmount"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,14 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { pwaPlugin } from '../shared/pwa-vite.ts';
+import { inlineStylesheet, pwaPlugin } from '../shared/pwa-vite.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
+const sharedCss = fileURLToPath(new URL('../shared/example.css', import.meta.url));
 
 export default defineConfig({
   base: './',
   root: fileURLToPath(new URL('.', import.meta.url)),
   envDir: root,
-  plugins: [pwaPlugin('dapp-connect-dapp')],
+  plugins: [inlineStylesheet(sharedCss), pwaPlugin('dapp-connect-dapp')],
   server: {
     port: 5173,
     strictPort: true,

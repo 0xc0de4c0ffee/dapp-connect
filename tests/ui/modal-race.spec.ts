@@ -4,7 +4,7 @@ import { MODAL_SOURCE } from './support.ts';
 test('ignores a stale connection after the modal is reopened', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     const deferred = () => {
       let resolve!: (value: string) => void;
       const connect = () => new Promise<string>((done) => { resolve = done; });
@@ -56,7 +56,7 @@ test('ignores a stale connection after the modal is reopened', async ({ page }) 
 test('back cancels a pending QR connection', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     let resolve!: (value: string) => void;
     let disconnects = 0;
     const connected: string[] = [];
@@ -98,7 +98,7 @@ test('back cancels a pending QR connection', async ({ page }) => {
 test('keeps a connected state when closeOnConnected is false', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     const modal = new ConnectModal({
       groups: [{ groupName: 'Test', wallets: [{
         id: 'ready',
@@ -133,7 +133,7 @@ test('keeps a connected state when closeOnConnected is false', async ({ page }) 
 test('reports the selected wallet when connection fails', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     let reportedWallet: string | undefined;
     let disconnects = 0;
     const modal = new ConnectModal({
@@ -169,7 +169,7 @@ test('reports the selected wallet when connection fails', async ({ page }) => {
 test('close is idempotent while onConnected is pending', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     let release!: () => void;
     const connected = new Promise<void>((resolve) => { release = resolve; });
     let closes = 0;
@@ -212,7 +212,7 @@ test('close is idempotent while onConnected is pending', async ({ page }) => {
 test('expiry clears the waiting state and reports the selected wallet', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     let reportedWallet: string | undefined;
     let disconnects = 0;
     const modal = new ConnectModal({
@@ -258,7 +258,7 @@ test('expiry clears the waiting state and reports the selected wallet', async ({
 test('ignores QR scan failures after returning to the wallet list', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(async (url) => {
-    const { ConnectModal } = await import(url) as typeof import('../sdk/src/ui/modal');
+    const { ConnectModal } = await import(url) as typeof import('../../sdk/src/ui/modal');
     let errors = 0;
     const modal = new ConnectModal({
       groups: [{ groupName: 'Test', wallets: [{

@@ -53,7 +53,7 @@ if (localWallet) {
 }
 
 export default defineConfig({
-  testDir: './ui-tests',
+  testDir: './tests/ui',
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,

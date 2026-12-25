@@ -303,8 +303,8 @@ export class Session {
     return asMethods(methods);
   }
 
-  async #awaitReadiness(): Promise<void> {
-    if (!this.#channel.ready) return;
+  async #awaitReadiness(relays: readonly string[] = this.#relays): Promise<string[]> {
+    if (!this.#channel.ready) return [...relays];
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
@@ -319,6 +319,11 @@ export class Session {
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
+    if (!this.#channel.admittedRelays) return [...relays];
+    const admitted = new Set(this.#channel.admittedRelays(relays));
+    const selected = relays.filter((relay) => admitted.has(relay));
+    if (!selected.length) throw new Error('subscription readiness has no admitted relay');
+    return selected;
   }
 
   /** Create an initiator URI and subscribe before exposing it. */
@@ -336,10 +341,11 @@ export class Session {
       this.#channel.setRelays?.(this.#localRelays);
       this.#applyEnvelope(options.envelope, options.retention);
       this.#subscribe();
+      const advertisedRelays = await this.#awaitReadiness(this.#localRelays);
       const uri = createConnectorUri({
         ...options,
         role: this.role,
-        relays: this.#localRelays,
+        relays: advertisedRelays,
         secret,
         envelope: this.#envelope,
         retention: this.#retention,
@@ -348,7 +354,6 @@ export class Session {
           : { pubkey: this.publicKey }),
       });
       this.#pairing.connectChainId = parseConnectorUri(uri).chainId;
-      await this.#awaitReadiness();
       if (options.expiry !== undefined && options.expiry * 1000 <= Date.now()) {
         throw new Error('invitation has expired');
       }
@@ -405,12 +410,12 @@ export class Session {
       this.#channel.setRelays?.(this.#relays);
       this.#applyEnvelope(parsed.envelope, parsed.retention);
       this.#subscribe();
-      await this.#awaitReadiness();
+      const admittedRelays = await this.#awaitReadiness(relays);
       const params: SessionConnectParams = {
         version: CONNECT_VERSION, role: this.role, secret: parsed.secret,
         envelope: this.#envelope,
         retention: this.#retention,
-        relays: [...this.#localRelays],
+        relays: admittedRelays,
         methods: this.#advertisedMethods(),
         ...(options.origin ?? this.#origin
           ? { origin: normalizeOrigin((options.origin ?? this.#origin)!) }
@@ -425,7 +430,7 @@ export class Session {
       const acceptedRelays = accepted.relays;
       this.#relays = acceptedRelays;
       this.#channel.setRelays?.(acceptedRelays);
-      await this.#awaitReadiness();
+      await this.#awaitReadiness(acceptedRelays);
       // The inviter stays pending until it has replied to this confirmation
       // with the same advertised methods it accepted. Do not dispatch
       // application work merely because the connect reply arrived.
@@ -484,7 +489,7 @@ export class Session {
 
   /**
    * Explicit draft `session_chunk` request path. The peer must have selected
-   * the same controls in the matching directions; there is no fallback to an
+   * the same controls in the matching directions; do not switch to an
    * implicit single-event request.
    */
   async requestChunked(
@@ -569,7 +574,12 @@ export class Session {
       overlap = this.#subscribeExtra(nextRelays);
       this.#relays = nextRelays;
       this.#machine.beginOutgoingReconnect(this.publicKey, this.#relays);
-      await this.#awaitReadiness();
+      const admittedRelays = await this.#awaitReadiness(nextRelays);
+      if (admittedRelays.length !== nextRelays.length) {
+        nextRelays = admittedRelays;
+        this.#relays = nextRelays;
+        this.#machine.update({ relays: nextRelays });
+      }
       const confirmation = await this.#send(this.#remote(), 'session_ping', {}, { timeoutMs: 5_000 });
       if (confirmation.error || confirmation.result !== true) {
         throw new Error('reconnect confirmation failed');

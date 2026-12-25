@@ -1,57 +1,65 @@
 # Dapp Connect
 
-> **DRAFT — not production-ready.** This repository contains proposed
-> specifications, research, and a local reference implementation. Local tests
-> pass, but independent interoperability and external relay/ENS checks are
-> unverified. Do not use it to custody funds or authorize real accounts.
+Dapp Connect is a research implementation of pairwise, NIP-44 encrypted
+application-to-wallet sessions over Nostr relays. It includes two proposed
+specifications:
 
-The [Dapp Connect `connect=v1` draft](./docs/DAPP-CONNECT.md) specifies
-`dapp://` and reverse `whisper://` invitations with an invite-selected
-NIP-59/NIP-44 encrypted envelope. The [manifest draft](./docs/DAPP-MANIFEST.md) defines
-content-addressed application metadata. Pairing and metadata are implemented
-locally; neither grants account access or approval.
+- [Dapp Connect](docs/DAPP-CONNECT.md): `dapp://` and `whisper://`
+  invitations, NIP-59/NIP-44 envelopes, directional method selection,
+  chunking, reconnect, and EVM provider methods.
+- [Dapp Manifest](docs/DAPP-MANIFEST.md): content-addressed DAG-CBOR manifests
+  for contract ABIs, clear-signing descriptors, icons, and display context.
 
-## Profiles
+The protocol is a draft. Local tests verify formats and behavior, not
+independent interoperability or production safety. Do not use accounts or
+funds with this repository.
 
-Dapp Connect is conceptually based on Nostr Connect (NIP-46): pairwise NIP-44
-sessions over Nostr relays. Its EVM composition exists in two wire profiles,
-compared in the [protocol overview](./docs/PROTOCOL.md):
+## Protocols
 
-- **ERC-X core (`core/src/`):** `dapp://` and `whisper://…?connect=v1`;
-  invite-fixed envelope and directional method admission, composed by EVM
-  facades `ErcXDappConnect` / `ErcXDappConnectWallet`.
+- **Dapp Connect `connect=v1` (`core/`):** pairwise sessions with
+  `ErcXDappConnect` and `ErcXDappConnectWallet`.
 - **NIP-46 (`sdk/src/nostrconnect/`):** standard `bunker://` and
-  `nostrconnect://` over direct kind `24133`; EVM facades `DappConnect` /
-  `DappConnectWallet` carry EVM methods as NIP-46 methods with one JSON param.
-- **WalletConnect v2 (`sdk/src/walletconnect/`):** separate `wc:`/CAIP
-  session; not translated to either Nostr profile.
+  `nostrconnect://` flows with `DappConnect` and `DappConnectWallet`.
+- **WalletConnect v2 (`sdk/src/walletconnect/`):** separate CAIP session and EVM
+  adapter.
+- **NIP-47:** separate Lightning protocol; not implemented here.
 
-Profiles do not fall back or reinterpret each other. Accounts, chains,
-approval, persistence, and UI remain application-owned.
+Each protocol has its own URI parser, wire format, and session lifecycle.
+Shared Nostr and EVM primitives do not make their payloads interchangeable.
 
-## Layout
+## Repository layout
 
-- `core/src/` (`dapp-connect`): ERC-X transport and relay primitives.
-- `sdk/src/` (`@dapp-connect/sdk`): NIP-46, WalletConnect, EVM, manifest, IPLD,
-  capabilities, ENS, UI, and connectors.
-- `relay/`, `example/`, `tests/`, `ui-tests/`: local fixtures, demos, and checks.
-- `docs/`: specifications, module contracts, status, and research.
+- `core/src/` (`dapp-connect`): transport, session, relay pool, and relay
+  subscription primitives.
+- `sdk/src/` (`@dapp-connect/sdk`): EVM, manifests, IPLD, ENS, capabilities,
+  NIP-46, WalletConnect, UI, connectors, catalog, relays, and state.
+- `example/`: browser examples for the dapp and passkey wallet.
+- `site/`: static home page source and styles for the documentation site.
+- `docs/`: specifications, module contracts, status, and research notes.
+- `tests/`: boundary tests, fixtures, local relays, UI tests, and test scripts.
 
-## Quickstart
+## Commands
 
 ```sh
 bun install
-bun run all          # local Nostr relay + both pairwise examples; logs go to logs/*.log
-bun run build:site   # static home/docs + /dapp + /wallet into dist/ (public relays)
-bun run preview:site # preview dist/ locally on port 4173
-bun run test:core    # protocol tests; see docs/INTEGRATION.md for full local checks
+bun run test:core
+bun run test:sdk
+bun run all          # local relay + both examples
+bun run manifest     # build deterministic example Dapp Manifest static files
+bun run manifest:pin # pin through local Kubo API (5001), verify gateways
+bun run build:site   # static home, docs, /dapp, and /wallet into dist/
+bun run preview:site # preview dist/ on port 4173
 ```
+
+Production builds use the public relays `wss://relay.damus.io/`,
+`wss://relay.nostr.net/`, and `wss://relay.primal.net/`. Local development uses
+`ws://127.0.0.1:4444/relay`. Override relays with `VITE_NOSTR_RELAYS` or
+`VITE_USE_LOCAL_RELAY=1`.
 
 ## Documentation
 
-- [Dapp Connect draft](./docs/DAPP-CONNECT.md)
-- [Manifest draft](./docs/DAPP-MANIFEST.md)
-- [Protocol overview](./docs/PROTOCOL.md) and [integration](./docs/INTEGRATION.md)
-- [Module specs](./docs/lib/) and [research notes](./docs/research/README.md)
-- Development logs: [logs/](./logs/README.md)
-- [Status](./docs/STATUS.md), [tasks](./docs/TASK.md), [agent guide](./AGENTS.md)
+- [Dapp Connect specification](docs/DAPP-CONNECT.md)
+- [Dapp Manifest specification](docs/DAPP-MANIFEST.md)
+- [Protocol overview](docs/PROTOCOL.md) and [integration guide](docs/INTEGRATION.md)
+- [Module contracts](docs/SPEC-INDEX.md) and [research notes](docs/research/README.md)
+- [Project status](docs/STATUS.md), [work plan](docs/TASK.md), and [agent guide](AGENTS.md)

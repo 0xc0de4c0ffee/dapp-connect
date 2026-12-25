@@ -18,7 +18,7 @@ test('ERC-X disclosure exposes invitation context without authority', () => {
     scheme: 'dapp', authority: 'app.example', chainId: 1, origin: 'https://app.example',
     relays: ['wss://relay.example/'], role: 'dapp', direction: 'responder',
     methods: ['eth_chainId'], manifest: './manifest.json', envelope: 'nip59',
-    retention: 0, pubkey: '22'.repeat(32),
+    retention: 0, expiry: 2_000_000_000, pubkey: '22'.repeat(32),
   });
   expect(() => ercxDisclosure('web3://app.example/?connect=v1', 'responder')).toThrow('invalid');
 });

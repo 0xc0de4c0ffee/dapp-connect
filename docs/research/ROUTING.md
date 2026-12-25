@@ -1,7 +1,19 @@
-# Per-message inbox (deferred research)
+# Per-message inbox research
 
-The [session draft](../DAPP-CONNECT.md) uses one pairwise recipient `p` per key epoch; it defines no additional inbox, routing version, or private relay. Public relays still see `p`, time, size and relay choice; NIP-42 authentication can identify a subscriber.
+Status: informative and deferred. [Dapp Connect](../DAPP-CONNECT.md) uses one
+pairwise recipient `p` per key epoch and defines no additional inbox or private
+relay. Public relays observe recipient, time, size, and relay choice; NIP-42
+authentication may identify a subscriber.
 
-A future independent inbox would require: (1) receiver generates random secp256k1 `(r,R)` unrelated to account/session keys and readies `#p=R` on the agreed relays; (2) receiver returns `R` in an authenticated encrypted ACK bound to transfer, call and deadline; (3) sender verifies the binding and encrypts to `R` with NIP-44; (4) both discard staging/subscriptions and erase `r` at completion, expiry, reconnect or close. It needs explicit selection/versioning and cannot fall back to session `p` on relay-auth failure.
+A per-message inbox would require a fresh receiver key pair `(r, R)` unrelated
+to account and session keys. The receiver advertises `#p = R` on agreed relays
+and returns `R` in an authenticated encrypted acknowledgement bound to the
+transfer, call, and deadline. The sender verifies the binding and encrypts to
+`R` with NIP-44. Both sides discard staging and subscriptions and erase `r` at
+completion, expiry, reconnect, or close. The mode requires explicit versioning
+and selection and does not reuse session `p` after relay-auth failure.
 
-Do not derive `R` by sender-known tweak of the session key: for receiver `(d,P)` and `Q=P+tG`, `q=d+t mod n`, so exposure of `q` and `t` reveals `d=q-t mod n`. Extra hashing/HKDF does not change that algebra. A separately provisioned base key isolates the session but has the same derived-key leakage risk. Data hashes commit integrity, not a new shared ECDH secret. This mode is unimplemented and grants no wallet permission.
+A sender-known tweak of the session key is unsafe: for receiver `(d, P)` and
+`Q = P + tG`, `q = d + t mod n`, so disclosure of `q` and `t` reveals `d`.
+Hashing or HKDF does not change that relationship. The mode is unimplemented
+and grants no wallet permission.

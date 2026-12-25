@@ -120,3 +120,42 @@ test('previewDemoManifest binds explicit relative manifest path to origin and ga
     globalThis.fetch = original;
   }
 });
+
+test('previewDemoManifest falls back to a same-origin envelope and static blocks', async () => {
+  const original = globalThis.fetch;
+  const root = { version: 1 as const, name: 'Fallback Demo', updatedAt: 0 };
+  const rootBytes = encodeManifestRoot(root);
+  const rootCid = manifestRootCid(root);
+  const envelope = encodeManifestEnvelope({ version: 1, root: { '/': rootCid } });
+  const manifestCid = 'bafyreiadcbmse5wbd4xi3ogv2oycgz4sr54u7jgfy2hwrdjfozw6jdhv2a';
+  // Compute the envelope CID over the fixture bytes by testing fallback only
+  // when the fallback bytes match the requested CID. Use the fixture CID for
+  // the envelope by requesting the CID of these exact bytes.
+  const { createCid, cidBase32, DAG_CBOR_CODEC } = await import('@dapp-connect/sdk/ipld');
+  const actualCid = cidBase32(createCid(envelope, DAG_CBOR_CODEC));
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/ipfs/')) throw new Error('gateway unavailable');
+    if (url === 'https://app.example/manifest/envelope.cbor') {
+      return new Response(new Uint8Array(envelope).buffer as ArrayBuffer, {
+        status: 200, headers: { 'content-type': 'application/cbor' },
+      });
+    }
+    if (url === `https://app.example/manifest/blocks/${rootCid}`) {
+      return new Response(new Uint8Array(rootBytes).buffer as ArrayBuffer, { status: 200 });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  }) as unknown as typeof fetch;
+  try {
+    const presentation = await previewDemoManifest({
+      manifest: actualCid,
+      origin: 'https://app.example',
+      gateways: ['https://gateway.example/ipfs/'],
+      fallbackManifest: './manifest/envelope.cbor',
+    });
+    expect(presentation).toMatchObject({ name: 'Fallback Demo', metadata: 'unverified' });
+    expect(actualCid).not.toBe(manifestCid);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

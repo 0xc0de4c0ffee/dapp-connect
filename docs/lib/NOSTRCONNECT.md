@@ -1,124 +1,99 @@
 # `sdk/src/nostrconnect` specification
 
-Status: alpha. Normative for standard NIP-46. ERC-X lives separately in
-[`../ercx`](ERCX.md) and is not an extension of this module.
+Status: alpha. Normative for standard NIP-46. Dapp Connect is a separate
+protocol in [lib/ERCX](ERCX.md).
 
-## 1. Scope
+## Scope
 
-Nostr Connect (NIP-46) client and remote-signer pairing, transport, and RPC. This
-module MUST NOT import domain libs; it uses only declared `dapp-connect/shared`,
-`dapp-connect/pool`, and `dapp-connect/relay-info` subpaths. It MUST NOT accept ERC-X
-connector links or add a compatibility fallback. See [protocol overview](../PROTOCOL.md)
-for the NIP-46 vs Dapp Connect comparison; Dapp Connect EVM facades over this
-module are documented in [EVM](EVM.md).
+Nostr Connect (NIP-46) client, remote signer, peer wrapper, transport, URI
+pointers, and RPC. The module uses declared `dapp-connect/shared`,
+`dapp-connect/pool`, and `dapp-connect/relay-info` subpaths. EVM facades over
+this module are described in [EVM](EVM.md).
 
-Modules: `protocol.ts` (wire types/parsers/pointers), `endpoint.ts` (generic
-`Nip46Endpoint<TOptions>` with shared RPC lifecycle and handler registry),
-`options.ts` (timing/limit mapping), `uri.ts`, `transport.ts`, `rpc.ts`,
-`errors.ts`, `client.ts`, `remote-signer.ts`, and `peer.ts` (a discriminated
-client/signer role union).
+Modules: `protocol.ts` (types, parsers, pointers, metadata), `endpoint.ts`
+(shared RPC lifecycle and handlers), `options.ts`, `uri.ts`, `transport.ts`,
+`rpc.ts`, `errors.ts`, `client.ts`, `remote-signer.ts`, and `peer.ts`.
 
-## 2. Transport
+## Transport
 
-- Signed kind `24133`, one recipient `p` tag, NIP-44 v2 content.
-- `bunker://` and `nostrconnect://` use this direct form. There is no wrapped or
-  compressed mode. Pointers MUST be credential-free and have no path (other
-  than `/`) or fragment; only known NIP-46 query parameters are consumed.
-  `relay` repeats 1..8 normalized distinct URLs; singleton fields reject
-  duplicates. Programmatic `ConnectionPointer` inputs are normalized with the
-  same rules before use.
-- Subscriptions are live-only (`limit:0`), verify signatures before decrypting,
-  ignore NIP-40 expired events, dedupe event ids, and keep time-bounded
-  `(sender, id)` request deduplication across relay overlap (900 s, 4,096-entry
-  cap; a full table drops new requests). Delivery may be late or unordered;
-  EOSE is readiness, not a final delivery barrier.
-- Publishing succeeds when one relay accepts; relay switching keeps the previous
-  subscription for 5 seconds. Both bunker and reverse pairing apply the pointer
-  relay list before subscribing; the signer may then switch to its preferred list.
-- When an explicit `debug` callback is configured,
-  `NostrConnection.diagnostics()` returns bounded per-relay publish/failure
-  snapshots. Production-default instances retain no diagnostics; diagnostics
-  never change one-relay-success semantics.
-- NIP-42 challenges are signed with the transport key by default. An optional
-  application `authSigner` signs them with another key; the transport never stores account
-  keys. `RelayPool` scopes sockets by auth identity because `nostr-tools` caches
-  one AUTH per relay socket. Connections using `authSigner` receive a private
-  scope because the signer identity is not derivable from the transport key.
-- `relayInfo: true` fetches NIP-11 `limitation` values and rejects an encrypted
-  event that exceeds the strictest advertised message/content/tag limit before
-  publishing. Relay switches fetch the replacement relay set before readiness or
-  publishing proceeds. Unadvertised relays impose no client-side limit.
+- Direct signed kind `24133` with one recipient `p` tag and NIP-44 v2 content.
+- `bunker://` and `nostrconnect://` pointers are credential-free, contain no
+  path other than `/` and no fragment, and are validated for known query fields.
+  `relay` repeats 1..8 normalized distinct URLs. Singleton fields reject
+  duplicates. Programmatic pointers are normalized with the same rules.
+- Subscriptions are live-only (`limit: 0`). Signatures are verified before
+  decrypting; expired NIP-40 events are ignored; event IDs and `(sender, id)`
+  requests are deduplicated for 900 seconds in a 4,096-entry table.
+- Publishing rotates through relays one at a time, fails over on rejection, and
+  cools down rejected relays; it succeeds when one relay accepts. Relay
+  switching retains the prior subscription for 5 seconds. Bunker and reverse
+  pairing apply pointer relays before subscribing; the signer may switch relays
+  through `switch_relays`.
+- Optional `debug` enables bounded per-relay diagnostics. Diagnostics never
+  change one-relay-success semantics.
+- NIP-42 challenges use the transport key unless an application `authSigner` is
+  configured. Connections with `authSigner` receive a private relay scope.
+- `relayInfo: true` applies the strictest advertised NIP-11 limits before
+  publishing and on relay switches. Unadvertised relays impose no limit.
 
-## 3. Role-neutral peer
+## Peer
 
-`NostrConnectPeer` composes the standard client/signer primitives and exposes one
-A–B convenience surface:
+`NostrConnectPeer` composes client and signer primitives with one symmetric
+surface:
 
-- `pairing: 'client' | 'signer'` selects only the invite/accept primitive.
-- `prepare()` returns `nostrconnect://` or `bunker://`.
+- `pairing: 'client' | 'signer'` selects the pairing primitive.
+- `prepare()` returns a `nostrconnect://` or `bunker://` pointer.
 - `connect()` pairs and resolves an active `ConnectionState`.
-- `RemoteSigner.waitForActive()` resolves on peer activation and rejects on
-  timeout or close; signer-side pairing uses it instead of polling.
-- `state` on the client, signer, and peer is a cloned snapshot; callers cannot
-  mutate active session state through the returned object.
+- `RemoteSigner.waitForActive()` resolves on activation and rejects on timeout
+  or close; signer pairing uses it without polling.
+- `state` returns a cloned snapshot.
 - `handle()` and `request()` are available on both sides after pairing.
 
-Application roles such as dapp/wallet are not part of this API. EVM, QR, dapp
-metadata, and approval policy belong to the SDK/application layer.
+Application roles, metadata policy, approval, EVM methods, and transport UI
+belong to the SDK/application layer.
 
-## 4. Messages
+## Messages and methods
 
-- Standard request: closed `{ id, method, params: string[] }`; response: closed
-  `{ id, result?, error? }` with at least one of `result` or `error`.
-  `result:"auth_url"` may pair with `error:<URL>` for a challenge; the URL MUST
-  be credential-free HTTP(S), otherwise the pending request is rejected. NIP-46
-  requires a random string ID; this implementation emits random 32-byte hex
-  IDs and applies local bounds.
-- `bunker://` connects emit `[remote-signer-pubkey, secret]` plus requested
-  permissions and/or JSON metadata in their spec positions, omitting absent
-  trailing optionals. `nostrconnect://` responses must carry the secret result
-  without an `error`. Standard metadata fields (`name`, `url`, `image`) are
-  display hints only.
-- NIP-46 methods are `connect`, `sign_event`, `ping`, `get_public_key`,
-  `nip04_encrypt/decrypt`, `nip44_encrypt/decrypt`, `switch_relays`, and
-  `logout`. The standard assigns client/remote-signer roles and signer-controlled
-  relay switching.
-- Unknown methods MUST return an error. Transport/lifecycle methods (`connect`,
-  `ping`, `switch_relays`, `logout`, and the local `capabilities` probe) cannot
-  be overridden; account methods such as `get_public_key`, `sign_event`, and the
-  NIP-44 helpers are application handlers. `signEvent()` verifies the returned
-  event signature, template fields, and user pubkey. A bunker signer replies
-  only to connect-shaped payloads targeting its pubkey and ignores unrelated
-  malformed payloads.
-- The local non-standard `capabilities` probe takes `{}` and returns
-  `{"supported":[...]}`; `negotiate()` restricts later outgoing methods to the
-  returned set (the probe itself stays allowed).
-- Runtime/session failures use `Nip46Error` with a stable `code`; remote wire
-  errors use `remote_error`. Transport dependency errors are not reclassified.
+- Request: closed `{ id, method, params: string[] }`. Response: closed
+  `{ id, result?, error? }` with at least one of `result` or `error`. Request
+  and response IDs are random 32-byte hexadecimal strings.
+- `result: "auth_url"` may accompany `error: <URL>` for a challenge. The URL
+  MUST be credential-free HTTP(S); invalid values reject the pending request.
+- `bunker://` connects send `[remote-signer-pubkey, secret]` plus permissions
+  and/or JSON metadata in NIP-46 positions, omitting absent trailing optionals.
+  `nostrconnect://` responses carry the secret without `error`. Metadata is a
+  display hint.
+- Methods: `connect`, `sign_event`, `ping`, `get_public_key`,
+  `nip04_encrypt`/`decrypt`, `nip44_encrypt`/`decrypt`, `switch_relays`, and
+  `logout`. Unknown methods return an error. Transport and lifecycle methods
+  cannot be overridden; account methods are application handlers.
+- `signEvent()` verifies the returned event signature, template fields, and
+  expected user pubkey. A signer replies only to connect-shaped payloads that
+  target its pubkey and ignores unrelated malformed payloads.
+- Local non-standard `capabilities`: request `{}` returns
+  `{"supported":[...]}`. `negotiate()` restricts later outgoing methods to the
+  returned set; the probe remains allowed.
 
-## 5. Limits
+## Limits and timing
 
-- RPC JSON 64 KiB and 16 KiB param defaults; the Dapp Connect EVM facades raise both
-  to 1 MiB because one param carries the JSON request. Configurable 30 s request
-  timeout covering relay readiness and response, ≤16 params, ≤128-byte method.
-- `NostrConnection` caps encrypted event content at 2× its configured JSON limit
-  before decryption; its default event ceiling is 1 MiB.
-- Pairing and interactive authorization default to separate configurable 30 s
-  bounds (`pairingTimeoutMs`, `authTimeoutMs`).
+RPC JSON defaults to 64 KiB and params to 16 KiB. `DappConnect` and
+`DappConnectWallet` raise both to 1 MiB for the JSON EVM parameter. Request
+timeout defaults to 30 seconds and includes relay readiness. Pairing and
+interactive authorization have separate 30-second defaults
+(`pairingTimeoutMs`, `authTimeoutMs`). Up to 16 params and a 128-byte method are
+accepted. Encrypted event content is capped at 2x the configured JSON limit
+before decryption; the default event ceiling is 1 MiB.
 
-## 6. Security
+## Security
 
-- NIP-44 lacks forward secrecy.
-- Metadata is a hint; authorization stays local.
-- No silent transport fallback and no ERC-X reinterpretation.
-- Signers may receive an application-owned `ConnectionSecretStore`. Its atomic
-  `claim` persists one-time-secret use; `release` rolls back failed acknowledgements.
-  The core keeps only its bounded in-memory replay set and never adds persistence.
+- NIP-44 does not provide forward secrecy.
+- Metadata, origin, and pubkeys are hints until authorized locally.
+- A signer may provide an application `ConnectionSecretStore` with atomic
+  `claim` and rollback `release`. Core keeps only an in-memory replay set.
+- Runtime failures use `Nip46Error.code`; remote errors use `remote_error`.
+- Bunker, reverse pairing, and request parsing do not accept Dapp Connect
+  invitations or messages.
 
-## 7. Open items
+## Open items
 
-- External non-`nostr-tools` signer interoperability remains unverified.
-
-## 8. References
-
-- NIP-01/40/42/44/46; [protocol overview](../PROTOCOL.md).
+External non-`nostr-tools` signer interoperability remains unverified.

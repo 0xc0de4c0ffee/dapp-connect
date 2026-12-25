@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startNostrRelay } from '../../../relay/nostr/relay.ts';
+import { startNostrRelay } from '../../../tests/relay/nostr/relay.ts';
 import { ErcXDappConnect, ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 
 test('live local relay: handleEvm resolves and enforces the effective chain', async () => {

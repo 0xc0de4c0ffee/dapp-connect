@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { hexToBytes } from '@noble/hashes/utils.js';
-import { DemoEvmAccount } from '../../../example/shared/evm-account.ts';
+import { DemoEvmAccount, DemoPublicAccount } from '../../../example/shared/evm-account.ts';
 import { DemoWalletCapabilities } from '../../../example/shared/wallet-capabilities.ts';
 
 const key = hexToBytes('11'.repeat(32));
@@ -9,14 +9,20 @@ function runtime(approve = true) {
   const account = new DemoEvmAccount(key);
   const approvals: string[] = [];
   const details: string[] = [];
+  const contexts: Array<{ method: string; peerPubkey?: string }> = [];
   let changes = 0;
   const capabilities = new DemoWalletCapabilities({
     account: () => account,
     chainId: '0x1',
-    approve: async (title, detail) => { approvals.push(title); details.push(detail); return approve; },
+    approve: async (title, detail, context) => {
+      approvals.push(title); details.push(detail);
+      contexts.push({ method: context?.method ?? '' });
+      return approve;
+    },
     onAccountChange: () => { changes++; },
+    approvalContext: () => ({ peerPubkey: 'ab'.repeat(32), authority: 'app.wei' }),
   });
-  return { account, approvals, details, capabilities, changes: () => changes };
+  return { account, approvals, details, contexts, capabilities, changes: () => changes };
 }
 
 test('demo wallet serves read and manifest capabilities consistently', async () => {
@@ -81,7 +87,7 @@ test('demo wallet prompts acknowledgment for untrusted access manifests', async 
 });
 
 test('demo wallet gates every signing and transaction capability on local approval', async () => {
-  const { account, approvals, capabilities, changes } = runtime();
+  const { account, approvals, contexts, capabilities, changes } = runtime();
   expect(await capabilities.request({ method: 'personal_sign', params: ['hello', account.address] }))
     .toMatch(/^0x[0-9a-f]{130}$/);
   expect(await capabilities.request({
@@ -101,6 +107,8 @@ test('demo wallet gates every signing and transaction capability on local approv
     params: [{ to: account.address, value: '0x0', data: '0x' }],
   })).toMatch(/^0x[0-9a-f]{64}$/);
   expect(approvals).toEqual(['Sign message', 'Sign typed data', 'Send transaction']);
+  expect(contexts.map((item) => item.method))
+    .toEqual(['personal_sign', 'eth_signTypedData_v4', 'eth_sendTransaction']);
   expect(changes()).toBe(1);
 });
 
@@ -112,4 +120,50 @@ test('demo wallet returns an application error when approval is rejected', async
     method: 'eth_sendTransaction', params: [{ to: account.address, value: '0x0' }],
   })).rejects.toThrow('Rejected by user');
   expect(account.nonce()).toBe('0x0');
+});
+
+test('demo wallet requests a fresh passkey signing key for every signature only', async () => {
+  const publicAccount = new DemoPublicAccount(new DemoEvmAccount(key).address);
+  let signRequests = 0;
+  const capabilities = new DemoWalletCapabilities({
+    account: () => publicAccount,
+    chainId: '0x1',
+    approve: async () => true,
+    signWithPasskey: async (operation) => {
+      signRequests++;
+      const transient = new DemoEvmAccount(key, publicAccount.balance().wei, BigInt(publicAccount.nonce()));
+      try {
+        return await operation(transient);
+      } finally {
+        transient.dispose();
+      }
+    },
+  });
+  expect(await capabilities.request({ method: 'eth_accounts' })).toEqual([publicAccount.address]);
+  expect(await capabilities.request({ method: 'eth_call', params: [{ data: '0x' }] }))
+    .toBe(publicAccount.balance().hex);
+  expect(await capabilities.request({ method: 'eth_estimateGas', params: [{ data: '0x' }] }))
+    .toBe('0x5208');
+  expect(signRequests).toBe(0);
+  expect(await capabilities.request({ method: 'personal_sign', params: ['hello', publicAccount.address] }))
+    .toMatch(/^0x[0-9a-f]{130}$/);
+  expect(signRequests).toBe(1);
+  expect(await capabilities.request({
+    method: 'eth_signTypedData_v4',
+    params: [publicAccount.address, {
+      types: {
+        EIP712Domain: [{ name: 'name', type: 'string' }],
+        Message: [{ name: 'contents', type: 'string' }],
+      },
+      primaryType: 'Message',
+      domain: { name: 'Demo' },
+      message: { contents: 'hello' },
+    }],
+  })).toMatch(/^0x[0-9a-f]{130}$/);
+  expect(signRequests).toBe(2);
+  expect(await capabilities.request({
+    method: 'eth_sendTransaction',
+    params: [{ to: publicAccount.address, value: '0x0', data: '0x' }],
+  })).toMatch(/^0x[0-9a-f]{64}$/);
+  expect(signRequests).toBe(3);
 });

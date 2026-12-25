@@ -1,13 +1,30 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-test('example pages load the shared stylesheet through the module graph', () => {
+test('example pages inline the shared stylesheet in the head before scripts', () => {
   for (const name of ['dapp', 'wallet']) {
     const html = readFileSync(new URL(`../../../example/${name}/index.html`, import.meta.url), 'utf8');
     const main = readFileSync(new URL(`../../../example/${name}/src/main.ts`, import.meta.url), 'utf8');
-    expect(html, `${name} must not link a dev-404 stylesheet path`).not.toContain('shared/example.css');
-    expect(main, `${name} must import the shared stylesheet`).toContain("import '../../shared/example.css';");
+    const head = html.slice(0, html.indexOf('</head>'));
+    expect(head, `${name} must set critical page colors before CSS loads`).toContain('background: #E8E0CC');
+    expect(main).not.toContain("import '../../shared/example.css';");
+    const vite = readFileSync(new URL(`../../../example/${name}/vite.config.ts`, import.meta.url), 'utf8');
+    expect(vite).toContain('inlineStylesheet(sharedCss)');
   }
+  const plugin = readFileSync(new URL('../../../example/shared/pwa-vite.ts', import.meta.url), 'utf8');
+  expect(plugin).toContain("data-source=\"shared/example.css\"");
+  expect(plugin).toContain("order: 'pre'");
+});
+
+test('example pages expose shared detail and approval surfaces', () => {
+  for (const name of ['dapp', 'wallet']) {
+    const html = readFileSync(new URL(`../../../example/${name}/index.html`, import.meta.url), 'utf8');
+    for (const id of ['ercx-direction', 'session-envelope', 'local-transport-key', 'peer-transport-key', 'session-relays']) {
+      expect(html, `${name} missing #${id}`).toContain(`id="${id}"`);
+    }
+  }
+  const wallet = readFileSync(new URL('../../../example/wallet/index.html', import.meta.url), 'utf8');
+  expect(wallet).toContain('id="approval-meta"');
 });
 
 test('example service workers are production-only', () => {
@@ -31,9 +48,22 @@ test('wallet derives its account from passkey PRF instead of generating demo key
 test('example settings separate relays and trusted allowlist from runtime config', () => {
   for (const name of ['dapp', 'wallet']) {
     const html = readFileSync(new URL(`../../../example/${name}/index.html`, import.meta.url), 'utf8');
-    for (const id of ['relay-status', 'relay-allowlist', 'config-summary', 'config', 'theme-value', 'disconnect']) {
+    for (const id of [
+      'relay-status', 'relay-allowlist', 'config-summary', 'config', 'theme-value', 'disconnect',
+      'relay-input', 'unknown-relay-policy', 'allow-localhost', 'relay-save', 'relay-reset',
+      'relay-settings-status', 'theme-settings',
+    ]) {
       expect(html, `${name} missing #${id}`).toContain(`id="${id}"`);
     }
+    expect(html).toContain('<link rel="preload" as="font"');
+    expect(html).toContain('font-display: optional;');
+    expect(html.indexOf('id="update-bar"')).toBeLessThan(html.indexOf('<header class="topbar">'));
+    for (const id of ['reference-stats', 'settings-time', 'storage-usage']) {
+      expect(html, `${name} missing #${id}`).toContain(`id="${id}"`);
+    }
+    expect(html).toContain('href="#protocol" data-spa-link>Reference</a>');
+    expect(html).toContain('Specifications &amp; links');
+    expect(html).toContain('footer-compact');
     expect(html).toContain('data-spa-view="settings"');
     const activity = html.slice(html.indexOf('data-spa-view="activity"'));
     const activityBlock = activity.slice(0, activity.indexOf('</section>', activity.indexOf('</section>') + 1));
@@ -52,4 +82,7 @@ test('static site home links /dapp and /wallet with rendered docs', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/pages.yml', import.meta.url), 'utf8');
   expect(workflow).toContain('bun run build:site');
   expect(workflow).toContain('path: dist');
+  const buildSite = readFileSync(new URL('../../../scripts/build-site.ts', import.meta.url), 'utf8');
+  expect(buildSite).toContain('<header class="site-header">');
+  expect(buildSite).toContain('rel="preload" as="font"');
 });

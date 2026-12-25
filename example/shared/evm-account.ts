@@ -178,19 +178,68 @@ function hashStruct(primary: string, value: JsonRecord, types: JsonRecord): Uint
   ));
 }
 
+export interface DemoAccountReader {
+  readonly address: string;
+  balance(): DemoBalance;
+  nonce(): string;
+  call(data: string): string;
+  estimateGas(transaction: JsonRecord): string;
+}
+
+/** Public-only account state; no private key or PRF output is retained. */
+export class DemoPublicAccount implements DemoAccountReader {
+  readonly address: string;
+  #balanceWei: bigint;
+  #nonce: bigint;
+
+  constructor(address: string, balanceWei = 2_500_000_000_000_000_000n, nonce = 0n) {
+    if (!ADDRESS.test(address)) throw new Error('Demo account address is invalid');
+    this.address = checksumAddress(address);
+    this.#balanceWei = balanceWei;
+    this.#nonce = nonce;
+  }
+
+  balance(): DemoBalance {
+    return {
+      wei: this.#balanceWei,
+      hex: `0x${this.#balanceWei.toString(16).padStart(64, '0')}`,
+      display: formatBalance(this.#balanceWei),
+    };
+  }
+
+  nonce(): string {
+    return `0x${this.#nonce.toString(16)}`;
+  }
+
+  call(data: string): string {
+    hexBytes(data, 'Call data');
+    return this.balance().hex;
+  }
+
+  estimateGas(transaction: JsonRecord): string {
+    const data = transaction.data === undefined ? ZERO : hexBytes(transaction.data, 'Transaction data');
+    return `0x${(21_000 + data.length * 16).toString(16)}`;
+  }
+}
+
 /** In-memory EVM account; passkey-derived keys never leave memory. */
-export class DemoEvmAccount {
+export class DemoEvmAccount implements DemoAccountReader {
   readonly key: Uint8Array;
   readonly address: string;
   #balanceWei: bigint;
-  #nonce = 0n;
+  #nonce: bigint;
 
-  constructor(key: Uint8Array, balanceWei = 2_500_000_000_000_000_000n) {
+  constructor(key: Uint8Array, balanceWei = 2_500_000_000_000_000_000n, nonce = 0n) {
     if (key.length !== 32) throw new Error('Demo account key must be 32 bytes');
     this.key = Uint8Array.from(key);
     const publicKey = secp256k1.getPublicKey(this.key, false).slice(1);
     this.address = checksumAddress(`0x${bytesToHex(keccak_256(publicKey).slice(-20))}`);
     this.#balanceWei = balanceWei;
+    this.#nonce = nonce;
+  }
+
+  dispose(): void {
+    this.key.fill(0);
   }
 
   balance(): DemoBalance {

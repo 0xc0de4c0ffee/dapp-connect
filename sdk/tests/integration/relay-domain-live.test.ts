@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
-import { startNostrRelay } from '../../../relay/nostr/relay.ts';
+import { startNostrRelay } from '../../../tests/relay/nostr/relay.ts';
 import { DappConnect } from '@dapp-connect/sdk/evm';
 import { DappConnectWallet } from '@dapp-connect/sdk/evm';
 import { createBunkerUri, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';

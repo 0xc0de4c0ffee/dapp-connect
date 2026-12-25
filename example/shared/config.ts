@@ -1,6 +1,7 @@
 import { assertEvmChainId, MAX_RETENTION_SECONDS } from '@dapp-connect/sdk/evm';
 import { normalizeManifest } from '@dapp-connect/sdk/manifest';
-import { isGweiName, isWeiName } from '@dapp-connect/sdk/identity';
+import { isEthName, isGweiName, isWeiName } from '@dapp-connect/sdk/identity';
+import { buildDemoManifest } from './demo-manifest.ts';
 
 export const DEMO_EVM_METHODS = Object.freeze([
   'eth_chainId',
@@ -34,6 +35,8 @@ export interface DemoConfig {
   readonly ercxIdleTimeoutMs: number;
   readonly manifest?: string;
   readonly manifestGateway?: string;
+  readonly manifestGateways: readonly string[];
+  readonly manifestCid: string;
 }
 
 export type DemoEnvironment = Partial<Record<
@@ -43,7 +46,7 @@ export type DemoEnvironment = Partial<Record<
   'VITE_ERCX_ENVELOPE' | 'VITE_ERCX_RETENTION' |
   'VITE_ERCX_CONNECT_TIMEOUT_MS' | 'VITE_ERCX_REQUEST_TIMEOUT_MS' |
   'VITE_ERCX_IDLE_TIMEOUT_MS' |
-  'VITE_DEMO_MANIFEST' | 'VITE_MANIFEST_GATEWAY',
+  'VITE_DEMO_MANIFEST' | 'VITE_MANIFEST_GATEWAY' | 'VITE_MANIFEST_GATEWAYS',
   string
 >> & { PROD?: boolean };
 
@@ -55,13 +58,22 @@ export const PUBLIC_DEMO_RELAYS = Object.freeze([
   'wss://relay.primal.net/',
 ]);
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const LOCAL_IPFS_GATEWAY = 'http://127.0.0.1:8080/ipfs/';
+/** Local Kubo first, then Tacit's gateway race list from dapp/tacit.js. */
+export const DEFAULT_MANIFEST_GATEWAYS = Object.freeze([
+  LOCAL_IPFS_GATEWAY,
+  'https://api.tacit.finance/ipfs/',
+  'https://ipfs.filebase.io/ipfs/',
+  'https://ipfs.orbitor.dev/ipfs/',
+  'https://gateway.pinata.cloud/ipfs/',
+]);
 const DEFAULT_DEMO_TIMEOUT_MS = 120_000;
 const MAX_DEMO_TIMEOUT_MS = 600_000;
 
 function nameAuthority(value: string, label: string): string {
   const name = value.trim().toLowerCase();
-  if (!isWeiName(name) && !isGweiName(name)) {
-    throw new Error(`${label} must be a .wei or .gwei ENS name`);
+  if (!isEthName(name) && !isWeiName(name) && !isGweiName(name)) {
+    throw new Error(`${label} must be an ENS name (.eth, .wei, or .gwei)`);
   }
   return name;
 }
@@ -120,46 +132,46 @@ function manifestGatewayUrl(value: string): string {
 export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig {
   const chainId = assertEvmChainId(environment.VITE_CHAIN_ID?.trim() || '0x1');
   const chainNumber = Number(BigInt(chainId));
-  if (!Number.isSafeInteger(chainNumber) || chainNumber < 1) throw new Error('Demo chain ID is invalid');
+  if (!Number.isSafeInteger(chainNumber) || chainNumber < 1) throw new Error('chain ID is invalid');
   const contract = environment.VITE_DEMO_CONTRACT?.trim() ||
     '0xab16a96D359eC26a11e2C2b3d8f8B8942d5Bfcdb';
-  if (!ADDRESS.test(contract)) throw new Error('Demo contract is invalid');
-  const authority = nameAuthority(environment.VITE_DEMO_AUTHORITY ?? 'app.wei', 'Demo authority');
+  if (!ADDRESS.test(contract)) throw new Error('contract is invalid');
+  const authority = nameAuthority(environment.VITE_DEMO_AUTHORITY ?? 'app.wei', 'Authority');
   const walletAuthority = nameAuthority(
     environment.VITE_DEMO_WALLET_AUTHORITY ?? 'wallet.gwei',
-    'Demo wallet authority',
+    'Wallet authority',
   );
   const ercxEnvelope = environment.VITE_ERCX_ENVELOPE?.trim() || 'nip59';
   if (ercxEnvelope !== 'nip59' && ercxEnvelope !== 'nip44') {
-    throw new Error('Demo ERC-X envelope must be nip59 or nip44');
+    throw new Error('ERC-X envelope must be nip59 or nip44');
   }
   const retentionText = environment.VITE_ERCX_RETENTION?.trim() || '0';
   if (!/^(0|[1-9][0-9]*)$/.test(retentionText)) {
-    throw new Error('Demo ERC-X retention must be an integer number of seconds');
+    throw new Error('ERC-X retention must be an integer number of seconds');
   }
   const ercxRetention = Number(retentionText);
   if (!Number.isSafeInteger(ercxRetention) || ercxRetention < 0 ||
       ercxRetention > MAX_RETENTION_SECONDS) {
-    throw new Error(`Demo ERC-X retention must be 0..${MAX_RETENTION_SECONDS} seconds`);
+    throw new Error(`ERC-X retention must be 0..${MAX_RETENTION_SECONDS} seconds`);
   }
   if (ercxEnvelope === 'nip44' && ercxRetention !== 0) {
-    throw new Error('Demo direct ERC-X envelope requires retention=0');
+    throw new Error('direct ERC-X envelope requires retention=0');
   }
   const ercxConnectTimeoutMs = demoTimeout(
     environment.VITE_ERCX_CONNECT_TIMEOUT_MS, DEFAULT_DEMO_TIMEOUT_MS,
-    'Demo ERC-X connect timeout',
+    'ERC-X connect timeout',
   );
   const ercxRequestTimeoutMs = demoTimeout(
     environment.VITE_ERCX_REQUEST_TIMEOUT_MS, DEFAULT_DEMO_TIMEOUT_MS,
-    'Demo ERC-X request timeout',
+    'ERC-X request timeout',
   );
   const idleText = environment.VITE_ERCX_IDLE_TIMEOUT_MS?.trim() || '0';
   if (!/^(0|[1-9][0-9]*)$/.test(idleText)) {
-    throw new Error('Demo ERC-X idle timeout must be milliseconds');
+    throw new Error('ERC-X idle timeout must be milliseconds');
   }
   const ercxIdleTimeoutMs = Number(idleText);
   if (!Number.isSafeInteger(ercxIdleTimeoutMs) || ercxIdleTimeoutMs < 0) {
-    throw new Error('Demo ERC-X idle timeout must be milliseconds');
+    throw new Error('ERC-X idle timeout must be milliseconds');
   }
   const manifestText = environment.VITE_DEMO_MANIFEST?.trim() || undefined;
   const manifest = manifestText === undefined ? undefined : normalizeManifest(manifestText);
@@ -167,6 +179,19 @@ export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig 
   const manifestGateway = manifestGatewayText === undefined
     ? undefined
     : manifestGatewayUrl(manifestGatewayText);
+  const gatewaysText = environment.VITE_MANIFEST_GATEWAYS?.trim();
+  const manifestGateways = gatewaysText
+    ? gatewaysText.split(',').map((value) => value.trim()).filter(Boolean)
+      .map((value) => manifestGatewayUrl(value))
+    : [...DEFAULT_MANIFEST_GATEWAYS];
+  if (manifestGateways.length === 0 || manifestGateways.length > 8) {
+    throw new Error('Manifest gateways must contain 1..8 URLs');
+  }
+  const manifestBundle = buildDemoManifest({
+    chainId: chainNumber,
+    address: contract,
+    methods: DEMO_EVM_METHODS,
+  });
   const nostrRelays = relayList(environment);
   return Object.freeze({
     nostrRelayUrl: nostrRelays[0]!,
@@ -183,6 +208,8 @@ export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig 
     ercxRequestTimeoutMs,
     ercxIdleTimeoutMs,
     ...(manifest === undefined ? {} : { manifest }),
+    manifestGateways: Object.freeze([...manifestGateways]),
+    manifestCid: manifestBundle.envelopeCid,
     ...(manifestGateway === undefined ? {} : { manifestGateway }),
   });
 }
@@ -200,6 +227,8 @@ export function publicDemoConfig(config: DemoConfig): Record<string, unknown> {
     authority: config.authority,
     walletAuthority: config.walletAuthority,
     ...(config.manifest === undefined ? {} : { manifest: config.manifest }),
+    manifestCid: config.manifestCid,
+    manifestGateways: [...config.manifestGateways],
     ...(config.manifestGateway === undefined
       ? {}
       : { manifestGateway: config.manifestGateway }),

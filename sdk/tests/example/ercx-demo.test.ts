@@ -34,13 +34,15 @@ test('example view and manifest input derive only display context', () => {
   expect(view).toMatchObject({
     direction: 'responder', authority: 'app.example', role: 'dapp',
     relays: ['wss://other.example/'], methods: ['session_chunk'],
-    manifest: './manifest.cbor',
+    manifest: './manifest.cbor', scheme: 'dapp', envelope: 'nip59',
+    retention: 0, pubkey: '22'.repeat(32),
   });
-  expect(ercXManifestInput(config, view)).toEqual({
+  expect(ercXManifestInput(config, view)).toMatchObject({
     manifest: './manifest.cbor',
     origin: 'https://app.example',
     gateway: 'https://gateway.example/ipfs/',
   });
+  expect(ercXManifestInput(config, view)?.gateways).toContain('https://api.tacit.finance/ipfs/');
   expect(ercXManifestInput(config, undefined)).toBeUndefined();
   const { manifest: _manifest, ...withoutManifest } = view;
   expect(ercXManifestInput(createDemoConfig(), withoutManifest)).toBeUndefined();

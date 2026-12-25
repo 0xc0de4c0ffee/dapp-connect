@@ -4,7 +4,7 @@ import {
 import { SimplePool } from 'nostr-tools/pool';
 import { emitDebug, type DebugHandler } from '../common/debug.ts';
 import type { NostrAuthSigner } from '../common/contracts.ts';
-import { randomId } from '../common/util.ts';
+import { randomId, relayPublishError } from '../common/util.ts';
 import type { Channel, PreparedEvent, ReceiveMetadata, StoredQueryResult } from './channel.ts';
 import { RelayPool, RelayScope } from '../common/pool.ts';
 import { subscribeRelays } from '../common/relay-subscription.ts';
@@ -58,6 +58,8 @@ export class Transport implements Channel {
   readonly #subscriptionRelays = new Map<() => void, readonly string[]>();
   readonly #subscriptions = new Set<() => void>();
   readonly #failedSubscriptions = new Map<() => void, string>();
+  readonly #admitted = new Map<() => void, Set<string>>();
+  #latestSubscription: (() => void) | undefined;
   #epoch = 0;
   #closed = false;
   readonly #outbound: OutboundPublisher;
@@ -195,6 +197,13 @@ export class Transport implements Channel {
     return this.#outbound.publishPrepared(prepared);
   }
 
+  admittedRelays(relays: readonly string[]): string[] {
+    const cleanup = this.#latestSubscription;
+    const admitted = cleanup ? this.#admitted.get(cleanup) : undefined;
+    if (!admitted) return [];
+    return relays.filter((relay) => admitted.has(relay));
+  }
+
   subscribe(handler: (senderPubkey: string, plaintext: string) => void): () => void {
     return this.#subscribeOn(this.relays, handler);
   }
@@ -312,6 +321,7 @@ export class Transport implements Channel {
     let active = true;
     let subscription: { close(reason?: string): void } | undefined;
     const eosed = new Set<string>();
+    const failed = new Map<string, string>();
     const ready = new Promise<void>((resolve, reject) => { settle = resolve; fail = reject; });
     void ready.catch(() => undefined);
     const finish = (error?: Error) => {
@@ -325,9 +335,39 @@ export class Transport implements Channel {
       this.#failedSubscriptions.set(cleanup, reason);
       finish(new Error(`subscription closed before readiness: ${reason}`));
     };
+    const failureSummary = () => {
+      const reasons = [...new Set(failed.values())].filter(Boolean);
+      return reasons.length ? reasons.join('; ') : 'subscription closed';
+    };
+    const markFailed = (relay: string, reason: string) => {
+      eosed.delete(relay);
+      failed.set(relay, reason || 'subscription closed');
+    };
+    let readinessCheck = false;
+    const evaluate = () => {
+      if (settled || !active) return;
+      if (!relays.every((relay) => eosed.has(relay) || failed.has(relay))) return;
+      if (eosed.size === 0) {
+        failWith(failureSummary());
+        return;
+      }
+      if (readinessCheck) return;
+      readinessCheck = true;
+      const admitted = relays.filter((relay) => eosed.has(relay));
+      void infoReady.then(() => queueMicrotask(() => {
+        if (!active || settled) return;
+        if (stored && !this.#supportsStored(admitted)) {
+          failWith('relay does not advertise NIP-40 retention');
+        } else {
+          finish();
+        }
+      }));
+    };
     const cleanup = () => {
       this.#subscriptions.delete(cleanup);
       this.#subscriptionRelays.delete(cleanup);
+      this.#admitted.delete(cleanup);
+      if (this.#latestSubscription === cleanup) this.#latestSubscription = undefined;
       active = false;
       if (!settled) finish(new Error('subscription closed before readiness'));
       this.#failedSubscriptions.delete(cleanup);
@@ -337,6 +377,8 @@ export class Transport implements Channel {
     this.#pendingReady.add(ready);
     this.#subscriptions.add(cleanup);
     this.#subscriptionRelays.set(cleanup, relays);
+    this.#admitted.set(cleanup, eosed);
+    this.#latestSubscription = cleanup;
     const kind = subscriptionKind(envelope, retention);
     const stored = envelope === 'nip59' && retention > 0;
     const filter = {
@@ -349,21 +391,25 @@ export class Transport implements Channel {
         oneose: ({ url, hints }) => {
           if (!active) return;
           if (hints.includes('auth')) {
-            failWith('auth-required: NIP-67 auth hint');
+            markFailed(url, 'auth-required: NIP-67 auth hint');
+            evaluate();
             return;
           }
+          failed.delete(url);
           eosed.add(url);
-          if (eosed.size < relays.length || settled) return;
-          void infoReady.then(() => queueMicrotask(() => {
-            if (!active) return;
-            if (stored && !this.#supportsStored(relays)) {
-              failWith('relay does not advertise NIP-40 retention');
-            } else finish();
-          }));
+          evaluate();
         },
-        onclose: ({ reason }) => {
+        onclose: ({ url, reason }) => {
           if (!active) return;
-          failWith(reason || 'subscription closed');
+          const target = url && relays.includes(url)
+            ? url
+            : relays.find((relay) => !eosed.has(relay) && !failed.has(relay)) ?? relays[0]!;
+          markFailed(target, reason);
+          if (settled) {
+            if (eosed.size === 0) failWith(reason || 'subscription closed');
+            return;
+          }
+          evaluate();
         },
         onevent: (event: Event) => {
           const process = () => {

@@ -1,43 +1,36 @@
 # Manifest content and gateway proofs
 
-Informative for the [manifest draft](../DAPP-MANIFEST.md), not additional v1
-requirements. The envelope and root are canonical DAG-CBOR; a root uses CIDv1
-`dag-cbor` (`0x71`). Leaf codecs are `raw` (`0x55`, including plain schema JSON)
-or `dag-cbor` (`0x71`); `dag-json`, plain `json`, `dag-pb` (`0x70`), and UnixFS
-are excluded from v1. A CID hashes exact bytes; `mediaType` chooses
-interpretation. A filename extension, `?filename=` hint, or gateway
-`Content-Type` selects neither interpretation nor block codec. DAG-CBOR CID
-links use CBOR tag `42` and project to `{ "/": "<cid>" }` in schema objects, not
-a gateway `link` query.
+Informative for the [manifest specification](../DAPP-MANIFEST.md). The envelope
+and root are canonical DAG-CBOR with CIDv1 `dag-cbor` (`0x71`). Leaf codecs are
+`raw` (`0x55`) and `dag-cbor` (`0x71`). A CID hashes exact bytes; `mediaType`
+selects interpretation. Filenames, query hints, and gateway headers do not
+select codec or interpretation. DAG-CBOR links use CBOR tag 42 and project to
+`{ "/": "<cid>" }` in schema objects.
 
 ## Retrieval evidence
 
 | Target | Sufficient evidence | Insufficient evidence |
 |---|---|---|
-| Direct envelope/root/leaf CID | CID-verified exact raw block bytes (`?format=raw` or equivalent) | gateway-transcoded JSON/CBOR or a matching filename/HTTP media type |
-| Host ENS lookup | host resolves names separately from manifest discovery | assuming a name owns the manifest without a local trust binding |
+| Envelope, root, or leaf CID | Exact block bytes verified against the CID (`?format=raw` or equivalent) | Transcoded JSON/CBOR or a matching HTTP media type |
+| Host ENS lookup | Local resolution policy bound separately from manifest discovery | Assuming a name owns a manifest without a local binding |
 
-A leaf is one block. A `Link` is a CID, never a path, and this draft defines no
-recursive leaf retrieval. An `agents` leaf is a raw Markdown block, not a
-directory or executable instruction. ABI/clear-signing media types are schema
-JSON or DAG-CBOR, and a structured leaf codec must declare its matching media
-type; `raw` leaves are opaque bytes, but role-specific media-type allowlists
-still apply. A gateway may return `406` for unsupported format conversion.
+A leaf is one block. Links carry CIDs, not paths. Recursive leaf retrieval is
+outside version 1. `agents` is raw Markdown, not a directory or executable
+instruction. ABI and clear-signing media types are schema JSON or DAG-CBOR;
+structured leaf codecs require matching media types. `raw` leaves are opaque
+bytes subject to role-specific media-type allowlists. Gateways may return `406`
+for unsupported format conversion.
 
-## SDK gap and deferred extensions
+## SDK behavior and deferred work
 
-The SDK fetches direct CIDs and rejects paths; it accepts CID-linked DAG-CBOR
-roots only, rejects inline JSON wrappers and legacy root identity fields while
-preserving bounded unknown extensions, and discovers only explicit CID or
-relative-path references (relative paths require an origin). Name resolution
-stays host-owned. Linked leaf CIDs must declare a codec-matching media type;
-`dag-pb`/UnixFS leaves fail closed before resolution. Opaque `ipld_get` blocks
-can have other codecs; local path resolution cannot. Contenthash/subpath
-proofs are not part of this scope. A future `Resource { link, path }` would
-need its own versioned schema and verified traversal; it is not a draft
-`Link` form.
+The SDK accepts direct CIDs only, decodes canonical DAG-CBOR roots, rejects
+inline JSON wrappers, preserves bounded unknown extensions, and discovers
+explicit CID or relative-path references. Relative paths require an origin.
+Name resolution is host-owned. Linked leaf CIDs must declare a codec-compatible
+media type; unsupported `dag-pb`/UnixFS leaves fail before resolution.
+`ipld_get` supports opaque blocks; local path resolution supports `dag-cbor`.
+Contenthash and subpath proofs are outside this scope. A future
+`Resource { link, path }` would require a versioned schema and verified
+traversal.
 
-Sources: [CID](https://specs.ipfs.tech/cid/),
-[DAG-CBOR](https://ipld.io/specs/codecs/dag-cbor/spec/),
-[Path Gateway](https://specs.ipfs.tech/http-gateways/path-gateway/),
-[Trustless Gateway](https://specs.ipfs.tech/http-gateways/trustless-gateway/).
+Sources: CID, DAG-CBOR, Path Gateway, and Trustless Gateway specifications.

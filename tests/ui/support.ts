@@ -1,12 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
-/** Wallet demo URL; follows the same port override as playwright.config.ts. */
+/** Wallet example URL; follows the port overrides in playwright.config.ts. */
 export const WALLET_URL = process.env.DEMO_WALLET_URL ??
   `http://localhost:${process.env.PW_WALLET_PORT ?? '5174'}`;
 
 /** Source URL used by the modal race tests to import the real UI module. */
-const modalPath = fileURLToPath(new URL('../sdk/src/ui/modal.ts', import.meta.url));
+const modalPath = fileURLToPath(new URL('../../sdk/src/ui/modal.ts', import.meta.url));
 export const MODAL_SOURCE = `/@fs${modalPath}`;
 
 export async function openDappModal(page: Page): Promise<void> {
@@ -66,7 +66,7 @@ export async function chooseWallet(page: Page, id: string): Promise<void> {
 /** Paste a connection URI and submit the modal's connect action. */
 export async function pasteAndConnect(page: Page, uri: string): Promise<void> {
   await page.locator('.oc-uri').fill(uri);
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.locator('.oc-actions .oc-copy').click();
 }
 
 /** Choose a QR/invite wallet entry and return the generated URI. */

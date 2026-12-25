@@ -41,7 +41,7 @@ test('signing-only wallet negotiates a reduced method list on the dapp', async (
   const wallet = await page.context().newPage();
   await gotoWallet(wallet);
   await wallet.locator('#wallet-mode').click();
-  await expect(wallet.locator('#wallet-mode')).toHaveText('Provider: signing only');
+  await expect(wallet.locator('#wallet-mode')).toHaveText('Switch to read + sign mode');
   await openWalletModal(wallet);
   const uri = await startInvite(wallet, 'ercx-wallet-invite');
   await openDappModal(page);

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey } from 'nostr-tools';
 import { Session, Transport } from 'dapp-connect/ercx';
-import { startNostrRelay } from '../../../relay/nostr/relay.ts';
+import { startNostrRelay } from '../../../tests/relay/nostr/relay.ts';
 
 // Stored mode requires NIP-40 evidence, so this test injects a scoped fixture
 // instead of relying on the dev relay's NIP-11 document.

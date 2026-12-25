@@ -19,6 +19,7 @@ const ERC_SECTIONS = [
   'Abstract', 'Motivation', 'Specification', 'Rationale',
   'Backwards Compatibility', 'Security Considerations', 'Copyright',
 ];
+const AWKWARD_WORDING = /\b(?:legacy|fallback|demo|LOL|actually|obviously|garbage|sensible|deliberately|hand-rolled)\b/i;
 
 type Problem = { file: string; line: number; message: string };
 const problems: Problem[] = [];
@@ -186,6 +187,14 @@ function checkStructure(file: string, text: string): void {
   if (fence) fail(name, fence.line, 'unclosed fenced code block');
 }
 
+function checkWording(file: string, text: string): void {
+  const name = relative(ROOT, file);
+  text.split('\n').forEach((line, index) => {
+    const match = AWKWARD_WORDING.exec(line);
+    if (match) fail(name, index + 1, `awkward wording "${match[0]}" in documentation`);
+  });
+}
+
 function checkLinks(file: string, text: string): void {
   const name = relative(ROOT, file);
   for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
@@ -212,6 +221,7 @@ for (const file of files) {
   const text = readFileSync(file, 'utf8');
   checkFrontmatter(file, text);
   checkStructure(file, text);
+  checkWording(file, text);
   checkLinks(file, text);
 }
 

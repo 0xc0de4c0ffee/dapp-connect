@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { startNostrRelay } from '../../../relay/nostr/relay.ts';
+import { startNostrRelay } from '../../../tests/relay/nostr/relay.ts';
 import { NostrConnectClient, RemoteSigner, createBunkerUri, generateSecretKey, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
 

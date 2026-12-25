@@ -27,9 +27,9 @@ test('demo config rejects unsafe endpoints and malformed chain/application value
   expect(() => createDemoConfig({ VITE_NOSTR_RELAY_URL: 'ws://user:pass@localhost' })).toThrow('credential-free');
   expect(() => createDemoConfig({ VITE_CHAIN_ID: '0x01' })).toThrow('chain ID');
   expect(() => createDemoConfig({ VITE_DEMO_CONTRACT: '0x1234' })).toThrow('contract');
-  expect(() => createDemoConfig({ VITE_DEMO_AUTHORITY: 'app.eth' })).toThrow('.wei or .gwei');
-  expect(() => createDemoConfig({ VITE_DEMO_AUTHORITY: 'app' })).toThrow('.wei or .gwei');
-  expect(() => createDemoConfig({ VITE_DEMO_WALLET_AUTHORITY: 'App Wei' })).toThrow('.wei or .gwei');
+  expect(createDemoConfig({ VITE_DEMO_AUTHORITY: 'app.eth' }).authority).toBe('app.eth');
+  expect(() => createDemoConfig({ VITE_DEMO_AUTHORITY: 'app' })).toThrow('.eth, .wei, or .gwei');
+  expect(() => createDemoConfig({ VITE_DEMO_WALLET_AUTHORITY: 'App Wei' })).toThrow('.eth, .wei, or .gwei');
   expect(() => createDemoConfig({ VITE_ERCX_ENVELOPE: 'nip04' })).toThrow('nip59 or nip44');
   expect(() => createDemoConfig({ VITE_ERCX_RETENTION: 'forever' })).toThrow('seconds');
   expect(() => createDemoConfig({ VITE_ERCX_RETENTION: '301' })).toThrow('0..300');
@@ -82,4 +82,21 @@ test('production demo config defaults to public relays with overrides', () => {
   expect(createDemoConfig({
     VITE_NOSTR_RELAYS: 'wss://relay.example,ws://127.0.0.1:4444/relay',
   }).nostrRelays).toEqual(['wss://relay.example/', 'ws://127.0.0.1:4444/relay']);
+});
+
+test('demo config derives the manifest and gateway race list', () => {
+  const config = createDemoConfig();
+  expect(config.manifestCid).toMatch(/^bafyrei/);
+  expect(config.manifestGateways).toContain('http://127.0.0.1:8080/ipfs/');
+  expect(config.manifestGateways).toContain('https://api.tacit.finance/ipfs/');
+  const custom = createDemoConfig({
+    VITE_MANIFEST_GATEWAYS: 'https://gateway.example/ipfs/,http://localhost:8080/ipfs/',
+  });
+  expect(custom.manifestGateways).toEqual([
+    'https://gateway.example/ipfs/',
+    'http://localhost:8080/ipfs/',
+  ]);
+  expect(() => createDemoConfig({ VITE_MANIFEST_GATEWAYS: 'http://gateway.example' }))
+    .toThrow('HTTPS');
+  expect(() => createDemoConfig({ VITE_MANIFEST_GATEWAYS: ',' })).toThrow('1..8');
 });

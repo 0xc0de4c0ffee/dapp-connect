@@ -1,103 +1,107 @@
-# Dapp Connect work plan
+# Work plan
 
-Target: [Dapp Connect](DAPP-CONNECT.md), [Manifest](DAPP-MANIFEST.md), and
-[Integration](INTEGRATION.md). Status: [project status](STATUS.md).
+Specifications: [Dapp Connect](DAPP-CONNECT.md) and
+[Dapp Manifest](DAPP-MANIFEST.md). Status: [project status](STATUS.md).
 Research: [notes](research/README.md).
 
-Internal-only v0 R&D: clean core/SDK/demo boundaries, no legacy profiles,
-compatibility shapes, or silent fallbacks. External peers, hosted relays, and
-live fixtures are deferred until internal work is finalized for wider review.
+## Implemented
 
-## Done locally
+- Core: `dapp://` and `whisper://` pairing, NIP-59 `21059`/`1059` and direct
+  `24133` envelopes, NIP-11 limit merge, auth-scoped relay pool and
+  subscriptions, atomic secret claim, expiry, early-request buffer,
+  correlation/dedupe, reconnect rotation, and chunk transfer.
+- Relay admission: per-relay EOSE hints, NIP-42 `auth-required:` retry,
+  CLOSED failure evidence, readiness revocation, and stored-ID lookup.
+- Manifest: canonical DAG-CBOR envelope/root, single-block leaves, explicit
+  CID/path discovery, signature verification, optional trusted origin/signer
+  checks, bounded streaming retrieval, and extension preservation.
+- SDK: NIP-46 and WalletConnect modules, EVM facades, ABI connector, optional
+  RPC adapter, IPLD exchange, ENS reads, capabilities, UI, connectors, catalog,
+  relays, and state.
+- Examples: shared composition helpers, NIP-11 discovery, negotiated methods,
+  bounded selection wait, reconnect helper, passkey PRF wallet, separated
+  settings and relay allowlist, multi-session wallet registry, manifest
+  approval gating, deterministic example Dapp Manifest with local IPFS pinning
+  and gateway checks, production PWA, and static documentation site.
 
-- Core protocol: `dapp://`/`whisper://` pairing with capabilities confirmation,
-  NIP-59 (`21059`/`1059`) and direct NIP-44-in-`24133`, NIP-11 limit merge,
-  auth-scoped pool/scope, atomic secret claim, expiry, early-request buffer,
-  dedupe, reconnect verification, chunk transfer.
-- Relay admission seam: per-relay NIP-67 EOSE hints, NIP-42 `auth-required:`
-  retry, per-relay CLOSED read failures, readiness revocation, stored lookup.
-- Manifest: exact-byte canonical DAG-CBOR roots, single-block leaves,
-  explicit CID/path discovery, signature verification, opt-in trusted origin
-  and signer checks; inline wrappers, unreferenced blocks, and invalid known
-  fields reject while bounded unknown extensions remain CID-bound.
-- Completed response IDs time-bounded; relay info pruned; reconnect reply
-  failure closes symmetrically; chunk prepared IDs validated.
-- SDK NIP-46 and WalletConnect subpaths; EVM facades and `EvmConnector`
-  acknowledgement retention (informational only); ENSv2 reads via viem.
-- Demos use declared package entrypoints only; shared controllers stay compact
-  and route through `example/shared/ercx-demo.ts` with `relayInfo: true`.
-
-## Open internal work
+## Open work
 
 ### Core
 
-- [ ] Decide whether chunking may be disabled on a capable transport; keep
-      single-event ordinary requests and bounded stored-ID lookup.
-- [ ] Oversized-response publish failure currently relies on requester timeout.
-- [ ] Harden channels that claim chunk support without authenticated outer IDs
-      beyond event-ID format checks.
-- [ ] Add missing regressions: superseded reconnect with busy waiter, manifest
-      signature rejection in default retrieval, demo manifest acknowledgement.
-- [x] Split oversized core/SDK modules: URI authority/manifest/query, relay
-      policy/receive, connect-responder, manifest value/cbor/decode/model/parse,
-      EVM ABI types/codec, modal types/DOM, and DAG-CBOR reader methods.
-- [x] Core class/module audit: merged `RelayScope` into `common/pool.ts`,
-      removed `transport/relay-info.ts` facade, split `Transport` outbound into
-      `transport/outbound.ts`, and split chunk transfer into
-      incoming/outgoing/types modules; examples now import SDK-only surfaces.
-- [ ] Review remaining high-complexity paths after the split:
-      `inbound.ts` `#receiveRequest`, `controls.ts` `invoke`,
-      `walletconnect/session.ts` receive, `evm/metadata.ts` decode, and
-      `evm/proxy.ts` resolve.
+- [ ] Decide whether chunking can be disabled on a capable transport.
+- [ ] Bound oversized-response publish latency without relying on requester
+      timeout.
+- [ ] Validate channel claims for chunk support beyond outer event-ID shape.
+- [ ] Add regressions for superseded reconnect with a busy waiter, default
+      manifest signature retrieval, and example manifest acknowledgement.
+- [ ] Review remaining high-complexity paths: inbound request dispatch, control
+      invocation, WalletConnect receive, EVM metadata decoding, and proxy
+      resolution.
+- [ ] Deduplicate relay-limit/event-building validation across `canSend`,
+      `send`, and `prepareEvent` in `core/src/transport/outbound.ts`, and
+      avoid repeated full NIP-59 encrypt+sign passes during `#chunkSize`
+      binary search in `core/src/session/chunk-outgoing.ts`.
+- [ ] Call `unref?.()` on the incoming reconnect timeout timer in
+      `core/src/session/reconnect.ts`.
 
 ### SDK
 
-- [x] Cross-compared NIP-46 spec/code with the Dapp Connect sessions and EVM
-      facades: tightened NIP-46 pointer URI shape, closed request/response
-      parsing, reverse-pairing error handling, optional connect parameter
-      positions, and programmatic pointer normalization; documented the
-      specification and code comparison in `PROTOCOL.md`, `EVM.md`, and
-      `NOSTRCONNECT.md`.
-- [ ] Decide trustless CAR proof claim; keep single-block leaf rule and no
-      recursive retrieval.
-- [ ] Demo wallet `evm_manifest`: verify author or explicitly document host
-      policy; never imply acknowledgement grants future permission.
-- [x] Dependency boundary re-reviewed: base64/base32/base36/varint use
-      `@scure/base`/`multiformats`; CID/DAG-CBOR use `multiformats` +
-      `@ipld/dag-cbor`/`cborg` strict wrappers; EVM ABI/selectors/digests use
-      `viem`; metadata CBOR uses `cborg`; core stays on `nostr-tools` +
-      `@noble/hashes`; DAG-JSON root/leaf support removed; manifest schema
-      decoding is local over DAG-CBOR (see `research/DEPENDENCIES.md`).
-- [ ] Optional direct stored NIP-44 mode: explicit kind/policy decision; no
-      reinterpretation of retention-`0` NIP-44 or NIP-46.
-- [x] Example sides redesigned over shared `ercx-demo` helpers: NIP-11 enabled,
-      negotiated method chips, bounded selection wait, reconnect helper,
-      wallet lock clears the account and stale preview, and latest SDK types are used.
-- [ ] Decide whether SDK `EvmAccessManifest` / `evm_manifest` overlay stays and
-      whether a manifest `Resource { link, path }` is needed.
+- [ ] Decide the trustless CAR proof requirement for manifest leaves.
+- [ ] Decide whether the example wallet verifies `evm_manifest` authors or
+      documents host policy only.
+- [ ] Decide the direct stored NIP-44 mode policy without altering retention-0
+      or NIP-46 behavior.
+- [ ] Decide whether `EvmAccessManifest` and `evm_manifest` remain long-term and
+      whether manifests need a `Resource { link, path }` form.
+- [ ] Bound CBOR recursion depth (e.g. max depth 16) and enable fatal UTF-8
+      decoding in `sdk/src/evm/metadata.ts`.
+- [ ] Bound CID text length before base36 decoding and reject non-minimal
+      varints in `sdk/src/ipld/cid.ts`.
+- [ ] Enforce or clearly surface signature verification when
+      `envelope.signatures` is present in `sdk/src/manifest/fetch.ts`, and
+      release the stream reader lock in `finally` in `readBounded`.
+- [ ] Handle missing effective `chainId` explicitly in
+      `sdk/src/evm/ercx.ts#evmHandler` instead of throwing unconditionally.
+- [ ] Enforce wallet-controller role on `wc_sessionExtend` (send and receive)
+      in `sdk/src/walletconnect/session.ts`.
+- [ ] Normalize `URIError` in `sdk/src/ipld/blocks.ts#parseRef` and reject
+      `bytes.length > maxBytes` before mutating state in `BlockStore.put`.
+- [ ] Consider splitting `sdk/src/ui/modal.ts` (515 LOC) flow renderers into
+      a helper module.
 
-### Docs and cleanup
+### Documentation and examples
 
-- [x] Keep `docs/lib/` aligned with module boundaries; one owning spec per
-      optional control; avoid duplicating wire rules in integration/research.
-- [x] Update INTEGRATION/STATUS/TASK and `docs/research/ERC-REVIEW.md` after
-      structural changes, including DAG-JSON removal and strict SDK audit fixes.
-- [x] Example pages redesigned as hash-routed SPAs with separated overview,
-      protocol, activity, and settings layouts; relay allowlist and persistence
-      summaries; structured bounded logs; theme persistence; static ERC-X
-      markup; production-only PWA; and a WebAuthn PRF passkey wallet (no stored
-      or generated private keys).
-- [x] Keep Playwright checks through the MCP browser workflow; added
-      `ui-tests/examples.spec.ts` for reject/retry, signing-only negotiation,
-      and wallet lock flows; `ui-tests/` remains an optional CLI harness.
-- [ ] Keep stealth notifications, CREATE2 escrow, and refund timeout as
-      research until salt/key co-location and clawback costs are resolved.
-- [ ] CID content-root subpaths remain unsupported; gateway resolver refuses
-      paths; explicit relative HTTP paths stay a separate discovery input.
+- [ ] Keep module specifications aligned with source and public API exports.
+- [ ] Document host policy for manifest acknowledgement and card display.
+- [ ] Keep attached helper/session group research separate until group wire
+      requirements are agreed.
+- [ ] Keep stealth notifications, CREATE2 escrow, and refund timing as research.
+- [ ] Keep CID content-root subpaths unsupported until trustless traversal is
+      specified.
+- [ ] Queue or surface concurrent approval requests in
+      `example/wallet/src/main.ts#requestApproval` instead of silently
+      auto-rejecting when another session's approval is open.
+- [ ] Replace the 50 ms polling loop in
+      `example/shared/ercx-demo.ts#waitForInboundSelection` with an
+      event-driven wait.
+- [ ] Stream-bound `fallbackEnvelope` in `example/shared/manifest-preview.ts`
+      instead of buffering `response.arrayBuffer()` after checking only
+      `content-length`.
+- [ ] Remove unused `demoManifestRelativePath` imports in
+      `example/dapp/src/main.ts` and `example/wallet/src/main.ts`.
+- [ ] Clarify `session_select` rejection behavior when
+      `session_chunk`/`session_chunk_ready` are omitted (including empty
+      `methods: []`) in `docs/DAPP-CONNECT.md`.
+- [ ] Align `session_batch` excluded methods (`wallet_connect`,
+      `wallet_disconnect`, `wallet_revokeExecutionPermission`) between
+      `docs/DAPP-CONNECT.md` and `docs/lib/ERCX.md`.
+- [ ] Fix minor doc drift: `abi.ts` → `abi-types.ts`/`abi-codec.ts`
+      (`docs/lib/EVM.md:109`), `Channel` chunk primitives
+      (`docs/lib/SHARED.md:37`), `fetchRelayInfo` body-size bound
+      (`docs/lib/RELAY-INFO.md`), and `docs/lib/NOSTRCONNECT.md` wording
+      (`:4`, `:96`).
 
-## Local validation
-
-Run after behavioral changes:
+## Local verification
 
 ```sh
 bun run test:core && bun run test:sdk && bun run test:boundary
@@ -107,32 +111,27 @@ bun run build:site && bun run test:pack && bun run test:relay && bun run test:re
 git diff --check
 ```
 
-Browser smoke checks use Playwright MCP against the local relay/examples
-(`bun run relay`, `bun run dev:dapp`, `bun run dev:wallet`). Local signed
-fixtures validate formats, not peer delivery or interoperability.
+Browser checks use Playwright against `bun run relay`, `bun run dev:dapp`, and
+`bun run dev:wallet`. Local signed vectors verify formats, not peer delivery or
+interoperability.
 
-## Deferred after finalize and review push
-
-### External
+## External gates
 
 - [ ] Independent NIP-46 signer (`EXTERNAL_BUNKER_URI`).
-- [ ] Independent ERC-X peer, both envelopes (`EXTERNAL_ERCX_URI`).
-- [ ] Hosted NIP-42/multi-relay read policy and churn
-      (`EXTERNAL_RELAY_URL`, `EXTERNAL_RELAYS`); chunk vectors on `21059`,
-      `1059`, `24133`; unsolicited-wrap cost.
+- [ ] Independent ERC-X peer for both envelopes (`EXTERNAL_ERCX_URI`).
+- [ ] Hosted NIP-42/multi-relay policy and churn (`EXTERNAL_RELAY_URL`,
+      `EXTERNAL_RELAYS`).
 - [ ] Independent WalletConnect peer (`WC_PROJECT_ID`, `WC_RELAY_URL`).
-- [ ] ENSv2 live Sepolia/mainnet fixtures.
-- [ ] Independently reproduce root/signature vectors; local tests are not
-      interoperability evidence.
+- [ ] ENSv2 Sepolia/mainnet fixtures.
+- [ ] Independent reproduction of manifest root and signature vectors.
 
-### Submission
+## Submission
 
-- [ ] Assign ERC numbers, named authors, distinct `discussions-to` threads;
-      resolve relative links and final `requires`.
-- [ ] Pin mutable NIP references; confirm CC0 and EIP-1 formatting.
-- [ ] Register `dapp:`/`whisper:` (RFC 7595) and
+- [ ] Assign ERC numbers, named authors, and distinct `discussions-to` threads.
+- [ ] Finalize `requires`, relative links, and pinned NIP references.
+- [ ] Confirm CC0 and EIP-1 formatting.
+- [ ] Register `dapp:`/`whisper:` schemes (RFC 7595) and
       `application/vnd.ercx.manifest+cbor` (BCP 13).
-- [ ] Review package/branding identifiers; preserve signature domains for CID
-      compatibility.
-- [ ] Decide the `dapp-connect/ercx` export migration note
-      (`ercXUriForSession`, `parseErcXChain`, `ercXSecretBytes` removed).
+- [ ] Review package identifiers while preserving manifest signature domains.
+- [ ] Document migration from removed `dapp-connect/ercx` helper exports:
+      `ercXUriForSession`, `parseErcXChain`, `ercXSecretBytes`.

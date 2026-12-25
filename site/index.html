@@ -7,12 +7,12 @@
     <meta name="description" content="Dapp Connect specifications, module contracts, and browser examples." />
     <meta name="theme-color" content="#E8E0CC" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/schibsted-grotesk-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/instrument-serif-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/ibm-plex-mono-400-latin.woff2" crossorigin />
     <style>
-      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: swap; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
+      html { background: #E8E0CC; color: #1A1A1A; }
+      body { margin: 0; background: #E8E0CC; color: #1A1A1A; }
     </style>
     <link rel="stylesheet" href="./site.css" />
   </head>
@@ -20,8 +20,8 @@
     <header class="site-header">
       <a class="brand" href="./"><img src="./icon.svg" alt="" width="30" height="30" /><span>Dapp Connect</span></a>
       <nav aria-label="Primary">
-        <a href="./dapp/">Dapp</a>
-        <a href="./wallet/">Wallet</a>
+        <a href="./dapp/" target="_blank" rel="noopener noreferrer">Dapp</a>
+        <a href="./wallet/" target="_blank" rel="noopener noreferrer">Wallet</a>
         <a href="./docs/DAPP-CONNECT/">Spec</a>
         <a href="https://github.com/0xc0de4c0ffee/dapp-connect">GitHub</a>
       </nav>
@@ -34,12 +34,12 @@
           <h1>Dapp Connect</h1>
           <p class="lede">Pairwise sessions over Nostr relays. Invitations select the envelope and relays; wallets approve every request locally.</p>
           <div class="launch">
-            <a class="launch-card" href="./dapp/">
+            <a class="launch-card" href="./dapp/" target="_blank" rel="noopener noreferrer">
               <span class="launch-tag">/dapp</span>
               <strong>Open dapp</strong>
               <span>Create an invitation, connect a wallet, request signatures and transactions.</span>
             </a>
-            <a class="launch-card accent" href="./wallet/">
+            <a class="launch-card accent" href="./wallet/" target="_blank" rel="noopener noreferrer">
               <span class="launch-tag">/wallet</span>
               <strong>Open wallet</strong>
               <span>Unlock a passkey account, connect a dapp, review and approve each request.</span>
@@ -73,7 +73,7 @@
         <div class="doc-grid">
           <a class="doc-card" href="./docs/DAPP-CONNECT/"><strong>Dapp Connect</strong><span>Invitation, pairing, envelopes, selection, chunking, reconnect.</span></a>
           <a class="doc-card" href="./docs/DAPP-MANIFEST/"><strong>Dapp Manifest</strong><span>DAG-CBOR graph, CID links, signatures, bounded retrieval.</span></a>
-          <a class="doc-card" href="./docs/PROTOCOL/"><strong>Protocol overview</strong><span>NIP-46 comparison, profiles, and no-fallback boundaries.</span></a>
+          <a class="doc-card" href="./docs/PROTOCOL/"><strong>Protocol overview</strong><span>Protocol relationship, shared primitives, and module boundaries.</span></a>
           <a class="doc-card" href="./docs/INTEGRATION/"><strong>Integration guide</strong><span>SDK composition, relay policy, discovery, and local checks.</span></a>
         </div>
       </section>
@@ -108,13 +108,14 @@
           <a class="doc-card" href="./docs/research/ERC-REVIEW/"><strong>ERC review</strong><span>Draft boundaries, retained decisions, conformance audit.</span></a>
           <a class="doc-card" href="./docs/research/DEPENDENCIES/"><strong>Dependencies</strong><span>What is delegated to maintained libraries and why.</span></a>
           <a class="doc-card" href="./docs/research/IPLD-GATEWAYS/"><strong>IPLD gateways</strong><span>Content addressing, retrieval evidence, deferred proofs.</span></a>
-          <a class="doc-card" href="./docs/raw/README/"><strong>Raw vectors</strong><span>Signed events, manifest graph, chunk envelopes.</span></a>
+          <a class="doc-card" href="./docs/research/TRANSPORT/"><strong>Transport notes</strong><span>Nostr transport alternatives, relay storage, and authentication.</span></a>
+          <a class="doc-card" href="./docs/raw/README/"><strong>Raw vectors</strong><span>Signed events, manifest graph, and chunk envelopes.</span></a>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <span>Research draft. Not production-ready; no real accounts or funds.</span>
+      <span>Draft specifications and examples. Not audited for production use.</span>
       <nav aria-label="Standards">
         <a href="https://github.com/nostr-protocol/nips/blob/master/44.md">NIP-44</a>
         <a href="https://github.com/nostr-protocol/nips/blob/master/59.md">NIP-59</a>

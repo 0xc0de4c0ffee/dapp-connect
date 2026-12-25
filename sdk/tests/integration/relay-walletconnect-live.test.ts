@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { startWalletConnectRelay } from '../../../relay/walletconnect/relay.ts';
+import { startWalletConnectRelay } from '../../../tests/relay/walletconnect/relay.ts';
 import {
   WalletConnectRelayClient,
   type RelaySubscription,
-} from '../../../relay/walletconnect/client.ts';
+} from '../../../tests/relay/walletconnect/client.ts';
 import { WalletConnectSession, type WcMetadata } from '@dapp-connect/sdk/walletconnect';
 import { decodeWcEnvelope, encodeWcEnvelope } from '@dapp-connect/sdk/walletconnect';
 import {

@@ -1,51 +1,63 @@
 # Project status
 
-Date: 2026-12-25. [Dapp Connect `connect=v1`](DAPP-CONNECT.md) is the research
-target. Core implements `dapp://` and `whisper://` with capabilities-confirmed
-pairing; there is no legacy scheme or fallback. The
-[manifest draft](DAPP-MANIFEST.md) is independently content-addressed. Standard
-NIP-46, WalletConnect, and ENS remain separate modules.
+Date: 2026-12-25. The [Dapp Connect](DAPP-CONNECT.md) and [manifest](DAPP-MANIFEST.md)
+drafts are the wire specifications. Core implements `dapp://` and `whisper://`
+sessions with capability confirmation. Standard NIP-46, WalletConnect, ENS,
+and NIP-47 remain separate modules.
 
 ## Validation
 
-Local suite passes: core 207, SDK 326, boundary/entrypoints 7, research 1,
-`check:docs`, `check:raw` (70 signed events, 1 DAG-CBOR manifest variant, 3
-chunk envelopes), typecheck, build, examples build, pack, `test:relay`,
-`test:relay:wc`, `build:site` (static home, rendered docs, `/dapp`, `/wallet`),
-and `git diff --check`. Coverage includes relay policy, EVM
-facades/RPC context, bounded manifest/catalog/WalletConnect/NIP-46 validation,
-strict library-backed CID/DAG-CBOR/base encodings, passkey PRF wallet
-derivation, and example composition. Examples build as relative-path
-SPAs/PWAs with separated settings, relay allowlists, production-only
-cache-versioned service workers, and user-approved updates. Browser flows are
-smoke-checked through Playwright MCP; `test:ui` requires Chromium.
-`test:external` is opt-in and deferred.
+Local suite passes: core 209, SDK 340, boundary/entrypoints 7, research 1,
+`check:docs` (33 files), `check:raw` (70 signed events, 1 DAG-CBOR manifest
+variant, 3 chunk envelopes), `manifest` build/pin/check (local Kubo 5001/8080
+and Tacit API/Orbitor 200), typecheck, build, examples build, `build:site`,
+pack, `test:relay`, `test:relay:wc`, and `git diff --check`.
+
+Coverage includes relay policy, EVM facades and RPC context, bounded
+manifest/catalog/WalletConnect/NIP-46 validation, strict CID/DAG-CBOR/base
+codecs, passkey PRF wallet derivation, and example composition. Examples build
+as relative-path SPAs/PWAs with persisted editable relay settings, separated
+trust policy, relay allowlists, and production-only cache-versioned service
+workers. Stylesheets are inlined in the document head with critical first-paint
+colors and preloaded optional-display fonts; shared trust, runtime-config,
+connection-detail, settings, and approval-context helpers keep both examples
+aligned. Documentation pages share the sticky site header navigation.
+ConnectModal deduplicates config rows, collapses pairing details, traps focus,
+announces status, and disconnects pending approvals on close. The wallet stores
+only credential IDs and public addresses locally; every EVM signature requests
+a fresh passkey assertion and zeroes its transient key.
+Browser flows are verified through Playwright MCP, including manifest
+approval waiting, rejection reset, multi-session pairing, and public-relay
+pairing from the built site; `test:ui` requires Chromium. `test:external` is
+opt-in.
 
 ## Architecture
 
-- `core/` (`dapp-connect`): protocol-only pairwise ERC-X transport/session,
-  shared relay pool/scope, relay-subscription seam, and NIP-11 handling.
-- `sdk/` (`@dapp-connect/sdk`): EVM facades, manifest validation/fetch/
-  signatures, IPLD, ENS, capabilities, NIP-46, WalletConnect, UI, connectors,
-  catalog, relay policy, and state.
-- `relay/` and `example/`: development-only fixtures and demos consuming
-  declared package entrypoints only.
+- `core/` (`dapp-connect`): ERC-X transport, session, relay pool, relay
+  subscription seam, and NIP-11 handling.
+- `sdk/` (`@dapp-connect/sdk`): EVM facades, manifests, IPLD, ENS,
+  capabilities, NIP-46, WalletConnect, UI, connectors, catalog, relays, state.
+- `example/` and `tests/relay/`: browser examples and in-memory development
+  relays consuming declared package entrypoints.
 
 `dapp` is the default profile; `whisper` carries application RPC. Both require
-chunk-capable channels, method advertisements, and capabilities confirmation.
+chunk-capable channels, method advertisements, capability confirmation, and
+directional selection.
 
 ## Invariants
 
-- Standard NIP-46 is separate; no cross-protocol reinterpretation or fallback.
-- Requests correlate and dedupe `(sender, id)` for at least 900 s; signatures
-  are verified before decryption; payloads and metadata are bounded.
-- URI hints, peer methods, origins, names, and manifests grant no wallet
-  permission. Selection is transport admission; approval is application-owned.
-- Base controls are always available; optional controls are advertised and
-  selected per direction. Ordinary requests remain single-event; chunk controls
-  are required in every profile.
-- Manifest `standards` are CID-bound publisher claims; compliance and approval
-  require independent checks.
+- NIP-46, Dapp Connect, WalletConnect, and NIP-47 use independent parsers and
+  sessions.
+- Requests correlate by direction and deduplicate `(sender, id)` for at least
+  900 seconds. Signatures are verified before decryption; payloads and metadata
+  are bounded.
+- Invitation hints, peer methods, origins, names, and manifests are untrusted
+  context. Selection admits transport methods; wallets own account access and
+  approvals.
+- Base controls are always available. Optional controls are advertised and
+  selected per direction. Chunk controls are required capabilities.
+- Manifest `standards` are publisher claims; compliance and approval require
+  independent checks.
 
 ## Known gaps
 
@@ -53,19 +65,20 @@ Full list: [TASK.md](TASK.md).
 
 - Oversized-response publish failure relies on requester timeout; chunking
   cannot be disabled; missing retained NIP-59 chunks use one bounded ID lookup.
-- Manifest leaves are single CID-verified blocks; plain `json`, DAG-JSON,
-  DAG-PB, and UnixFS are excluded. Discovery takes explicit CID/path only; name resolution
-  stays host-owned; trustless CAR proof remains open.
-- `loadSignedManifestPresentation` verifies every signature and applies optional
-  `trustedOrigin`/`trustedSigners` constraints; unsigned display stays separate.
-- `EvmConnector.announce()` retains the last accepted ack as `acknowledged` for
-  host policy but never gates `binding()` or `Rpc.sendTransaction()`.
-- Demo wallet structurally validates `evm_manifest` and prompts for
-  acknowledgment; it does not verify the author or grant future policy.
-- Remaining regressions: superseded reconnect with busy waiter, default
-  retrieval manifest signature rejection, demo manifest acknowledgement.
+- Manifest leaves are single CID-verified blocks; plain JSON, DAG-JSON, DAG-PB,
+  and UnixFS are excluded. Discovery accepts explicit CID or path only; name
+  resolution is host-owned; trustless CAR proof is open.
+- `loadSignedManifestPresentation` verifies every signature and supports
+  optional `trustedOrigin` and `trustedSigners` constraints.
+- `EvmConnector.announce()` retains the last accepted acknowledgement as
+  `acknowledged` for host policy; it does not gate `binding()` or
+  `Rpc.sendTransaction()`.
+- The example wallet validates `evm_manifest` structurally and asks for
+  acknowledgement; it does not verify the author or grant future policy.
+- Pending regressions: superseded reconnect with a busy waiter and manifest
+  signature rejection during default retrieval.
 
-## External gates (deferred)
+## External gates
 
 | Check | Configuration | Outstanding |
 |---|---|---|
@@ -74,5 +87,6 @@ Full list: [TASK.md](TASK.md).
 | NIP-42 / relays | `EXTERNAL_RELAY_URL`, `EXTERNAL_RELAYS` | hosted read policy, churn |
 | WalletConnect | `WC_PROJECT_ID`, `WC_RELAY_URL` | independent peer |
 | ENSv2 | live fixtures | Sepolia/mainnet reads |
+| Manifest gateways | local Kubo 5001/8080, Tacit API/Filebase/Orbitor/Pinata | local, Tacit API, Orbitor verified; Filebase 504 and Pinata timeout observed |
 
 See [submission gates](research/SUBMISSION.md).

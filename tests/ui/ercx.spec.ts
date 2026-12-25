@@ -12,9 +12,9 @@ test('signing-only wallet connects, signs, and reconnects', async ({ page }) => 
   await gotoWallet(wallet);
 
   const mode = wallet.locator('#wallet-mode');
-  await expect(mode).toHaveText('Provider: read + sign');
+  await expect(mode).toHaveText('Switch to signing-only mode');
   await mode.click();
-  await expect(mode).toHaveText('Provider: signing only');
+  await expect(mode).toHaveText('Switch to read + sign mode');
   await expect(wallet.locator('#config')).toContainText('"providerMode": "signing-only"');
 
   await openWalletModal(wallet);
@@ -93,14 +93,14 @@ test('disclosure warns when authority and origin hosts differ', async ({ page })
 test('ERC-X invite pairs through the modal', async ({ page }) => {
   await page.goto('/');
   await openDappModal(page);
-  await page.getByRole('button', { name: 'Config' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Connection config');
+  await page.getByRole('button', { name: 'Connection details' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Connection details');
   await page.getByRole('button', { name: 'Back' }).click();
   const uri = await startInvite(page, 'ercx');
   expect(uri.startsWith('dapp://')).toBe(true);
   expect(uri).toContain('connect=v1');
   await expect(page.locator('.oc-expiry')).toContainText('Expires in');
-  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy invitation link' })).toBeVisible();
 
   const wallet = await page.context().newPage();
   await gotoWallet(wallet);

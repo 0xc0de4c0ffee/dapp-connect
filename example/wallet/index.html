@@ -4,11 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dapp Connect — Example wallet</title>
-    <meta name="description" content="Passkey Dapp Connect wallet over Nostr relays." />
+    <meta name="description" content="Passkey Dapp Connect wallet example over Nostr relays." />
     <meta name="theme-color" content="#15130E" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/schibsted-grotesk-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/instrument-serif-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/ibm-plex-mono-400-latin.woff2" crossorigin />
     <script>
       try {
         var saved = JSON.parse(localStorage.getItem('pairwise-example-wallet:theme') || 'null');
@@ -16,14 +19,22 @@
       } catch { document.documentElement.dataset.theme = 'dark'; }
     </script>
     <style>
-      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: swap; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: optional; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: optional; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: optional; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: optional; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: optional; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
+      html { background: #E8E0CC; color: #1A1A1A; }
+      html[data-theme="dark"] { background: #15130E; color: #EDE5CF; }
+      body { margin: 0; background: #E8E0CC; color: #1A1A1A; }
+      html[data-theme="dark"] body { background: #15130E; color: #EDE5CF; }
     </style>
   </head>
   <body>
+    <div id="update-bar" class="update-bar" hidden>
+      <span>A new version is available.</span>
+      <button id="apply-update" type="button">Update now</button>
+    </div>
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
@@ -46,115 +57,155 @@
     <main class="container">
       <nav class="spa-nav" aria-label="Example views">
         <a href="#overview" data-spa-link>Overview</a>
-        <a href="#protocol" data-spa-link>Protocol</a>
+        <a href="#protocol" data-spa-link>Reference</a>
         <a href="#activity" data-spa-link>Activity</a>
         <a href="#settings" data-spa-link>Settings</a>
       </nav>
 
       <section class="spa-view" data-spa-view="overview">
-        <div class="warning warning-hero" role="note">
-          <strong>Research demo. No real funds. Private keys are never stored.</strong> Passkey PRF derives the signing key in memory; each request requires local approval.
+        <div class="notice" role="note">
+          <span class="notice-mark" aria-hidden="true">!</span>
+          <div><strong>Research preview. No real funds. Private keys are not stored.</strong><p>Passkey PRF derives the signing key in memory; every request asks for local approval.</p></div>
         </div>
 
         <div class="page-head">
           <div>
             <div class="eyebrow">ERC-X connect=v1 · EVM wallet</div>
             <h1>Wallet session</h1>
-            <p class="lede">Pair a dapp over Nostr; each request requires local approval.</p>
+            <p class="lede">Unlock a passkey, pair a dapp over Nostr, and approve each request locally.</p>
+          </div>
+          <div class="trust" aria-label="Wallet guarantees">
+            <span>passkey PRF</span><span>in-memory keys</span><span>local approvals</span>
           </div>
         </div>
 
-        <div class="cols">
-          <div class="stack">
-            <section class="panel">
-              <div class="panel-head">
-                <div><h2>Dapp connection</h2></div>
-                <span class="pill quiet" id="session-state">Idle</span>
-              </div>
-              <div id="session" class="empty"><strong>No dapp paired yet.</strong></div>
-              <div class="chips" id="permissions"></div>
-              <div class="status-card">
-                <div class="status-label"><span>Last result</span><span id="request-state">Ready</span></div>
-                <pre id="status">Ready.</pre>
-              </div>
-            </section>
-
-            <section class="panel">
-              <div class="panel-head">
-                <div><h2>Peer &amp; metadata</h2></div>
-                <span class="pill quiet" id="ercx-state">Idle</span>
-              </div>
-              <p class="panel-sub">Untrusted display context, not authorization.</p>
-              <div class="session-grid">
-                <div><span>Authority</span><strong id="ercx-authority">—</strong></div>
-                <div><span>Origin</span><strong id="ercx-origin">—</strong></div>
-              </div>
-              <div class="chips" style="margin-top:10px">
-                <span class="chip" id="ercx-metadata">No external metadata.</span>
-                <span class="chip" id="ercx-mismatch" hidden></span>
-              </div>
-              <div class="subhead" id="ercx-manifest-preview" hidden></div>
-              <div class="info" id="ercx-note">No session.</div>
-              <div class="btn-row" style="margin-top:10px">
-                <button id="ercx-reconnect" class="small" type="button" disabled>Reconnect</button>
-              </div>
-            </section>
-          </div>
-
-          <div class="stack">
-            <aside class="panel account-card">
-              <div>
-                <div class="balance-label"><span>Simulated balance</span><span class="pill quiet" id="account-state">Locked</span></div>
-                <div class="balance" id="balance">—</div>
-                <div class="address" id="account">Locked</div>
-                <div class="passkey-controls" id="passkey-setup">
-                  <input id="passkey-label" type="text" list="passkey-list" placeholder="Passkey label" value="main" autocomplete="off" aria-label="Passkey label" />
-                  <datalist id="passkey-list"></datalist>
-                  <div class="btn-row">
-                    <button id="passkey-create" class="small" type="button">Create</button>
-                    <button id="passkey-unlock" class="small primary" type="button">Unlock</button>
-                  </div>
-                  <div class="info" id="passkey-status">No passkey unlocked.</div>
+        <div class="dashboard-grid wallet-dashboard">
+          <aside class="panel account-card area-account" aria-labelledby="account-title">
+            <div>
+              <div class="balance-label"><span id="account-title">Simulated balance</span><span class="pill quiet" id="account-state">Locked</span></div>
+              <div class="balance" id="balance">—</div>
+              <div class="address" id="account">Locked</div>
+              <div class="passkey-controls" id="passkey-setup">
+                <input id="passkey-label" type="text" list="passkey-list" placeholder="Passkey label" value="main" autocomplete="off" aria-label="Passkey label" />
+                <datalist id="passkey-list"></datalist>
+                <div class="btn-row">
+                  <button id="passkey-create" class="small" type="button">Create passkey</button>
+                  <button id="passkey-unlock" class="small primary" type="button">Unlock passkey</button>
                 </div>
+                <div class="info" id="passkey-status">No passkey unlocked.</div>
               </div>
-              <div class="meta-grid">
-                <div><span>Network</span><strong id="chain">Chain 0x1</strong></div>
-                <div><span>Passkey</span><strong id="passkey-name">—</strong></div>
-              </div>
-              <div class="account-actions">
-                <button id="copy" class="small" type="button" disabled>Copy address</button>
-                <button id="reset" class="small" type="button" disabled>Lock wallet</button>
-              </div>
-            </aside>
+            </div>
+            <div class="meta-grid">
+              <div><span>Network</span><strong id="chain">Chain 0x1</strong></div>
+              <div><span>Passkey</span><strong id="passkey-name">—</strong></div>
+            </div>
+            <div class="account-actions">
+              <button id="copy" class="small" type="button" disabled>Copy address</button>
+              <button id="reset" class="small danger" type="button" disabled>Lock wallet</button>
+            </div>
+          </aside>
 
-            <section class="panel">
-              <div class="panel-head">
-                <div><h2>Approval inbox</h2></div>
-                <span class="pill quiet" id="request-count">0 pending</span>
-              </div>
-              <div id="requests" class="empty"><strong>No pending requests</strong></div>
-            </section>
+          <section class="panel area-connection" aria-labelledby="connection-title">
+            <div class="panel-head">
+              <div><h2 id="connection-title">Dapp connection</h2><p class="panel-sub">Active session, admitted methods, and latest result.</p></div>
+              <span class="pill quiet" id="session-state">Idle</span>
+            </div>
+            <div id="session" class="empty"><strong>No dapp paired yet.</strong></div>
+            <div class="chips" id="permissions" aria-label="Selected methods"></div>
+            <div class="status-card">
+              <div class="status-label"><span>Last result</span><span id="request-state">Ready</span></div>
+              <pre id="status">Ready.</pre>
+            </div>
+          </section>
 
-            <section class="panel">
-              <div class="panel-head">
-                <div><h2>Provider</h2></div>
-                <span class="pill quiet" id="provider-pill">read + sign</span>
-              </div>
-              <p class="panel-sub">Signing-only exposes signing and transaction methods without read methods.</p>
-              <div class="btn-row">
-                <button id="wallet-mode" class="small" type="button" data-mode="read+sign">Provider: read + sign</button>
-              </div>
-            </section>
-          </div>
+          <section class="panel area-sessions" aria-labelledby="sessions-title">
+            <div class="panel-head">
+              <div><h2 id="sessions-title">Wallet sessions</h2><p class="panel-sub">Each paired dapp has its own ephemeral key, relays, and approvals.</p></div>
+              <span class="pill quiet" id="session-count">0 sessions</span>
+            </div>
+            <div id="sessions" class="session-list empty"><strong>No active sessions</strong><span>Connect a dapp to create a pairwise session.</span></div>
+          </section>
+
+          <section class="panel area-inbox" aria-labelledby="inbox-title">
+            <div class="panel-head">
+              <div><h2 id="inbox-title">Approval inbox</h2><p class="panel-sub">Requests wait for local approval and a fresh passkey assertion.</p></div>
+              <span class="pill quiet" id="request-count">0 pending</span>
+            </div>
+            <div id="requests" class="empty"><strong>No pending requests</strong></div>
+          </section>
+
+          <section class="panel area-details" aria-labelledby="details-title">
+            <div class="panel-head">
+              <div><h2 id="details-title">Peer &amp; transport keys</h2><p class="panel-sub">Display context only; not authorization.</p></div>
+              <span class="pill quiet" id="ercx-state">Idle</span>
+            </div>
+            <dl class="detail-list">
+              <div><dt>Direction</dt><dd id="ercx-direction">—</dd></div>
+              <div><dt>Authority</dt><dd id="ercx-authority">—</dd></div>
+              <div><dt>Origin</dt><dd id="ercx-origin">—</dd></div>
+              <div><dt>Envelope</dt><dd id="session-envelope">—</dd></div>
+              <div><dt>Your ephemeral key</dt><dd id="local-transport-key">—</dd></div>
+              <div><dt>Peer ephemeral key</dt><dd id="peer-transport-key">—</dd></div>
+              <div><dt>Active relays</dt><dd id="session-relays">—</dd></div>
+            </dl>
+            <div class="chips">
+              <span class="chip" id="ercx-metadata">No external metadata.</span>
+              <span class="chip warn" id="ercx-mismatch" hidden></span>
+            </div>
+            <div class="subhead" id="ercx-manifest-preview" hidden></div>
+            <div class="info" id="ercx-note">No session.</div>
+            <div class="btn-row panel-actions">
+              <button id="ercx-reconnect" class="small" type="button" disabled>Reconnect session</button>
+            </div>
+          </section>
+
+          <section class="panel area-provider" aria-labelledby="provider-title">
+            <div class="panel-head">
+              <div><h2 id="provider-title">Provider mode</h2><p class="panel-sub">Applies to new ERC-X sessions.</p></div>
+              <span class="pill quiet" id="provider-pill">read + sign</span>
+            </div>
+            <p class="panel-sub" id="provider-help">Signing-only exposes signing and transaction methods without read methods.</p>
+            <div class="btn-row panel-actions">
+              <button id="wallet-mode" class="small" type="button" data-mode="read+sign">Switch to signing-only mode</button>
+            </div>
+          </section>
         </div>
       </section>
 
       <section class="spa-view" data-spa-view="protocol" hidden>
+        <div class="reference-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>Live stats</h2><p class="panel-sub">Local time, storage, relays, and session state.</p></div>
+              <span class="pill quiet">Live</span>
+            </div>
+            <div class="kv-list" id="reference-stats"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>Specifications &amp; links</h2><p class="panel-sub">Authoritative drafts, standards, and source.</p></div>
+              <span class="pill quiet">Reference</span>
+            </div>
+            <div class="link-list">
+              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-CONNECT.md" target="_blank" rel="noopener noreferrer"><strong>Dapp Connect (connect=v1)</strong><span>Invitations, envelopes, handshake, selection, chunks, reconnect.</span></a>
+              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-MANIFEST.md" target="_blank" rel="noopener noreferrer"><strong>Dapp Manifest</strong><span>DAG-CBOR graph, CID links, signatures, bounded retrieval.</span></a>
+              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/PROTOCOL.md" target="_blank" rel="noopener noreferrer"><strong>Protocol overview</strong><span>Dapp Connect, NIP-46, WalletConnect, and NIP-47 boundaries.</span></a>
+              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer"><strong>Integration guide</strong><span>SDK composition, relay trust, manifests, and local checks.</span></a>
+              <a href="https://github.com/nostr-protocol/nips/blob/master/44.md" target="_blank" rel="noopener noreferrer"><strong>NIP-44</strong><span>Versioned encrypted payloads.</span></a>
+              <a href="https://github.com/nostr-protocol/nips/blob/master/59.md" target="_blank" rel="noopener noreferrer"><strong>NIP-59</strong><span>Gift wrap seals and rumors.</span></a>
+              <a href="https://github.com/nostr-protocol/nips/blob/master/46.md" target="_blank" rel="noopener noreferrer"><strong>NIP-46</strong><span>Standard Nostr Connect and bunker transport.</span></a>
+              <a href="https://eips.ethereum.org/EIPS/eip-1193" target="_blank" rel="noopener noreferrer"><strong>EIP-1193</strong><span>Ethereum provider interface.</span></a>
+              <a href="https://eips.ethereum.org/EIPS/eip-712" target="_blank" rel="noopener noreferrer"><strong>EIP-712</strong><span>Typed structured data signing.</span></a>
+              <a href="https://eips.ethereum.org/EIPS/eip-155" target="_blank" rel="noopener noreferrer"><strong>EIP-155</strong><span>Replay-protected chain IDs.</span></a>
+              <a href="https://github.com/0xc0de4c0ffee/dapp-connect" target="_blank" rel="noopener noreferrer"><strong>Source repository</strong><span>Core, SDK, examples, tests, and documentation.</span></a>
+            </div>
+          </section>
+        </div>
         <section class="panel">
           <div class="panel-head"><h2>Definitions</h2></div>
           <dl class="defs">
             <dt>Pairing</dt><dd>The wallet accepts a <code>dapp://</code> invitation or creates a <code>whisper://</code> invitation; the one-time secret is claimed atomically.</dd>
-            <dt>Keys</dt><dd>WebAuthn PRF output derives the EVM key in memory on passkey unlock. The transport key is ephemeral. No private key is stored.</dd>
+            <dt>Keys</dt><dd>WebAuthn PRF output derives a transient EVM key for each signature and is discarded immediately. The transport key is ephemeral. Only the public address and credential ID are stored.</dd>
             <dt>Methods</dt><dd><code>session_select</code> is directional transport admission, not approval.</dd>
             <dt>Approvals</dt><dd>Each signing, typed-data, transaction, and manifest request waits for local approval.</dd>
             <dt>Errors</dt><dd>Rejection returns an application error while the encrypted session stays active.</dd>
@@ -163,10 +214,10 @@
         </section>
         <section class="panel">
           <div class="panel-head"><h2>Security boundaries</h2></div>
-          <ul class="info spec-note" style="margin:0; padding-left:28px; display:grid; gap:6px">
+          <ul class="info spec-note bullet-list">
             <li>Transport keys never become account authority.</li>
             <li>Peer claims and manifest metadata are untrusted until locally bound.</li>
-            <li>No fallback to NIP-46 or WalletConnect is attempted.</li>
+            <li>NIP-46 and WalletConnect remain separate protocols.</li>
           </ul>
         </section>
       </section>
@@ -177,7 +228,7 @@
             <div><h2>Activity log</h2></div>
             <div class="log-toolbar">
               <span class="log-count" id="log-count">0 entries</span>
-              <button id="clear-logs" class="small" type="button">Clear</button>
+              <button id="clear-logs" class="small" type="button">Clear activity</button>
             </div>
           </div>
           <div id="logs" class="log-list" aria-live="polite"></div>
@@ -188,12 +239,30 @@
         <div class="settings-grid">
           <section class="panel">
             <div class="panel-head">
-              <div><h2>Relays</h2></div>
+              <div><h2>Relays &amp; trust</h2><p class="panel-sub">Configured relays, curated allowlist, and active session relays.</p></div>
               <span class="pill quiet">Nostr · NIP-01/11/42</span>
             </div>
+            <form class="settings-form" id="relay-settings-form">
+              <label class="field-label" for="relay-input">Configured relays</label>
+              <textarea id="relay-input" class="settings-input" rows="3" spellcheck="false" aria-describedby="relay-settings-status"></textarea>
+              <div class="settings-form-row">
+                <label class="field-label" for="unknown-relay-policy">Unknown relay policy</label>
+                <select id="unknown-relay-policy" class="settings-select">
+                  <option value="warn">Warn and allow</option>
+                  <option value="deny">Reject</option>
+                  <option value="allow">Allow silently</option>
+                </select>
+                <label class="check-label"><input id="allow-localhost" type="checkbox" /> Allow localhost / loopback relays</label>
+              </div>
+              <div class="btn-row">
+                <button id="relay-save" class="small primary" type="button">Save relays</button>
+                <button id="relay-reset" class="small" type="button">Reset defaults</button>
+              </div>
+              <div id="relay-settings-status" class="info">Saved relays apply to new invitations and connections.</div>
+            </form>
             <pre id="relay-status" class="code-block">Loading…</pre>
-            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Allowed relays are policy choices, not identity or approval authorities.</div>
-            <div class="relay-list" id="relay-allowlist" style="margin-top:10px"></div>
+            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Curated public relays and localhost are trusted; unknown relays stay available with a warning. Relays are policy choices, not identity or approval authorities.</div>
+            <div class="relay-list" id="relay-allowlist"></div>
           </section>
 
           <div class="settings-stack">
@@ -201,14 +270,19 @@
               <div class="panel-head"><h2>Appearance &amp; storage</h2></div>
               <div class="kv-list">
                 <div class="kv-row"><span>Theme</span><strong id="theme-value">Dark (stored locally)</strong></div>
-                <div class="kv-row"><span>Persisted</span><strong>Theme and passkey labels (credential ID + address)</strong></div>
-                <div class="kv-row"><span>Private keys</span><strong>In-memory PRF derivation; never stored</strong></div>
+                <div class="kv-row"><span>Persisted</span><strong>Theme, relay settings, activity history, passkey credential ID + public address only</strong></div>
+                <div class="kv-row"><span>Private keys</span><strong>Never stored; passkey PRF requested for every signature</strong></div>
                 <div class="kv-row"><span>Session</span><strong>In-memory; explicit reconnect after reload</strong></div>
+                <div class="kv-row"><span>Local time</span><strong id="settings-time">—</strong></div>
+                <div class="kv-row"><span>Local storage</span><strong id="storage-usage">—</strong></div>
+              </div>
+              <div class="btn-row">
+                <button id="theme-settings" class="small" type="button">Switch theme</button>
               </div>
             </section>
             <section class="panel">
               <div class="panel-head"><h2>Offline app</h2></div>
-              <div class="info" style="margin-top:0"><strong>Installable SPA.</strong> Production builds use relative paths and a cache-versioned service worker. Updates require approval.</div>
+              <div class="info"><strong>Installable PWA.</strong> Production builds use relative paths and a cache-versioned service worker. Updates require approval.</div>
             </section>
           </div>
 
@@ -216,41 +290,45 @@
             <div class="panel-head"><h2>Runtime configuration</h2></div>
             <div class="kv-list" id="config-summary"></div>
             <details class="raw-config">
-              <summary>Raw config</summary>
+              <summary>Raw config JSON</summary>
               <pre id="config" class="code-block">Loading…</pre>
             </details>
           </section>
         </div>
       </section>
 
-      <footer class="site-footer">
-        <div class="footer-grid">
-          <div class="footer-brand">
-            <a href="https://github.com/0xc0de4c0ffee/dapp-connect">github.com/0xc0de4c0ffee/dapp-connect</a>
-            <p class="footer-note">Unaudited research demo. Do not use with real funds.</p>
-          </div>
-          <div class="footer-col"><h3>Specs</h3><ul><li><a href="#protocol" data-spa-link>Dapp Connect (connect=v1)</a></li><li><a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/dapp-connect/docs/DAPP-MANIFEST.md">Dapp Manifest</a></li><li><a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/dapp-connect/docs/PROTOCOL.md">Protocol &amp; NIP-46</a></li></ul></div>
-          <div class="footer-col"><h3>Standards</h3><ul><li><a href="https://github.com/nostr-protocol/nips/blob/master/44.md">NIP-44</a></li><li><a href="https://github.com/nostr-protocol/nips/blob/master/59.md">NIP-59</a></li><li><a href="https://github.com/nostr-protocol/nips/blob/master/46.md">NIP-46</a></li></ul></div>
-          <div class="footer-col"><h3>EVM</h3><ul><li><a href="https://eips.ethereum.org/EIPS/eip-1193">EIP-1193</a></li><li><a href="https://eips.ethereum.org/EIPS/eip-712">EIP-712</a></li><li><a href="https://eips.ethereum.org/EIPS/eip-155">EIP-155</a></li></ul></div>
+      <footer class="site-footer footer-compact">
+        <div>
+          <a href="https://github.com/0xc0de4c0ffee/dapp-connect">github.com/0xc0de4c0ffee/dapp-connect</a>
+          <p class="footer-note">Unaudited research preview. Do not use with real funds.</p>
         </div>
+        <nav class="footer-links" aria-label="Page links">
+          <a href="#overview" data-spa-link>Overview</a>
+          <a href="#protocol" data-spa-link>Reference &amp; specs</a>
+          <a href="#activity" data-spa-link>Activity</a>
+          <a href="#settings" data-spa-link>Settings</a>
+        </nav>
       </footer>
     </main>
 
     <div id="approval" class="approval" hidden>
       <section class="approval-card" role="dialog" aria-modal="true" aria-labelledby="approval-title">
-        <div class="eyebrow">Local approval</div>
-        <h2 id="approval-title">Sign request</h2>
-        <p class="subhead">The dapp cannot sign, send, or acknowledge without approval.</p>
+        <div class="approval-head">
+          <div>
+            <div class="eyebrow">Local approval</div>
+            <h2 id="approval-title">Sign request</h2>
+          </div>
+          <span class="pill warn">Action required</span>
+        </div>
+        <p class="subhead">The dapp cannot sign, send, or acknowledge without your approval.</p>
+        <div id="approval-meta" class="approval-meta"></div>
+        <div class="approval-detail-label">Request details</div>
         <pre id="approval-detail"></pre>
         <div class="approval-actions">
-          <button id="reject" class="reject" type="button">Reject</button>
-          <button id="approve" class="approve" type="button">Approve</button>
+          <button id="reject" class="reject" type="button">Reject request</button>
+          <button id="approve" class="approve" type="button">Approve request</button>
         </div>
       </section>
-    </div>
-    <div id="update-bar" class="update-bar" hidden>
-      <span>A new version is available.</span>
-      <button id="apply-update" type="button">Update now</button>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

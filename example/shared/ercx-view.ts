@@ -6,12 +6,17 @@
 export interface ErcXView {
   direction: 'initiator' | 'responder';
   role: string;
+  scheme: 'dapp' | 'whisper';
   authority: string;
   chainId: number;
   origin?: string;
   manifest?: string;
   relays: string[];
   methods: string[];
+  envelope: 'nip59' | 'nip44';
+  retention: number;
+  expiry?: number;
+  pubkey?: string;
 }
 
 /** Display-only host comparison. A warning here never grants or denies authority. */
@@ -37,24 +42,34 @@ export function ercXConfigItems(
   const mismatch = ercXOriginMismatch(view);
   return [
     {
-      label: 'ERC-X direction',
+      label: 'Direction',
       value: `${view.direction} · role ${view.role}`,
     },
-    { label: 'ERC-X authority', value: view.authority },
-    { label: 'ERC-X origin', value: view.origin ?? '(none)' },
-    { label: 'ERC-X relays', value: view.relays.join(', ') },
+    { label: 'Profile', value: view.scheme },
+    { label: 'Authority', value: view.authority },
+    { label: 'Origin', value: view.origin ?? '(none)' },
+    { label: 'Chain', value: `eip155:${view.chainId} · 0x${view.chainId.toString(16)}` },
     {
-      label: 'ERC-X methods',
+      label: 'Envelope',
+      value: `${view.envelope} · retention ${view.retention}s`,
+    },
+    { label: 'Relays', value: view.relays.length ? view.relays.join(', ') : '(none)' },
+    {
+      label: 'Methods',
       value: view.methods.length
         ? `${view.methods.join(', ')} (transport selection only)`
         : '(none selected)',
     },
     {
-      label: 'ERC-X metadata',
+      label: 'Manifest',
       value: view.manifest
         ? `${view.manifest} (unverified preview only; not authorization)`
         : 'none (nothing fetched or trusted)',
     },
-    ...(mismatch ? [{ label: 'ERC-X warning', value: mismatch }] : []),
+    ...(view.expiry === undefined
+      ? []
+      : [{ label: 'Expiry', value: new Date(view.expiry * 1000).toISOString() }]),
+    ...(view.pubkey === undefined ? [] : [{ label: 'Invitation key', value: view.pubkey }]),
+    ...(mismatch ? [{ label: 'Origin warning', value: mismatch }] : []),
   ];
 }

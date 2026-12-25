@@ -23,6 +23,9 @@ import {
 } from './types.ts';
 import { isHex64 } from './validation.ts';
 
+/** Keep ephemeral wraps inside relay ephemeral-event lifetime policies. */
+const EPHEMERAL_WRAP_MAX_PAST_SECONDS = 60;
+
 type Rumor = ReturnType<typeof createRumor>;
 type Seal = Event;
 
@@ -121,9 +124,12 @@ export function buildEvent(options: BuildEventOptions): Event {
   const ephemeralKey = generateSecretKey();
   const wrapKey = nip44.v2.utils.getConversationKey(ephemeralKey, recipientPubkey);
   const stored = retention > 0;
+  const wrapMaxPast = stored
+    ? maxPastSeconds
+    : Math.min(maxPastSeconds, EPHEMERAL_WRAP_MAX_PAST_SECONDS);
   return finalizeEvent({
     kind: stored ? STORED_GIFT_WRAP_KIND : EPHEMERAL_GIFT_WRAP_KIND,
-    created_at: randomPastTimestamp(now, maxPastSeconds),
+    created_at: randomPastTimestamp(now, wrapMaxPast),
     tags: stored
       ? [['p', recipientPubkey], ['expiration', String(now + retention)]]
       : [['p', recipientPubkey]],

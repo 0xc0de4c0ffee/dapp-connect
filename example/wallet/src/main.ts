@@ -1,41 +1,49 @@
-import '../../shared/example.css';
-import type { DemoEvmAccount } from '../../shared/evm-account.ts';
-import { DemoWalletCapabilities } from '../../shared/wallet-capabilities.ts';
+import { DemoEvmAccount, DemoPublicAccount } from '../../shared/evm-account.ts';
+import {
+  DemoWalletCapabilities, type ApprovalContext,
+} from '../../shared/wallet-capabilities.ts';
 import { ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 import {
-  demoConfig, DEMO_EVM_METHODS, publicDemoConfig,
+  demoConfig, DEMO_EVM_METHODS,
 } from '../../shared/config.ts';
 import {
   createManifestPreviewController,
 } from '../../shared/manifest-preview.ts';
-import {
-  ercXConfigItems, ercXOriginMismatch, type ErcXView,
-} from '../../shared/ercx-view.ts';
+import { ercXOriginMismatch, type ErcXView } from '../../shared/ercx-view.ts';
 import {
   ercXDemoOptions, ercXManifestInput, ercXViewFromUri, reconnectDemoSession,
   waitForInboundSelection,
 } from '../../shared/ercx-demo.ts';
 import { createDemoLogger } from '../../shared/log.ts';
 import { initPwa, initSpa } from '../../shared/shell.ts';
-import { renderRelayAllowlist, renderRows } from '../../shared/settings-ui.ts';
+import { bindRelaySettingsForm, renderRelayAllowlist, renderRows } from '../../shared/settings-ui.ts';
 import { DEMO_LOGO_URI, demoTheme, renderThemeButton } from '../../shared/ui-theme.ts';
+import { relayPolicySummary } from '../../shared/relay-trust.ts';
+import { createRelayPolicy, loadRelaySettings, type RelaySettings } from '../../shared/relay-settings.ts';
+import { buildRuntimeConfig, runtimeSummaryRows } from '../../shared/runtime-config.ts';
+import { buildModalConfig, transportKeyRows } from '../../shared/connection-details.ts';
+import { demoManifestRelativePath } from '../../shared/demo-manifest.ts';
+import {
+  formatBytes, formatLocalTime, localStorageStats, localTimeZone,
+} from '../../shared/local-state.ts';
+import { WalletSessionRegistry, walletSessionLabel } from '../../shared/wallet-sessions.ts';
 import {
   loadPasskeys, loginPasskey, registerPasskey, savePasskey,
 } from '../../shared/passkey-wallet.ts';
 import {
   ConnectModal,
-  RelayPolicy,
   group,
   ercxWallet,
   ercxWalletInvite,
   web,
 } from '@dapp-connect/sdk';
 
-const relays = [...demoConfig.nostrRelays];
-const relayPolicy = new RelayPolicy({ allowLocalhost: true, unknown: 'warn' });
 const qrLogo = DEMO_LOGO_URI;
 const capabilities = [...DEMO_EVM_METHODS];
 const prefs = web('pairwise-example-wallet');
+let relaySettings: RelaySettings = loadRelaySettings(prefs, demoConfig.nostrRelays);
+let relays = [...relaySettings.relays];
+let relayPolicy = createRelayPolicy(relaySettings);
 const themeButton = document.querySelector<HTMLButtonElement>('#theme')!;
 const themeValue = document.querySelector<HTMLElement>('#theme-value')!;
 const connectButton = document.querySelector<HTMLButtonElement>('#connect')!;
@@ -44,15 +52,27 @@ const walletChip = document.querySelector<HTMLSpanElement>('#wallet-chip')!;
 const requestState = document.querySelector<HTMLElement>('#request-state')!;
 const status = document.querySelector<HTMLPreElement>('#status');
 const config = document.querySelector<HTMLPreElement>('#config')!;
+const referenceStats = document.querySelector<HTMLDivElement>('#reference-stats')!;
+const settingsTime = document.querySelector<HTMLElement>('#settings-time');
+const storageUsage = document.querySelector<HTMLElement>('#storage-usage');
 const configSummary = document.querySelector<HTMLDivElement>('#config-summary')!;
 const relayAllowlist = document.querySelector<HTMLDivElement>('#relay-allowlist')!;
 const relayStatus = document.querySelector<HTMLPreElement>('#relay-status')!;
+const relayInput = document.querySelector<HTMLTextAreaElement>('#relay-input')!;
+const unknownRelayPolicy = document.querySelector<HTMLSelectElement>('#unknown-relay-policy')!;
+const allowLocalhost = document.querySelector<HTMLInputElement>('#allow-localhost')!;
+const relaySave = document.querySelector<HTMLButtonElement>('#relay-save')!;
+const relayReset = document.querySelector<HTMLButtonElement>('#relay-reset')!;
+const relaySettingsStatus = document.querySelector<HTMLDivElement>('#relay-settings-status')!;
+const themeSettings = document.querySelector<HTMLButtonElement>('#theme-settings');
 const logs = document.querySelector<HTMLDivElement>('#logs')!;
-const { append: appendLog, log } = createDemoLogger({
+const demoLogger = createDemoLogger({
   logs, status, requestState,
   clear: document.querySelector('#clear-logs'),
   count: document.querySelector('#log-count'),
+  store: prefs,
 });
+const { append: appendLog, log } = demoLogger;
 const accountEl = document.querySelector<HTMLDivElement>('#account')!;
 const chainEl = document.querySelector<HTMLSpanElement>('#chain')!;
 const balanceEl = document.querySelector<HTMLSpanElement>('#balance')!;
@@ -66,6 +86,8 @@ const passkeyStatus = document.querySelector<HTMLDivElement>('#passkey-status')!
 const copyButton = document.querySelector<HTMLButtonElement>('#copy')!;
 const lockButton = document.querySelector<HTMLButtonElement>('#reset')!;
 const sessionEl = document.querySelector<HTMLDivElement>('#session')!;
+const sessionsEl = document.querySelector<HTMLDivElement>('#sessions')!;
+const sessionCount = document.querySelector<HTMLSpanElement>('#session-count')!;
 const sessionState = document.querySelector<HTMLSpanElement>('#session-state')!;
 const permissionsEl = document.querySelector<HTMLDivElement>('#permissions')!;
 const accountState = document.querySelector<HTMLSpanElement>('#account-state')!;
@@ -74,12 +96,13 @@ const requestsEl = document.querySelector<HTMLDivElement>('#requests')!;
 const approval = document.querySelector<HTMLDivElement>('#approval')!;
 const approvalTitle = document.querySelector<HTMLHeadingElement>('#approval-title')!;
 const approvalDetail = document.querySelector<HTMLPreElement>('#approval-detail')!;
+const approvalMeta = document.querySelector<HTMLDivElement>('#approval-meta')!;
 const approveButton = document.querySelector<HTMLButtonElement>('#approve')!;
 const rejectButton = document.querySelector<HTMLButtonElement>('#reject')!;
-let account: DemoEvmAccount | undefined;
+let account: DemoPublicAccount | undefined;
 let passkeyLabel: string | undefined;
 let passkeyBusy = false;
-let disconnectActive: (() => Promise<void>) | undefined;
+const sessions = new WalletSessionRegistry();
 let ercXEndpoint: ErcXDappConnectWallet | undefined;
 type ProviderMode = 'read+sign' | 'signing-only';
 const SIGNING_ONLY_METHODS = [
@@ -91,8 +114,13 @@ let ercXUri: string | undefined;
 let providerMode: ProviderMode = 'read+sign';
 
 const ercXState = document.querySelector<HTMLSpanElement>('#ercx-state')!;
+const ercXDirectionEl = document.querySelector<HTMLElement>('#ercx-direction')!;
 const ercXAuthority = document.querySelector<HTMLElement>('#ercx-authority')!;
 const ercXOrigin = document.querySelector<HTMLElement>('#ercx-origin')!;
+const sessionEnvelope = document.querySelector<HTMLElement>('#session-envelope')!;
+const localTransportKey = document.querySelector<HTMLElement>('#local-transport-key')!;
+const peerTransportKey = document.querySelector<HTMLElement>('#peer-transport-key')!;
+const sessionRelays = document.querySelector<HTMLElement>('#session-relays')!;
 const ercXMetadata = document.querySelector<HTMLSpanElement>('#ercx-metadata')!;
 const ercXMismatch = document.querySelector<HTMLSpanElement>('#ercx-mismatch')!;
 const ercXManifestPreview = document.querySelector<HTMLElement>('#ercx-manifest-preview')!;
@@ -107,23 +135,44 @@ function ercXDirection(walletId: string): 'initiator' | 'responder' {
 
 function renderProviderMode(): void {
   walletModeButton.textContent = providerMode === 'read+sign'
-    ? 'Provider: read + sign'
-    : 'Provider: signing only';
+    ? 'Switch to signing-only mode'
+    : 'Switch to read + sign mode';
   walletModeButton.dataset.mode = providerMode;
   const pill = document.querySelector<HTMLElement>('#provider-pill');
   if (pill) pill.textContent = providerMode === 'read+sign' ? 'read + sign' : 'signing only';
+  const help = document.querySelector<HTMLElement>('#provider-help');
+  if (help) {
+    help.textContent = providerMode === 'read+sign'
+      ? 'Read + sign exposes chain, account, call, and estimate methods plus signing.'
+      : 'Signing-only exposes signing and transaction methods without read methods.';
+  }
 }
 
 function refreshManifestPreview(): Promise<void> {
   const view = ercXView;
-  return previewController.refresh(ercXManifestInput(demoConfig, view));
+  return previewController.refresh(ercXManifestInput(demoConfig, view, location.href));
 }
 
 function renderErcXControls(): void {
   const view = ercXView;
+  const state = ercXEndpoint?.session.state;
+  const localKey = ercXEndpoint?.session.publicKey;
+  const keys = transportKeyRows({
+    localKey,
+    inviteKey: view?.pubkey,
+    peerKey: state?.remotePubkey,
+  });
   ercXState.textContent = view ? 'Active' : 'Idle';
+  ercXDirectionEl.textContent = view ? `${view.direction} · role ${view.role}` : '—';
   ercXAuthority.textContent = view?.authority ?? '—';
   ercXOrigin.textContent = view?.origin ?? '(none)';
+  sessionEnvelope.textContent = `${view?.envelope ?? demoConfig.ercxEnvelope} · retention ${view?.retention ?? demoConfig.ercxRetention}s`;
+  localTransportKey.textContent = keys.find((row) => row.label === 'Your ephemeral key')?.value
+    ?? localKey ?? '—';
+  peerTransportKey.textContent = keys.find((row) => row.label === 'Connected peer key')?.value
+    ?? keys.find((row) => row.label === 'Invitation key')?.value
+    ?? state?.remotePubkey ?? '—';
+  sessionRelays.textContent = state?.relays?.join(', ') || '—';
   ercXMetadata.textContent = view?.manifest
     ? `Manifest hint: ${view.manifest} (unverified).`
     : 'No external metadata.';
@@ -131,40 +180,85 @@ function renderErcXControls(): void {
   ercXMismatch.hidden = !mismatch;
   ercXMismatch.textContent = mismatch ?? '';
   ercXReconnect.disabled = !view || !ercXEndpoint;
+  const trust = view ? relayPolicySummary(relayPolicy, view.relays) : undefined;
+  const trustWarning = trust && (trust.warnings.length || trust.rejected.length)
+    ? ` Relay policy: ${[...trust.warnings, ...trust.rejected].join('; ')}.`
+    : '';
   ercXNote.textContent = view
-    ? 'Authority, origin, and metadata are display context, not authorization.'
+    ? `Authority, origin, and metadata are display context, not authorization.${trustWarning}`
     : 'No session.';
   renderProviderMode();
 }
 
-function setErcXView(
-  uri: string,
-  direction: 'initiator' | 'responder',
-  methods?: string[],
-  relays?: string[],
-): void {
-  try {
-    ercXUri = uri;
-    ercXView = ercXViewFromUri(uri, direction, methods, relays);
-    renderConfig();
-    renderErcXControls();
-    void refreshManifestPreview();
-  } catch (error) {
-    appendLog(`ERC-X disclosure unavailable: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-
-function requireAccount(): DemoEvmAccount {
+function requireAccount(): DemoPublicAccount {
   if (!account) throw new Error('Unlock a passkey first');
   return account;
 }
 
-const walletCapabilities = new DemoWalletCapabilities({
-  account: () => requireAccount(),
-  chainId: demoConfig.chainId,
-  approve: requestApproval,
-  onAccountChange: renderAccount,
-});
+async function signWithPasskey<T>(
+  operation: (signer: DemoEvmAccount) => T | Promise<T>,
+): Promise<T> {
+  const current = requireAccount();
+  const label = passkeyLabel;
+  if (!label) throw new Error('Unlock a passkey first');
+  const saved = loadPasskeys()[label];
+  appendLog(`Requesting passkey assertion for ${label}…`);
+  const login = await loginPasskey({
+    label,
+    ...(saved ? { credentialId: saved.credentialId } : {}),
+  });
+  if (login.address.toLowerCase() !== current.address.toLowerCase()) {
+    login.account.dispose();
+    throw new Error('Passkey account does not match the unlocked account');
+  }
+  const transient = new DemoEvmAccount(
+    login.account.key,
+    current.balance().wei,
+    BigInt(current.nonce()),
+  );
+  login.account.dispose();
+  try {
+    const result = await operation(transient);
+    account = new DemoPublicAccount(
+      transient.address,
+      transient.balance().wei,
+      BigInt(transient.nonce()),
+    );
+    return result;
+  } finally {
+    transient.dispose();
+  }
+}
+
+function createCapabilities(
+  endpoint: ErcXDappConnectWallet,
+  draftView: () => ErcXView | undefined,
+): DemoWalletCapabilities {
+  return new DemoWalletCapabilities({
+    account: () => requireAccount(),
+    signWithPasskey: (operation) => signWithPasskey(operation),
+    chainId: demoConfig.chainId,
+    approve: requestApproval,
+    onAccountChange: renderAccount,
+    approvalContext: () => {
+      const entry = sessions.findByEndpoint(endpoint);
+      const view = entry?.view ?? draftView();
+      const state = endpoint.session.state;
+      return {
+        localPubkey: endpoint.session.publicKey,
+        ...(state.remotePubkey === undefined ? {} : { peerPubkey: state.remotePubkey }),
+        ...(view?.authority === undefined ? {} : { authority: view.authority }),
+        ...(view?.origin === undefined ? {} : { origin: view.origin }),
+        ...(state?.relays === undefined && view?.relays === undefined
+          ? {}
+          : { relays: state?.relays ?? view?.relays }),
+        ...(entry === undefined
+          ? { sessionLabel: walletSessionLabel(view, endpoint) }
+          : { sessionId: entry.id, sessionLabel: entry.label }),
+      };
+    },
+  });
+}
 
 function applyTheme(): void {
   document.documentElement.dataset.theme = theme;
@@ -175,8 +269,14 @@ function applyTheme(): void {
 
 function renderRelays(active = ercXEndpoint?.state.status === 'active'): void {
   const activeRelays = active ? (ercXEndpoint?.session.state.relays ?? [...relays]) : [];
-  relayStatus.textContent = `${relays.join(', ')} · ${active ? 'active' : 'idle'}`;
-  renderRelayAllowlist(relayAllowlist, relays, activeRelays);
+  const trust = relayPolicySummary(relayPolicy, relays);
+  const trustText = [
+    ...trust.warnings,
+    ...trust.rejected.map((relay) => `rejected ${relay}`),
+  ].join('; ');
+  const policyText = `unknown relays: ${relaySettings.unknown} · localhost: ${relaySettings.allowLocalhost ? 'allowed' : 'blocked'}`;
+  relayStatus.textContent = `${relays.join(', ')}\n${active ? 'active' : 'idle'} · ${policyText}${trustText ? ` · ${trustText}` : ''}`;
+  renderRelayAllowlist(relayAllowlist, relays, activeRelays, relayPolicy);
 }
 
 function renderPasskeyList(): void {
@@ -220,8 +320,8 @@ function renderAccount(): void {
   lockButton.disabled = false;
   connectButton.disabled = false;
   passkeyStatus.textContent = passkeyLabel
-    ? `Unlocked: ${passkeyLabel}`
-    : 'Passkey unlocked.';
+    ? `Unlocked: ${passkeyLabel} · passkey requested for each signature`
+    : 'Passkey unlocked · passkey requested for each signature';
   renderConfig();
 }
 
@@ -240,10 +340,46 @@ function renderRequest(title: string, detail: string): void {
 
 let cancelApproval: (() => void) | undefined;
 
-function requestApproval(title: string, detail: string): Promise<boolean> {
+function renderApprovalMeta(context?: ApprovalContext): void {
+  const entry = context?.sessionId === undefined
+    ? sessions.active
+    : sessions.get(context.sessionId);
+  const endpoint = entry?.endpoint ?? ercXEndpoint;
+  const view = entry?.view ?? ercXView;
+  const state = endpoint?.session.state;
+  const sessionLabel = context?.sessionLabel ?? entry?.label;
+  const rows: Array<[string, string]> = [
+    ...(sessionLabel === undefined ? [] : [['Session', sessionLabel] as [string, string]]),
+    ['Method', context?.method ?? 'session request'],
+    ['Account', account?.address ?? 'Locked'],
+    ['Chain', demoConfig.chainId],
+    ['Wallet ephemeral key', context?.localPubkey ?? endpoint?.session.publicKey ?? '—'],
+    ['Peer ephemeral key', context?.peerPubkey ?? state?.remotePubkey ?? view?.pubkey ?? '—'],
+    ['Authority', context?.authority ?? view?.authority ?? '—'],
+    ['Origin', context?.origin ?? view?.origin ?? '(none)'],
+    ['Relays', (context?.relays ?? state?.relays ?? view?.relays ?? []).join(', ') || '—'],
+  ];
+  approvalMeta.replaceChildren();
+  for (const [label, value] of rows) {
+    const cell = document.createElement('div');
+    const key = document.createElement('span');
+    key.textContent = label;
+    const content = document.createElement('strong');
+    content.textContent = value;
+    cell.append(key, content);
+    approvalMeta.append(cell);
+  }
+}
+
+function requestApproval(
+  title: string,
+  detail: string,
+  context?: ApprovalContext,
+): Promise<boolean> {
   if (cancelApproval) return Promise.resolve(false);
   approvalTitle.textContent = title;
   approvalDetail.textContent = detail;
+  renderApprovalMeta(context);
   approval.hidden = false;
   requestCount.textContent = '1 pending';
   requestState.textContent = 'Awaiting approval';
@@ -266,11 +402,11 @@ function requestApproval(title: string, detail: string): Promise<boolean> {
   });
 }
 
-function setSessionUi(source: string | undefined, client?: string, permissions?: string[]): void {
+function setSessionUi(source: string | undefined, _client?: string, permissions?: string[]): void {
   sessionState.textContent = source ? 'Active' : 'Idle';
   disconnectButton.hidden = !source;
   disconnectButton.disabled = !source;
-  connectButton.hidden = Boolean(source);
+  connectButton.hidden = false;
   permissionsEl.replaceChildren();
   for (const permission of permissions ?? []) {
     const chip = document.createElement('span');
@@ -288,79 +424,230 @@ function setSessionUi(source: string | undefined, client?: string, permissions?:
   }
   sessionEl.className = '';
   sessionEl.innerHTML = '';
-  const peer = document.createElement('div');
-  peer.className = 'session-line';
-  peer.innerHTML = '<span>Peer</span><span></span>';
-  peer.lastElementChild!.textContent = client ? `${client.slice(0, 12)}…` : source;
-  const accountLine = document.createElement('div');
-  accountLine.className = 'session-line';
-  accountLine.innerHTML = '<span>Account</span><span></span>';
-  accountLine.lastElementChild!.textContent = account
-    ? `${account.address.slice(0, 10)}…${account.address.slice(-6)}`
-    : '—';
-  const perms = document.createElement('div');
-  perms.className = 'session-line';
-  perms.innerHTML = '<span>Permissions</span><span></span>';
-  perms.lastElementChild!.textContent = permissions?.length ? permissions.join(', ') : '(none)';
-  sessionEl.append(peer, accountLine, perms);
+  const makeLine = (label: string, value: string): HTMLDivElement => {
+    const line = document.createElement('div');
+    line.className = 'session-line';
+    const key = document.createElement('span');
+    key.textContent = label;
+    const content = document.createElement('span');
+    content.textContent = value;
+    line.append(key, content);
+    return line;
+  };
+  const direction = ercXView
+    ? `${ercXView.direction} · ${ercXView.authority}`
+    : source;
+  sessionEl.append(
+    makeLine('Connection', direction),
+    makeLine('Selected methods', permissions?.length ? permissions.join(', ') : '(none)'),
+  );
+}
+
+function syncActiveSession(): void {
+  const active = sessions.active;
+  ercXEndpoint = active?.endpoint;
+  ercXView = active?.view;
+  ercXUri = active?.uri;
+}
+
+function renderSessions(): void {
+  const entries = sessions.list();
+  sessionCount.textContent = `${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}`;
+  sessionsEl.replaceChildren();
+  if (!entries.length) {
+    sessionsEl.className = 'session-list empty';
+    const strong = document.createElement('strong');
+    strong.textContent = 'No active sessions';
+    const span = document.createElement('span');
+    span.textContent = 'Connect a dapp to create a pairwise session.';
+    sessionsEl.append(strong, span);
+    return;
+  }
+  sessionsEl.className = 'session-list';
+  for (const entry of entries) {
+    const active = entry.id === sessions.activeId;
+    const row = document.createElement('div');
+    row.className = `session-row${active ? ' active' : ''}`;
+    row.dataset.sessionId = entry.id;
+    const select = document.createElement('button');
+    select.type = 'button';
+    select.className = 'session-select';
+    select.dataset.sessionSelect = entry.id;
+    select.setAttribute('aria-pressed', String(active));
+    const title = document.createElement('strong');
+    title.textContent = entry.label;
+    const meta = document.createElement('span');
+    const state = entry.endpoint.session.state;
+    meta.textContent = [
+      `${entry.direction} · ${entry.methods.length} method${entry.methods.length === 1 ? '' : 's'}`,
+      `key ${entry.endpoint.session.publicKey.slice(0, 8)}… → ${state.remotePubkey?.slice(0, 8) ?? '—'}…`,
+    ].join(' · ');
+    select.append(title, meta);
+    select.addEventListener('click', () => {
+      sessions.select(entry.id);
+      syncActiveSession();
+      renderActiveSession();
+      log(`Selected session: ${entry.label}`);
+    });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'session-close small';
+    close.dataset.closeSession = entry.id;
+    close.setAttribute('aria-label', `Disconnect ${entry.label}`);
+    close.textContent = 'Disconnect';
+    close.addEventListener('click', () => { void closeSession(entry.id); });
+    row.append(select, close);
+    sessionsEl.append(row);
+  }
+}
+
+function renderActiveSession(): void {
+  syncActiveSession();
+  const active = sessions.active;
+  renderSessions();
+  if (!active) {
+    setSessionUi(undefined);
+    renderErcXControls();
+    renderConfig();
+    void refreshManifestPreview();
+    return;
+  }
+  setSessionUi('ERC-X', active.endpoint.session.state.remotePubkey, active.methods);
+  renderErcXControls();
+  renderConfig();
+  renderRelays(true);
+  void refreshManifestPreview();
+}
+
+async function closeSession(id: string): Promise<void> {
+  const active = sessions.get(id);
+  if (!active) return;
+  sessions.remove(id);
+  syncActiveSession();
+  renderActiveSession();
+  log(`Disconnected session: ${active.label}`);
+  await active.endpoint.close().catch((error) => appendLog(
+    `Session close cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
+  ));
+}
+
+function closeActiveSession(): void {
+  const active = sessions.active;
+  if (!active) return;
+  void closeSession(active.id);
+}
+
+function closeAllSessions(): void {
+  cancelApproval?.();
+  const entries = sessions.clear();
+  syncActiveSession();
+  for (const entry of entries) {
+    void entry.endpoint.close().catch((error) => appendLog(
+      `Session cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
+    ));
+  }
+  renderActiveSession();
+}
+
+function renderReferenceStats(): void {
+  const inv = localStorageStats();
+  const last = demoLogger.lastActivityAt();
+  const active = sessions.active;
+  const state = active?.endpoint.session.state;
+  const rows = [
+    { label: 'Local time', value: formatLocalTime() },
+    { label: 'Time zone', value: localTimeZone() },
+    { label: 'Local storage', value: `${inv.keys} keys · ${formatBytes(inv.bytes)}` },
+    { label: 'Last activity', value: last === undefined ? '—' : formatLocalTime(last) },
+    { label: 'Relays', value: `${relays.length} configured · ${state?.relays.length ?? 0} active` },
+    { label: 'Envelope', value: `${demoConfig.ercxEnvelope} · retention ${demoConfig.ercxRetention}s` },
+    { label: 'Chain', value: `${demoConfig.chainId} · ${demoConfig.caipChainId}` },
+    { label: 'Manifest CID', value: demoConfig.manifestCid },
+    { label: 'Sessions', value: `${sessions.list().length} active${active ? ` · ${active.label}` : ''}` },
+    { label: 'Passkey storage', value: 'credential ID + public address only' },
+    { label: 'Key handling', value: 'passkey requested for every signature' },
+  ];
+  renderRows(referenceStats, rows);
+  if (settingsTime) settingsTime.textContent = formatLocalTime();
+  if (storageUsage) storageUsage.textContent = `${inv.keys} keys · ${formatBytes(inv.bytes)}`;
 }
 
 function renderConfig(): void {
-  const runtime = {
-    ...publicDemoConfig(demoConfig),
-    transportPubkey: ercXEndpoint?.session.publicKey ?? '(generated on pairing)',
-    evmAddress: account?.address ?? null,
-    balance: account?.balance().display ?? null,
-    nonce: account?.nonce() ?? null,
-    passkey: passkeyLabel ?? null,
-    activeRelays: ercXEndpoint?.session.state.relays ?? [...relays],
-    ercX: {
-      envelope: demoConfig.ercxEnvelope,
-      retention: demoConfig.ercxRetention,
-      connectTimeoutMs: demoConfig.ercxConnectTimeoutMs,
-      requestTimeoutMs: demoConfig.ercxRequestTimeoutMs,
-      idleTimeoutMs: demoConfig.ercxIdleTimeoutMs,
-      compression: 'none',
-    },
-    relayPolicy: 'known public + localhost; unknown = warn',
-    providerMode,
-    ercx: ercXView ?? 'not used',
+  const state = ercXEndpoint?.session.state;
+  const runtime = buildRuntimeConfig({
+    side: 'wallet',
+    config: demoConfig,
+    relays,
+    activeRelays: state?.status === 'active' ? state.relays : [],
+    localKey: ercXEndpoint?.session.publicKey,
+    peerKey: state?.remotePubkey,
+    inviteKey: ercXView?.pubkey,
+    view: ercXView,
+    relayPolicy: { allowLocalhost: relaySettings.allowLocalhost, unknown: relaySettings.unknown },
     theme,
+    providerMode,
+    passkey: passkeyLabel ?? null,
+    account: account
+      ? {
+          address: account.address,
+          balance: account.balance().display,
+          nonce: account.nonce(),
+        }
+      : null,
+  });
+  const sessionRows = sessions.list().map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    direction: entry.direction,
+    active: entry.id === sessions.activeId,
+    methods: [...entry.methods],
+    localKey: entry.endpoint.session.publicKey,
+    peerKey: entry.endpoint.session.state.remotePubkey ?? null,
+    relays: [...entry.endpoint.session.state.relays],
+  }));
+  const payload = {
+    ...runtime,
+    walletSessions: sessionRows,
+    localTime: formatLocalTime(),
+    timezone: localTimeZone(),
+    localStorage: localStorageStats(),
   };
-  config.textContent = JSON.stringify(runtime, null, 2);
-  renderRows(configSummary, [
-    { label: 'Relays', value: [...relays].join(', ') },
-    { label: 'Envelope', value: `${demoConfig.ercxEnvelope} · retention ${demoConfig.ercxRetention}s` },
-    { label: 'Timeouts', value: `${demoConfig.ercxConnectTimeoutMs}ms connect · ${demoConfig.ercxRequestTimeoutMs}ms request` },
-    { label: 'Chain', value: demoConfig.chainId },
-    { label: 'Contract', value: demoConfig.contract },
-    { label: 'Account', value: account?.address ?? 'Locked' },
-    { label: 'Passkey', value: passkeyLabel ?? 'none' },
-    { label: 'Provider', value: providerMode },
-    { label: 'Transport key', value: runtime.transportPubkey },
-    { label: 'Active relays', value: runtime.activeRelays.join(', ') },
-    { label: 'Theme', value: runtime.theme },
-  ]);
+  config.textContent = JSON.stringify(payload, null, 2);
+  const rows = runtimeSummaryRows(runtime);
+  rows.push({ label: 'Active sessions', value: String(sessionRows.length) });
+  rows.push({ label: 'Theme', value: runtime.theme as string });
+  renderRows(configSummary, rows);
   renderRelays();
+  renderReferenceStats();
 }
 
 function connectModal(): ConnectModal {
   let ercEndpoint: ErcXDappConnectWallet | undefined;
+  let draftView: ErcXView | undefined;
+  let draftUri: string | undefined;
+  const updateDraft = (uri: string, direction: 'initiator' | 'responder'): void => {
+    try {
+      draftUri = uri;
+      draftView = ercXViewFromUri(uri, direction);
+    } catch (error) {
+      appendLog(`ERC-X disclosure unavailable: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
   const createErcEndpoint = (profile: 'dapp' | 'whisper'): ErcXDappConnectWallet => {
     const endpoint = new ErcXDappConnectWallet(
-      ercXDemoOptions(demoConfig, profile, location.origin),
+      ercXDemoOptions(demoConfig, profile, location.origin, relays),
     );
+    const sessionCapabilities = createCapabilities(endpoint, () => draftView);
     if (providerMode === 'read+sign') {
-      walletCapabilities.bindErcx(endpoint);
+      sessionCapabilities.bindErcx(endpoint);
     } else {
-      // Signing-only demo: expose no read provider, so selection intersects down
+      // Signing-only mode: expose no read provider so selection intersects down
       // to these methods and the dapp must use disclosure metadata for context.
       for (const method of SIGNING_ONLY_METHODS) {
-        endpoint.handleEvm(method, (params, context) => walletCapabilities.request({ method, params }, context));
+        endpoint.handleEvm(method, (params, context) => sessionCapabilities.request({ method, params }, context));
       }
     }
     ercEndpoint = endpoint;
-    ercXEndpoint = endpoint;
     return endpoint;
   };
   const groups = group('ERC-X connect=v1', [
@@ -371,11 +658,11 @@ function connectModal(): ConnectModal {
     ercxWalletInvite(() => createErcEndpoint('whisper'), {
       name: 'Create invitation',
       description: 'Create a whisper:// connect=v1 invitation for a dapp',
-      authority: requireAccount().address,
+      authority: demoConfig.walletAuthority,
       chainId: demoConfig.chainNumber,
       origin: location.origin,
       methods: [...DEMO_EVM_METHODS],
-      ...(demoConfig.manifest === undefined ? {} : { manifest: demoConfig.manifest }),
+      manifest: demoConfig.manifest ?? demoConfig.manifestCid,
     }),
   ]);
   return new ConnectModal({
@@ -388,7 +675,10 @@ function connectModal(): ConnectModal {
     labels: {
       preparing: 'Preparing invitation…',
       connecting: 'Connecting dapp…',
+      approving: 'Waiting for the dapp to approve the session…',
       waiting: 'Waiting for the dapp to connect…',
+      connect: 'Connect dapp',
+      copy: 'Copy invitation link',
       qrHint: 'Scan or copy this whisper:// invitation in the dapp.',
       pasteHint: 'Paste the dapp:// invitation from the dapp.',
       pastePlaceholder: 'Paste dapp:// connect=v1 invitation',
@@ -397,25 +687,26 @@ function connectModal(): ConnectModal {
     },
     footer: { text: 'Requests are approved locally in the wallet.' },
     groups,
-    config: () => ({
-      title: 'Connection config',
-      items: [
-        { label: 'Nostr relays', value: relays.join(', ') },
-        { label: 'Transport key', value: ercEndpoint?.session.publicKey ?? '(generated on pairing)' },
-        { label: 'Account', value: requireAccount().address },
-        { label: 'Methods', value: capabilities.join(', ') },
-        ...ercXConfigItems(ercXView),
-      ],
+    config: () => buildModalConfig({
+      side: 'wallet',
+      config: demoConfig,
+      view: draftView,
+      localKey: ercEndpoint?.session.publicKey,
+      peerKey: ercEndpoint?.session.state.remotePubkey,
+      inviteKey: draftView?.pubkey,
+      relays,
+      methods: capabilities,
+      account: account?.address,
     }),
     qr: { logo: qrLogo, logoSize: 0.2, logoPadding: 0.12, margin: 4 },
     onAction: (action, wallet) => {
       if (wallet.kind === 'ercx' && action.uri) {
-        setErcXView(action.uri, ercXDirection(wallet.id));
+        updateDraft(action.uri, ercXDirection(wallet.id));
       }
     },
     onConnect: (input, wallet) => {
       if (wallet.kind === 'ercx' && input) {
-        setErcXView(input, ercXDirection(wallet.id));
+        updateDraft(input, ercXDirection(wallet.id));
       }
     },
     onConnected: async (_result, wallet) => {
@@ -425,14 +716,21 @@ function connectModal(): ConnectModal {
       const direction = ercXDirection(wallet.id);
       const selected = await waitForInboundSelection(endpoint);
       const state = endpoint.session.state;
-      if (ercXUri) setErcXView(ercXUri, direction, selected, state.relays);
-      renderRelays(true);
-      disconnectActive = () => endpoint.close();
-      setSessionUi('ERC-X', state.remotePubkey, selected);
+      if (draftUri === undefined) throw new Error('ERC-X invitation is unavailable');
+      const entry = sessions.add({
+        endpoint,
+        view: draftView,
+        uri: draftUri,
+        direction,
+        methods: selected,
+      });
+      syncActiveSession();
+      renderActiveSession();
       log(
         `Paired over ERC-X (${direction}).\n` +
-        `Authority: ${ercXView?.authority ?? '(unknown)'}\n` +
-        `Origin: ${ercXView?.origin ?? '(none)'}\n` +
+        `Session: ${entry.label}\n` +
+        `Authority: ${draftView?.authority ?? '(unknown)'}\n` +
+        `Origin: ${draftView?.origin ?? '(none)'}\n` +
         `Relays: ${state.relays.join(', ')}\n` +
         `Methods: ${selected.join(', ') || '(awaiting peer selection)'} (transport selection only)`,
       );
@@ -441,24 +739,9 @@ function connectModal(): ConnectModal {
   });
 }
 
-function clearSession(): void {
-  cancelApproval?.();
-  const disconnect = disconnectActive;
-  disconnectActive = undefined;
-  void disconnect?.().catch((error) => appendLog(
-    `Disconnect cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
-  ));
-  ercXView = undefined;
-  ercXUri = undefined;
-  ercXEndpoint = undefined;
-  renderConfig();
-  renderErcXControls();
-  void refreshManifestPreview();
-  setSessionUi(undefined);
-}
 
 function lockWallet(): void {
-  clearSession();
+  closeAllSessions();
   account = undefined;
   passkeyLabel = undefined;
   renderAccount();
@@ -472,13 +755,19 @@ function setPasskeyBusy(busy: boolean): void {
 }
 
 function applyPasskeyAccount(next: DemoEvmAccount, label: string, message: string): void {
-  clearSession();
-  account = next;
+  closeAllSessions();
+  const publicAccount = new DemoPublicAccount(
+    next.address,
+    next.balance().wei,
+    BigInt(next.nonce()),
+  );
+  next.dispose();
+  account = publicAccount;
   passkeyLabel = label;
   passkeyInput.value = label;
   renderPasskeyList();
   renderAccount();
-  log(`${message}\nAccount: ${next.address}`);
+  log(`${message}\nAccount: ${publicAccount.address}\nKey material discarded; each signature requests the passkey again.`);
 }
 
 connectButton.addEventListener('click', () => {
@@ -486,11 +775,14 @@ connectButton.addEventListener('click', () => {
     log('Unlock a passkey first.');
     return;
   }
-  if (ercXEndpoint?.state.status === 'active') {
-    log('Wallet is already paired. Lock or disconnect first.');
+  let verdict;
+  try {
+    verdict = relayPolicy.assert(relays);
+  } catch (error) {
+    log(`Connection blocked: ${error instanceof Error ? error.message : String(error)}`);
     return;
   }
-  for (const warning of relayPolicy.assert(relays).warnings) appendLog(warning);
+  for (const warning of verdict.warnings) appendLog(warning);
   connectModal().open();
 });
 
@@ -551,25 +843,25 @@ copyButton.addEventListener('click', () => {
 });
 
 disconnectButton.addEventListener('click', () => {
-  clearSession();
-  log('Disconnected the active dapp. Account stays unlocked.');
+  closeActiveSession();
 });
 
 ercXReconnect.addEventListener('click', async () => {
-  if (!ercXEndpoint || !ercXView) return;
-  const direction = ercXView.direction;
+  const active = sessions.active;
+  if (!active?.view || !active.uri) return;
+  const direction = active.view.direction;
   ercXReconnect.disabled = true;
   try {
-    const state = await reconnectDemoSession(ercXEndpoint);
-    if (ercXUri) {
-      setErcXView(
-        ercXUri,
-        direction,
-        ercXEndpoint.session.selectedInbound,
-        state.relays,
-      );
-    }
-    setSessionUi('ERC-X', state.remotePubkey, ercXEndpoint.session.selectedInbound);
+    const state = await reconnectDemoSession(active.endpoint);
+    active.view = ercXViewFromUri(
+      active.uri,
+      direction,
+      active.endpoint.session.selectedInbound,
+      state.relays,
+    );
+    active.methods = [...active.endpoint.session.selectedInbound].sort();
+    syncActiveSession();
+    renderActiveSession();
     log(`ERC-X reconnect succeeded.\nRelays: ${state.relays.join(', ')}`);
   } catch (error) {
     log(`ERC-X reconnect failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -598,11 +890,48 @@ function initWallet(): void {
   renderPasskeyList();
   const labels = Object.keys(loadPasskeys());
   if (labels.length && !labels.includes(passkeyInput.value.trim())) passkeyInput.value = labels[0]!;
-  clearSession();
+  closeAllSessions();
   renderAccount();
   log('Wallet locked. Create or unlock a passkey.');
 }
 
+window.setInterval(() => {
+  const removed = sessions.pruneClosed();
+  if (!removed.length) return;
+  syncActiveSession();
+  renderActiveSession();
+  for (const entry of removed) log(`Session closed by peer: ${entry.label}`);
+}, 1_000);
+
+
+function bindSettings(): void {
+  bindRelaySettingsForm({
+    elements: {
+      input: relayInput,
+      unknown: unknownRelayPolicy,
+      allowLocalhost,
+      save: relaySave,
+      reset: relayReset,
+      status: relaySettingsStatus,
+    },
+    store: prefs,
+    defaults: demoConfig.nostrRelays,
+    initial: relaySettings,
+    onChange: (next) => {
+      relaySettings = next;
+      relays = [...next.relays];
+      relayPolicy = createRelayPolicy(next);
+      renderRelays();
+      renderConfig();
+      appendLog(`Relay settings updated: ${relays.join(', ')} · unknown=${next.unknown} · localhost=${next.allowLocalhost ? 'allowed' : 'blocked'}`);
+    },
+  });
+  themeSettings?.addEventListener('click', () => themeButton.click());
+}
+
+
+bindSettings();
+window.setInterval(renderReferenceStats, 1_000);
 applyTheme();
 initWallet();
 initSpa();

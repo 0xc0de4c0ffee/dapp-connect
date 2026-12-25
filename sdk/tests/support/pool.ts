@@ -9,13 +9,13 @@ export interface CapturedPool {
 /** Capture publishes/subscriptions without opening sockets. */
 export function capturePool(
   captured: CapturedPool,
-  options: { failFirstWithMultiple?: boolean } = {},
+  options: { failRelay?: string } = {},
 ): SimplePool {
   return {
     publish: (relays: string[], event: any) => {
       captured.event = event;
       return relays.map((_relay, index) =>
-        options.failFirstWithMultiple && index === 0 && relays.length > 1
+        options.failRelay !== undefined && relays.length === 1 && relays[0] === options.failRelay
           ? Promise.reject(new Error('one relay unavailable'))
           : Promise.resolve('accepted'));
     },
