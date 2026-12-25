@@ -250,9 +250,13 @@ abstract class ErcXEndpointBase implements EvmRequester {
     const providerChainId = this.#providerChainId;
     const session = this.session;
     return async (params, context) => {
-      const effective = normalizeChainId(
-        (context.chainId ?? providerChainId?.() ?? session.state.chainId) as ChainId,
-      );
+      const candidate = context.chainId ?? providerChainId?.() ?? session.state.chainId;
+      if (candidate === undefined) {
+        const error = new Error('Chain ID is required') as Error & { code?: number };
+        error.code = -32602;
+        throw error;
+      }
+      const effective = normalizeChainId(candidate as ChainId);
       if (method === 'wallet_sendCalls') enforceSendCalls(params, effective);
       else if (method === 'wallet_watchAsset') enforceWatchAsset(params, effective);
       return wrapped(params, { ...context, chainId: effective });

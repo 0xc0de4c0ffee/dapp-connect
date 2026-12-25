@@ -74,14 +74,44 @@ export function ercXManifestInput(
 
 export interface SelectionEndpoint {
   readonly state: { readonly status: string };
-  readonly session: { readonly selectedInbound: string[] };
+  readonly session: {
+    readonly selectedInbound: string[];
+    onInboundSelect?: (listener: (methods: string[]) => void) => () => void;
+  };
 }
 
-/** Wait for the initiating side's directional selection without unbounded polling. */
+/** Wait for the initiating side's directional selection (event-driven when supported). */
 export async function waitForInboundSelection(
   endpoint: SelectionEndpoint,
   timeoutMs = 2_500,
 ): Promise<string[]> {
+  const initial = endpoint.session.selectedInbound;
+  if (initial.length) return [...initial];
+  if (endpoint.state.status !== 'active') return [];
+  if (typeof endpoint.session.onInboundSelect === 'function') {
+    return await new Promise<string[]>((resolve) => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let unsubscribe: (() => void) | undefined;
+      const finish = (methods: string[]): void => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        unsubscribe?.();
+        resolve(methods);
+      };
+      unsubscribe = endpoint.session.onInboundSelect!((methods) => {
+        if (methods.length) finish([...methods]);
+      });
+      // Re-check after subscribing in case selection arrived before listener registration.
+      const current = endpoint.session.selectedInbound;
+      if (current.length) {
+        finish([...current]);
+        return;
+      }
+      timer = setTimeout(() => finish([...endpoint.session.selectedInbound]), timeoutMs);
+    });
+  }
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const selected = endpoint.session.selectedInbound;

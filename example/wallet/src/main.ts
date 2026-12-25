@@ -22,7 +22,6 @@ import { relayPolicySummary } from '../../shared/relay-trust.ts';
 import { createRelayPolicy, loadRelaySettings, type RelaySettings } from '../../shared/relay-settings.ts';
 import { buildRuntimeConfig, runtimeSummaryRows } from '../../shared/runtime-config.ts';
 import { buildModalConfig, transportKeyRows } from '../../shared/connection-details.ts';
-import { demoManifestRelativePath } from '../../shared/demo-manifest.ts';
 import {
   formatBytes, formatLocalTime, localStorageStats, localTimeZone,
 } from '../../shared/local-state.ts';
@@ -371,34 +370,70 @@ function renderApprovalMeta(context?: ApprovalContext): void {
   }
 }
 
+interface QueuedApproval {
+  title: string;
+  detail: string;
+  context?: ApprovalContext | undefined;
+  resolve: (approved: boolean) => void;
+}
+
+const approvalQueue: QueuedApproval[] = [];
+let activeApproval: QueuedApproval | undefined;
+
+function cancelAllApprovals(): void {
+  const queued = approvalQueue.splice(0);
+  for (const item of queued) item.resolve(false);
+  cancelApproval?.();
+}
+
+function presentNextApproval(): void {
+  if (activeApproval || approvalQueue.length === 0) return;
+  const item = approvalQueue.shift()!;
+  activeApproval = item;
+  approvalTitle.textContent = item.title;
+  approvalDetail.textContent = item.detail;
+  renderApprovalMeta(item.context);
+  approval.hidden = false;
+  const pendingCount = 1 + approvalQueue.length;
+  requestCount.textContent = `${pendingCount} pending`;
+  requestState.textContent = 'Awaiting approval';
+  renderRequest(
+    item.title,
+    approvalQueue.length
+      ? `Waiting for your decision (+${approvalQueue.length} queued)`
+      : 'Waiting for your decision',
+  );
+  approveButton.focus();
+  const finish = (approved: boolean): void => {
+    cancelApproval = undefined;
+    activeApproval = undefined;
+    approval.hidden = true;
+    approveButton.onclick = null;
+    rejectButton.onclick = null;
+    requestCount.textContent = `${approvalQueue.length} pending`;
+    requestState.textContent = approved ? 'Approved' : 'Rejected';
+    renderRequest(item.title, approved ? 'Approved locally' : 'Rejected locally');
+    item.resolve(approved);
+    presentNextApproval();
+  };
+  approveButton.onclick = () => finish(true);
+  rejectButton.onclick = () => finish(false);
+  cancelApproval = () => finish(false);
+}
+
 function requestApproval(
   title: string,
   detail: string,
   context?: ApprovalContext,
 ): Promise<boolean> {
-  if (cancelApproval) return Promise.resolve(false);
-  approvalTitle.textContent = title;
-  approvalDetail.textContent = detail;
-  renderApprovalMeta(context);
-  approval.hidden = false;
-  requestCount.textContent = '1 pending';
-  requestState.textContent = 'Awaiting approval';
-  renderRequest(title, 'Waiting for your decision');
-  approveButton.focus();
   return new Promise((resolve) => {
-    const finish = (approved: boolean): void => {
-      cancelApproval = undefined;
-      approval.hidden = true;
-      requestCount.textContent = '0 pending';
-      requestState.textContent = approved ? 'Approved' : 'Rejected';
-      renderRequest(title, approved ? 'Approved locally' : 'Rejected locally');
-      approveButton.onclick = null;
-      rejectButton.onclick = null;
-      resolve(approved);
-    };
-    approveButton.onclick = () => finish(true);
-    rejectButton.onclick = () => finish(false);
-    cancelApproval = () => finish(false);
+    approvalQueue.push({ title, detail, context, resolve });
+    if (activeApproval) {
+      const pendingCount = 1 + approvalQueue.length;
+      requestCount.textContent = `${pendingCount} pending`;
+      return;
+    }
+    presentNextApproval();
   });
 }
 
@@ -538,7 +573,7 @@ function closeActiveSession(): void {
 }
 
 function closeAllSessions(): void {
-  cancelApproval?.();
+  cancelAllApprovals();
   const entries = sessions.clear();
   syncActiveSession();
   for (const entry of entries) {
@@ -697,6 +732,7 @@ function connectModal(): ConnectModal {
       relays,
       methods: capabilities,
       account: account?.address,
+      relayPolicy: { allowLocalhost: relaySettings.allowLocalhost, unknown: relaySettings.unknown },
     }),
     qr: { logo: qrLogo, logoSize: 0.2, logoPadding: 0.12, margin: 4 },
     onAction: (action, wallet) => {

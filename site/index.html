@@ -30,9 +30,9 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <div class="eyebrow">ERC-X connect=v1 · NIP-44 · EVM</div>
+          <div class="eyebrow">Pairwise ephemeral-e2ee · connect=v1 · EVM</div>
           <h1>Dapp Connect</h1>
-          <p class="lede">Pairwise sessions over Nostr relays. Invitations select the envelope and relays; wallets approve every request locally.</p>
+          <p class="lede">Pairwise ephemeral-e2ee sessions over Nostr relays. Invitations select the envelope and relays; wallets approve every request locally.</p>
           <div class="launch">
             <a class="launch-card" href="./dapp/" target="_blank" rel="noopener noreferrer">
               <span class="launch-tag">/dapp</span>
@@ -80,38 +80,34 @@
 
       <section class="docs-section">
         <div class="section-head">
-          <h2>Module contracts</h2>
-          <span>implementation boundaries</span>
+          <h2>Core contracts</h2>
+          <span>dapp-connect</span>
         </div>
         <div class="doc-grid compact">
-          <a class="doc-card" href="./docs/lib/ERCX/"><strong>ERC-X core</strong><span>Transport, session, controls, chunks, reconnect.</span></a>
-          <a class="doc-card" href="./docs/lib/EVM/"><strong>EVM</strong><span>Facades, ABI connector, RPC adapter, access manifest.</span></a>
-          <a class="doc-card" href="./docs/lib/ENS/"><strong>ENS</strong><span>ENSv2 reads and host-owned name resolution.</span></a>
-          <a class="doc-card" href="./docs/lib/NOSTRCONNECT/"><strong>NIP-46</strong><span>Standard bunker and nostrconnect flows.</span></a>
-          <a class="doc-card" href="./docs/lib/WALLETCONNECT/"><strong>WalletConnect</strong><span>Separate CAIP session and EVM adapter.</span></a>
-          <a class="doc-card" href="./docs/lib/IPLD/"><strong>IPLD</strong><span>CID blocks, DAG-CBOR, bounded exchange.</span></a>
-          <a class="doc-card" href="./docs/lib/SHARED/"><strong>Shared</strong><span>Protocol-neutral contracts and EVM codec.</span></a>
+          <a class="doc-card" href="./docs/lib/ERCX/"><strong>Dapp Connect core</strong><span>Transport, session, controls, chunks, reconnect.</span></a>
+          <a class="doc-card" href="./docs/lib/SHARED/"><strong>Shared helpers</strong><span>Protocol-neutral contracts and EVM codec.</span></a>
           <a class="doc-card" href="./docs/lib/POOL/"><strong>Relay pool</strong><span>Auth-scoped sockets and subscription leases.</span></a>
-          <a class="doc-card" href="./docs/lib/RELAY-INFO/"><strong>Relay info</strong><span>NIP-11 limits and policy input.</span></a>
-          <a class="doc-card" href="./docs/lib/CAPABILITIES/"><strong>Capabilities</strong><span>Sign, message, and sats helpers.</span></a>
-          <a class="doc-card" href="./docs/lib/IDENTITY/"><strong>Identity</strong><span>Pure ENS and NIP-05 syntax checks.</span></a>
-          <a class="doc-card" href="./docs/STATUS/"><strong>Status &amp; tasks</strong><span>Local evidence, known gaps, external gates.</span></a>
+          <a class="doc-card" href="./docs/lib/RELAY-INFO/"><strong>Relay info (NIP-11)</strong><span>NIP-11 limits and policy input.</span></a>
         </div>
       </section>
 
       <section class="docs-section">
         <div class="section-head">
-          <h2>Research notes</h2>
-          <span>alternatives and evidence</span>
+          <h2>SDK contracts</h2>
+          <span>@dapp-connect/sdk</span>
         </div>
-        <div class="doc-grid">
-          <a class="doc-card" href="./docs/research/ERC-REVIEW/"><strong>ERC review</strong><span>Draft boundaries, retained decisions, conformance audit.</span></a>
-          <a class="doc-card" href="./docs/research/DEPENDENCIES/"><strong>Dependencies</strong><span>What is delegated to maintained libraries and why.</span></a>
-          <a class="doc-card" href="./docs/research/IPLD-GATEWAYS/"><strong>IPLD gateways</strong><span>Content addressing, retrieval evidence, deferred proofs.</span></a>
-          <a class="doc-card" href="./docs/research/TRANSPORT/"><strong>Transport notes</strong><span>Nostr transport alternatives, relay storage, and authentication.</span></a>
-          <a class="doc-card" href="./docs/raw/README/"><strong>Raw vectors</strong><span>Signed events, manifest graph, and chunk envelopes.</span></a>
+        <div class="doc-grid compact">
+          <a class="doc-card" href="./docs/lib/EVM/"><strong>EVM</strong><span>Facades, ABI connector, RPC adapter, access manifest.</span></a>
+          <a class="doc-card" href="./docs/lib/NOSTRCONNECT/"><strong>Nostr Connect (NIP-46)</strong><span>Standard bunker and nostrconnect flows.</span></a>
+          <a class="doc-card" href="./docs/lib/WALLETCONNECT/"><strong>WalletConnect v2</strong><span>Separate CAIP session and EVM adapter.</span></a>
+          <a class="doc-card" href="./docs/lib/IPLD/"><strong>IPLD</strong><span>CID blocks, DAG-CBOR, bounded exchange.</span></a>
+          <a class="doc-card" href="./docs/lib/ENS/"><strong>ENS</strong><span>ENSv2 reads and host-owned name resolution.</span></a>
+          <a class="doc-card" href="./docs/lib/IDENTITY/"><strong>Identity</strong><span>Pure ENS and NIP-05 syntax checks.</span></a>
+          <a class="doc-card" href="./docs/lib/CAPABILITIES/"><strong>Capabilities</strong><span>Sign, message, and sats helpers.</span></a>
+          <a class="doc-card" href="./docs/STATUS/"><strong>Status &amp; tasks</strong><span>Local evidence, known gaps, external gates.</span></a>
         </div>
       </section>
+
     </main>
 
     <footer class="site-footer">

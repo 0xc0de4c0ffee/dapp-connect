@@ -565,18 +565,39 @@ button.primary:hover:not(:disabled), .approval-actions .approve:hover:not(:disab
   align-items: stretch;
   margin-top: 18px;
 }
-.dap-dashboard, .dapp-dashboard {
+.dapp-dashboard {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
   grid-template-areas:
-    "session connection"
-    "requests manifest";
+    "session requests";
 }
 .wallet-dashboard {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     "account connection"
-    "sessions inbox"
-    "details provider";
+    "sessions inbox";
 }
+.dev-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+  gap: 16px;
+  align-items: stretch;
+  margin-bottom: 16px;
+}
+.dev-grid > .panel { margin-top: 0; height: 100%; min-width: 0; }
+.inline-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--orange);
+  font: 500 11px/1.4 var(--mono);
+  text-decoration: none;
+}
+.inline-ref:hover { text-decoration: underline; }
+.defs a { color: var(--orange); text-decoration: none; }
+.defs a:hover { text-decoration: underline; }
+.steps a { color: var(--orange); text-decoration: none; }
+.steps a:hover { text-decoration: underline; }
 .dashboard-grid > .panel {
   display: flex;
   flex-direction: column;
@@ -810,7 +831,7 @@ pre.code-block {
 
 /* Responsive layout */
 @media (max-width: 980px) {
-  .layout-grid, .workspace, .cols, .settings-grid, .reference-grid { grid-template-columns: minmax(0, 1fr); }
+  .layout-grid, .workspace, .cols, .settings-grid, .reference-grid, .dev-grid { grid-template-columns: minmax(0, 1fr); }
   .dashboard-grid, .dapp-dashboard, .wallet-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
   .dashboard-grid > .panel, .reference-grid > .panel { grid-area: auto; height: auto; }
   .settings-grid .span-2 { grid-column: auto; }

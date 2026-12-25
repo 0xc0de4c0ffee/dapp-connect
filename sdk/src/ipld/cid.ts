@@ -100,7 +100,9 @@ export function cidBase32(cid: Cid): string {
 }
 
 export function parseCid(text: string): { codec: number; digest: Uint8Array } {
-  if (typeof text !== 'string' || text.length < 2) throw new Error('CID text is invalid');
+  if (typeof text !== 'string' || text.length < 2 || text.length > 128) {
+    throw new Error('CID text is invalid');
+  }
   const multibase = text[0];
   const decoder = multibase === 'k' ? multibase36
     : multibase === 'b' ? multibase32

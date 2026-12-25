@@ -1,6 +1,7 @@
 # Protocol overview
 
-[Dapp Connect `connect=v1`](DAPP-CONNECT.md) and
+[Dapp Connect `connect=v1`](DAPP-CONNECT.md) (pairwise ephemeral-e2ee sessions
+over Nostr relays) and
 [Nostr Connect (NIP-46)](https://github.com/nostr-protocol/nips/blob/master/46.md)
 are separate profiles. They share Nostr signed events, NIP-44 encryption, relay
 transport, and EVM method names, but use distinct URI schemes, request shapes,

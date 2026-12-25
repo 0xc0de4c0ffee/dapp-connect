@@ -1,4 +1,4 @@
-# ERC-X core module specification
+# Dapp Connect core (ERC-X)
 
 Status: alpha. Normative for `core/src/`. The wire specification is
 [Dapp Connect](../DAPP-CONNECT.md); this document describes the module layout,

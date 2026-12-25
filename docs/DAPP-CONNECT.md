@@ -287,10 +287,13 @@ advertisement and directional selection. Application methods begin
 unselected. The `session_` prefix is reserved.
 
 `session_select` MUST replace the receiver's inbound set with the sorted
-supported subset of the offer. The requester adopts the reply exactly.
-Selection is directional transport admission, not account access or approval.
-A peer MUST NOT infer inbound selection from an outbound result. A
-`session_capabilities` result lists support, not grants.
+supported subset of the offer. Because `session_chunk` and
+`session_chunk_ready` are required capabilities, an offer or reply omitting
+either (including an empty `methods: []` offer) is a protocol error and MUST
+close the session. The requester adopts a valid reply exactly. Selection is
+directional transport admission, not account access or approval. A peer MUST
+NOT infer inbound selection from an outbound result. A `session_capabilities`
+result lists support, not grants.
 
 `session_ping` confirms liveness or reconnect. Active `session_capabilities`
 reflects current support.
@@ -298,13 +301,15 @@ reflects current support.
 `session_batch` contains 1..32 items and executes them in order without
 atomicity, returning one result or error per item. The batch is rejected with
 `-32602` without dispatch or session closure if an item is malformed,
-duplicated, unselected, a control, `wallet_sendCalls`, an account-access method
-(`eth_requestAccounts`), a subscription method (`eth_subscribe`,
-`eth_unsubscribe`), a permission method (`wallet_*Permissions`), or a
-chain-change method (`wallet_addEthereumChain`,
-`wallet_switchEthereumChain`). An item without `chainId` inherits the batch
-`chainId`. `session_batch` and its responses occupy one event. Requests do not
-fragment implicitly; a response exceeding one event is chunked when needed.
+duplicated, unselected, a control, `wallet_sendCalls`, an account-access or
+connection method (`eth_requestAccounts`, `wallet_connect`,
+`wallet_disconnect`), a subscription method (`eth_subscribe`,
+`eth_unsubscribe`), a permission method (`wallet_*Permissions`,
+`wallet_revokeExecutionPermission`), or a chain-change method
+(`wallet_addEthereumChain`, `wallet_switchEthereumChain`). An item without
+`chainId` inherits the batch `chainId`. `session_batch` and its responses
+occupy one event. Requests do not fragment implicitly; a response exceeding
+one event is chunked when needed.
 
 ### Chunked requests and responses
 

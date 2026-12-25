@@ -1,4 +1,4 @@
-# `sdk/src/walletconnect` specification
+# WalletConnect v2
 
 Status: alpha. Normative for WalletConnect v2 support.
 

@@ -2,12 +2,12 @@
 
 Date: 2026-12-25. The [Dapp Connect](DAPP-CONNECT.md) and [manifest](DAPP-MANIFEST.md)
 drafts are the wire specifications. Core implements `dapp://` and `whisper://`
-sessions with capability confirmation. Standard NIP-46, WalletConnect, ENS,
-and NIP-47 remain separate modules.
+pairwise ephemeral-e2ee sessions with capability confirmation. Standard NIP-46,
+WalletConnect, ENS, and NIP-47 remain separate modules.
 
 ## Validation
 
-Local suite passes: core 209, SDK 340, boundary/entrypoints 7, research 1,
+Local suite passes: core 210, SDK 341, boundary/entrypoints 7, research 1,
 `check:docs` (33 files), `check:raw` (70 signed events, 1 DAG-CBOR manifest
 variant, 3 chunk envelopes), `manifest` build/pin/check (local Kubo 5001/8080
 and Tacit API/Orbitor 200), typecheck, build, examples build, `build:site`,
@@ -68,15 +68,15 @@ Full list: [TASK.md](TASK.md).
 - Manifest leaves are single CID-verified blocks; plain JSON, DAG-JSON, DAG-PB,
   and UnixFS are excluded. Discovery accepts explicit CID or path only; name
   resolution is host-owned; trustless CAR proof is open.
-- `loadSignedManifestPresentation` verifies every signature and supports
-  optional `trustedOrigin` and `trustedSigners` constraints.
+- Default manifest retrieval (`fetchManifest`, `fetchManifestHttp`,
+  `fetchManifestCid`) verifies `envelope.signatures` whenever present;
+  `loadSignedManifestPresentation` adds optional `trustedOrigin` and
+  `trustedSigners` constraints.
 - `EvmConnector.announce()` retains the last accepted acknowledgement as
   `acknowledged` for host policy; it does not gate `binding()` or
   `Rpc.sendTransaction()`.
 - The example wallet validates `evm_manifest` structurally and asks for
   acknowledgement; it does not verify the author or grant future policy.
-- Pending regressions: superseded reconnect with a busy waiter and manifest
-  signature rejection during default retrieval.
 
 ## External gates
 

@@ -40,6 +40,7 @@ test('signing-only wallet negotiates a reduced method list on the dapp', async (
   await page.goto('/');
   const wallet = await page.context().newPage();
   await gotoWallet(wallet);
+  await wallet.getByRole('link', { name: 'Reference' }).first().click();
   await wallet.locator('#wallet-mode').click();
   await expect(wallet.locator('#wallet-mode')).toHaveText('Switch to read + sign mode');
   await openWalletModal(wallet);

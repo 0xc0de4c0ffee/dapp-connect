@@ -1,7 +1,7 @@
-# `sdk/src/nostrconnect` specification
+# Nostr Connect (NIP-46)
 
 Status: alpha. Normative for standard NIP-46. Dapp Connect is a separate
-protocol in [lib/ERCX](ERCX.md).
+protocol in [ERCX](ERCX.md).
 
 ## Scope
 
@@ -89,7 +89,8 @@ before decryption; the default event ceiling is 1 MiB.
 - NIP-44 does not provide forward secrecy.
 - Metadata, origin, and pubkeys are hints until authorized locally.
 - A signer may provide an application `ConnectionSecretStore` with atomic
-  `claim` and rollback `release`. Core keeps only an in-memory replay set.
+  `claim` and rollback `release`. The NIP-46 module keeps only a bounded
+  in-memory replay set.
 - Runtime failures use `Nip46Error.code`; remote errors use `remote_error`.
 - Bunker, reverse pairing, and request parsing do not accept Dapp Connect
   invitations or messages.

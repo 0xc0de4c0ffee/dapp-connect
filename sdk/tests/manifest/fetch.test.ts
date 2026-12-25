@@ -279,3 +279,23 @@ test('root and envelope byte limits clamp caller overrides', async () => {
   await expect(fetchRootViaEnvelope(bigCid, oversized, { maxRootBytes: 8 * 1024 * 1024 }))
     .rejects.toThrow('too large');
 });
+
+test('default manifest retrieval rejects an envelope with an invalid signature', async () => {
+  const signedEnvelope: ManifestEnvelope = {
+    version: 1,
+    root: { '/': rootCid },
+    signatures: [{
+      signer: `nostr:1237:${'11'.repeat(32)}`,
+      signature: '00'.repeat(64),
+    }],
+  };
+  const envelopeBytes = encodeManifestEnvelope(signedEnvelope);
+  const rootBytes = encodeManifestRoot(root);
+  const envCid = manifestEnvelopeCid(signedEnvelope);
+  await expect(fetchManifestCid(
+    { cid: envCid },
+    {
+      cidResolver: async (cid) => (cid === envCid ? envelopeBytes : rootBytes),
+    },
+  )).rejects.toThrow('signature is invalid');
+});

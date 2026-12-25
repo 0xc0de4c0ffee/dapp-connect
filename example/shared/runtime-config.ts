@@ -36,7 +36,6 @@ export function buildRuntimeConfig(input: RuntimeConfigInput): Record<string, un
       reference: view?.manifest ?? null,
       gateways: [...config.manifestGateways],
     },
-    ...(config.manifest === undefined ? {} : { manifest: config.manifest }),
     ...(config.manifestGateway === undefined ? {} : { manifestGateway: config.manifestGateway }),
     relays: {
       configured: [...input.relays],

@@ -899,3 +899,21 @@ test('invite and connect advertise only relay-admitted relays', async () => {
     await consumer.close();
   }
 });
+
+test('superseded reconnect resolves a concurrent waitForSession waiter', async () => {
+  const { initiator, responder } = await connected();
+  await initiator.select(['session_reconnect']);
+  await responder.select(['session_reconnect']);
+  const first = initiator.reconnect();
+  const second = responder.reconnect();
+  const waiter = initiator.waitForSession();
+  const [r1, r2, w] = await Promise.allSettled([first, second, waiter]);
+  expect(r1.status === 'fulfilled' || r2.status === 'fulfilled').toBe(true);
+  expect(w.status).toBe('fulfilled');
+  expect(initiator.state.status).toBe('active');
+  expect(responder.state.status).toBe('active');
+  expect(initiator.state.remotePubkey).toBe(responder.publicKey);
+  expect(responder.state.remotePubkey).toBe(initiator.publicKey);
+  await initiator.close();
+  await responder.close();
+});

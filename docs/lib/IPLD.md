@@ -1,4 +1,4 @@
-# IPLD module specification
+# IPLD and CID blocks
 
 Status: alpha. Normative for `sdk/src/ipld/`.
 

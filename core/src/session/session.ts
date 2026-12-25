@@ -274,6 +274,10 @@ export class Session {
     return this.#selection.outbound();
   }
 
+  onInboundSelect(listener: (methods: string[]) => void): () => void {
+    return this.#selection.onInboundChange(listener);
+  }
+
   handle(method: string, handler: Handler): void {
     if (!isMethodName(method) || isSessionMethod(method)) {
       throw new Error('method is reserved or invalid');

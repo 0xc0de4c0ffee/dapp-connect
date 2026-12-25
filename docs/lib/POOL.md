@@ -1,4 +1,4 @@
-# Relay pool and subscription specification
+# Relay pool and subscriptions
 
 Status: alpha. Normative for `core/src/common/pool.ts` and
 `core/src/common/relay-subscription.ts`.

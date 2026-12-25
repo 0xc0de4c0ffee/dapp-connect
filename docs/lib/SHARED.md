@@ -1,4 +1,4 @@
-# `lib/shared` specification
+# Shared core helpers
 
 Status: alpha. Normative for protocol-neutral core helpers.
 
@@ -32,8 +32,9 @@ NIP-11 I/O uses the separate `dapp-connect/relay-info` subpath.
   context carries `chainId` for chain-bound bridges.
 - `EvmHandlerContext`: handler `id`, `method`, and optional effective `chainId`.
 
-ERC-X extends the channel contract with `setEnvelope`, `createRotation`, and
-optional `canSend` in `core/src/transport/channel.ts`.
+ERC-X extends the channel contract with `setEnvelope`, `createRotation`,
+optional `canSend`, `prepareEvent`, `publishPrepared`, and `queryStored` in
+`core/src/transport/channel.ts`.
 
 ## Bounds
 

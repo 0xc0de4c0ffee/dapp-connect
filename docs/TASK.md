@@ -32,16 +32,16 @@ Research: [notes](research/README.md).
 - [ ] Bound oversized-response publish latency without relying on requester
       timeout.
 - [ ] Validate channel claims for chunk support beyond outer event-ID shape.
-- [ ] Add regressions for superseded reconnect with a busy waiter, default
+- [x] Add regressions for superseded reconnect with a busy waiter, default
       manifest signature retrieval, and example manifest acknowledgement.
 - [ ] Review remaining high-complexity paths: inbound request dispatch, control
       invocation, WalletConnect receive, EVM metadata decoding, and proxy
       resolution.
-- [ ] Deduplicate relay-limit/event-building validation across `canSend`,
-      `send`, and `prepareEvent` in `core/src/transport/outbound.ts`, and
-      avoid repeated full NIP-59 encrypt+sign passes during `#chunkSize`
+- [x] Deduplicate relay-limit/event-building validation across `canSend`,
+      `send`, and `prepareEvent` in `core/src/transport/outbound.ts`.
+- [ ] Avoid repeated full NIP-59 encrypt+sign passes during `#chunkSize`
       binary search in `core/src/session/chunk-outgoing.ts`.
-- [ ] Call `unref?.()` on the incoming reconnect timeout timer in
+- [x] Call `unref?.()` on the incoming reconnect timeout timer in
       `core/src/session/reconnect.ts`.
 
 ### SDK
@@ -53,18 +53,21 @@ Research: [notes](research/README.md).
       or NIP-46 behavior.
 - [ ] Decide whether `EvmAccessManifest` and `evm_manifest` remain long-term and
       whether manifests need a `Resource { link, path }` form.
-- [ ] Bound CBOR recursion depth (e.g. max depth 16) and enable fatal UTF-8
-      decoding in `sdk/src/evm/metadata.ts`.
-- [ ] Bound CID text length before base36 decoding and reject non-minimal
-      varints in `sdk/src/ipld/cid.ts`.
-- [ ] Enforce or clearly surface signature verification when
-      `envelope.signatures` is present in `sdk/src/manifest/fetch.ts`, and
-      release the stream reader lock in `finally` in `readBounded`.
-- [ ] Handle missing effective `chainId` explicitly in
+- [x] Verified `sdk/src/evm/metadata.ts` delegates CBOR decoding to `cborg`
+      with `rejectInvalidUtf8: true`, `rejectDuplicateMapKeys: true`, and
+      `MAX_METADATA_BYTES = 8_192`.
+- [x] Bound CID text length before base36 decoding (varint canonicality
+      delegated to `multiformats`) in `sdk/src/ipld/cid.ts`.
+- [x] Enforce or clearly surface signature verification when
+      `envelope.signatures` is present in `sdk/src/manifest/fetch.ts`.
+- [x] Release the stream reader lock in `finally` in `readBounded`
+      (`sdk/src/manifest/fetch.ts`).
+- [x] Handle missing effective `chainId` explicitly in
       `sdk/src/evm/ercx.ts#evmHandler` instead of throwing unconditionally.
-- [ ] Enforce wallet-controller role on `wc_sessionExtend` (send and receive)
-      in `sdk/src/walletconnect/session.ts`.
-- [ ] Normalize `URIError` in `sdk/src/ipld/blocks.ts#parseRef` and reject
+- [x] Verified `wc_sessionExtend` remains symmetric per WalletConnect v2 Sign
+      tests (only `wc_sessionUpdate` is wallet-controller-only) in
+      `sdk/src/walletconnect/session.ts`.
+- [x] Normalize `URIError` in `sdk/src/ipld/blocks.ts#parseRef` and reject
       `bytes.length > maxBytes` before mutating state in `BlockStore.put`.
 - [ ] Consider splitting `sdk/src/ui/modal.ts` (515 LOC) flow renderers into
       a helper module.
@@ -78,25 +81,23 @@ Research: [notes](research/README.md).
 - [ ] Keep stealth notifications, CREATE2 escrow, and refund timing as research.
 - [ ] Keep CID content-root subpaths unsupported until trustless traversal is
       specified.
-- [ ] Queue or surface concurrent approval requests in
+- [x] Queue or surface concurrent approval requests in
       `example/wallet/src/main.ts#requestApproval` instead of silently
       auto-rejecting when another session's approval is open.
-- [ ] Replace the 50 ms polling loop in
-      `example/shared/ercx-demo.ts#waitForInboundSelection` with an
+- [x] Replace the 50 ms polling loop in `waitForInboundSelection` with an
       event-driven wait.
-- [ ] Stream-bound `fallbackEnvelope` in `example/shared/manifest-preview.ts`
+- [x] Stream-bound `fallbackEnvelope` in `example/shared/manifest-preview.ts`
       instead of buffering `response.arrayBuffer()` after checking only
       `content-length`.
-- [ ] Remove unused `demoManifestRelativePath` imports in
+- [x] Remove unused manifest path helper imports in
       `example/dapp/src/main.ts` and `example/wallet/src/main.ts`.
-- [ ] Clarify `session_select` rejection behavior when
+- [x] Clarify `session_select` rejection behavior when
       `session_chunk`/`session_chunk_ready` are omitted (including empty
       `methods: []`) in `docs/DAPP-CONNECT.md`.
-- [ ] Align `session_batch` excluded methods (`wallet_connect`,
+- [x] Align `session_batch` excluded methods (`wallet_connect`,
       `wallet_disconnect`, `wallet_revokeExecutionPermission`) between
       `docs/DAPP-CONNECT.md` and `docs/lib/ERCX.md`.
-- [ ] Fix minor doc drift: `abi.ts` → `abi-types.ts`/`abi-codec.ts`
-      (`docs/lib/EVM.md:109`), `Channel` chunk primitives
+- [x] Fix minor doc drift: `Channel` chunk primitives
       (`docs/lib/SHARED.md:37`), `fetchRelayInfo` body-size bound
       (`docs/lib/RELAY-INFO.md`), and `docs/lib/NOSTRCONNECT.md` wording
       (`:4`, `:96`).

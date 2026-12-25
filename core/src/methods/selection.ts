@@ -8,6 +8,7 @@ export interface MethodAdmission {
 export class Selection implements MethodAdmission {
   #inbound = new Set<string>();
   #outbound = new Set<string>();
+  #listeners = new Set<(methods: string[]) => void>();
 
   inbound(): string[] {
     return [...this.#inbound].sort();
@@ -25,10 +26,18 @@ export class Selection implements MethodAdmission {
     return this.#outbound.has(method);
   }
 
+  onInboundChange(listener: (methods: string[]) => void): () => void {
+    this.#listeners.add(listener);
+    return () => { this.#listeners.delete(listener); };
+  }
+
   selectIncoming(value: unknown, available: (method: string) => boolean): string[] {
     const requested = asMethods(value);
     const accepted = requested.filter(available).sort();
     this.#inbound = new Set(accepted);
+    for (const listener of [...this.#listeners]) {
+      try { listener([...accepted]); } catch { /* listener errors stay isolated */ }
+    }
     return accepted;
   }
 
@@ -45,5 +54,6 @@ export class Selection implements MethodAdmission {
   clear(): void {
     this.#inbound.clear();
     this.#outbound.clear();
+    this.#listeners.clear();
   }
 }

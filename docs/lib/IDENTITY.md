@@ -1,4 +1,4 @@
-# `lib/identity` specification
+# Identity syntax
 
 Status: alpha. Normative syntax helpers.
 

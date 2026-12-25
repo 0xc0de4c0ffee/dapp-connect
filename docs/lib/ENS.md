@@ -1,4 +1,4 @@
-# `lib/ens` specification
+# ENS resolution
 
 Status: alpha. SDK/application-only. Not an ERC-X wire requirement.
 

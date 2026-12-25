@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dapp Connect — Example dapp</title>
+    <title>Dapp Connect — Example Vault</title>
     <meta name="description" content="Pairwise Dapp Connect application example over Nostr relays." />
     <meta name="theme-color" content="#E8E0CC" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -60,23 +60,19 @@
         <a href="#overview" data-spa-link>Overview</a>
         <a href="#protocol" data-spa-link>Reference</a>
         <a href="#activity" data-spa-link>Activity</a>
-        <a href="#settings" data-spa-link>Settings</a>
+        <a href="#settings" data-spa-link>Config</a>
       </nav>
 
       <section class="spa-view" data-spa-view="overview">
-        <div class="notice" role="note">
-          <span class="notice-mark" aria-hidden="true">!</span>
-          <div><strong>Research preview. No real funds or accounts.</strong><p>Pairing connects a wallet over Nostr and does not grant account access or approve requests.</p></div>
-        </div>
-
         <div class="page-head">
           <div>
-            <div class="eyebrow">ERC-X connect=v1 · EVM profile</div>
+            <div class="eyebrow">Example Vault · Dapp Connect</div>
             <h1>Dapp session</h1>
-            <p class="lede">Pair a wallet over Nostr; every signature and transaction asks for local approval.</p>
+            <p class="lede">Pairwise ephemeral-e2ee session. Connect a wallet to read your simulated vault balance and sign messages or test transactions.</p>
+            <a class="inline-ref" href="#protocol" data-spa-link>View connection details, keys &amp; protocol docs →</a>
           </div>
           <div class="trust" aria-label="Protocol guarantees">
-            <span>pairwise keys</span><span>NIP-44 encrypted</span><span>local approval</span>
+            <span>local approval</span><span>no real funds</span>
           </div>
         </div>
 
@@ -98,25 +94,6 @@
             <div class="status-card">
               <div class="status-label"><span>Last result</span><span id="request-state">Ready</span></div>
               <pre id="status">Ready.</pre>
-            </div>
-          </section>
-
-          <section class="panel area-connection" id="peer-panel" aria-labelledby="connection-title">
-            <div class="panel-head">
-              <div><h2 id="connection-title">Connection details</h2><p class="panel-sub">Display context only; not authorization.</p></div>
-              <span class="pill quiet" id="ercx-state">Idle</span>
-            </div>
-            <dl class="detail-list">
-              <div><dt>Direction</dt><dd id="ercx-direction">—</dd></div>
-              <div><dt>Authority</dt><dd id="ercx-authority">—</dd></div>
-              <div><dt>Origin</dt><dd id="ercx-origin">—</dd></div>
-              <div><dt>Envelope</dt><dd id="session-envelope">—</dd></div>
-              <div><dt>Your ephemeral key</dt><dd id="local-transport-key">—</dd></div>
-              <div><dt>Peer ephemeral key</dt><dd id="peer-transport-key">—</dd></div>
-              <div><dt>Active relays</dt><dd id="session-relays">—</dd></div>
-            </dl>
-            <div class="btn-row panel-actions">
-              <button id="ercx-reconnect" class="small" type="button" disabled>Reconnect session</button>
             </div>
           </section>
 
@@ -143,8 +120,36 @@
               </div>
             </div>
           </section>
+        </div>
+      </section>
 
-          <section class="panel area-manifest" aria-labelledby="manifest-title">
+      <section class="spa-view" data-spa-view="protocol" hidden>
+        <div class="notice" role="note" style="margin-bottom: 16px;">
+          <span class="notice-mark" aria-hidden="true">!</span>
+          <div><strong>Research preview. No real funds or accounts.</strong><p>Pairing connects a wallet over Nostr and does not grant account access or approve requests. See <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-CONNECT.md" target="_blank" rel="noopener noreferrer">DAPP-CONNECT.md</a> and <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-MANIFEST.md" target="_blank" rel="noopener noreferrer">DAPP-MANIFEST.md</a>.</p></div>
+        </div>
+
+        <div class="dev-grid">
+          <section class="panel" id="peer-panel" aria-labelledby="connection-title">
+            <div class="panel-head">
+              <div><h2 id="connection-title">Connection details</h2><p class="panel-sub">Display context only; not authorization.</p></div>
+              <span class="pill quiet" id="ercx-state">Idle</span>
+            </div>
+            <dl class="detail-list">
+              <div><dt>Direction</dt><dd id="ercx-direction">—</dd></div>
+              <div><dt>Authority</dt><dd id="ercx-authority">—</dd></div>
+              <div><dt>Origin</dt><dd id="ercx-origin">—</dd></div>
+              <div><dt>Envelope</dt><dd id="session-envelope">—</dd></div>
+              <div><dt>Your ephemeral key</dt><dd id="local-transport-key">—</dd></div>
+              <div><dt>Peer ephemeral key</dt><dd id="peer-transport-key">—</dd></div>
+              <div><dt>Active relays</dt><dd id="session-relays">—</dd></div>
+            </dl>
+            <div class="btn-row panel-actions">
+              <button id="ercx-reconnect" class="small" type="button" disabled>Reconnect session</button>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="manifest-title">
             <div class="panel-head">
               <div><h2 id="manifest-title">Manifest &amp; trust</h2><p class="panel-sub">Application context is unverified until locally bound.</p></div>
               <span class="pill quiet">Context</span>
@@ -155,11 +160,10 @@
             </div>
             <div class="subhead" id="ercx-manifest-preview" hidden></div>
             <div class="info" id="ercx-note">No session.</div>
+            <a class="inline-ref" href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-MANIFEST.md" target="_blank" rel="noopener noreferrer">Dapp Manifest spec →</a>
           </section>
         </div>
-      </section>
 
-      <section class="spa-view" data-spa-view="protocol" hidden>
         <div class="reference-grid">
           <section class="panel">
             <div class="panel-head">
@@ -253,7 +257,7 @@
               <div id="relay-settings-status" class="info">Saved relays apply to new invitations and connections.</div>
             </form>
             <pre id="relay-status" class="code-block">Loading…</pre>
-            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Curated public relays and localhost are trusted; unknown relays stay available with a warning. Relays are policy choices, not identity or approval authorities.</div>
+            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Curated public relays and localhost are trusted; unknown relays stay available with a warning. Relays are policy choices, not identity or approval authorities. See <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/lib/POOL.md" target="_blank" rel="noopener noreferrer">POOL.md</a> and <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</div>
             <div class="relay-list" id="relay-allowlist"></div>
           </section>
 
@@ -297,7 +301,7 @@
           <a href="#overview" data-spa-link>Overview</a>
           <a href="#protocol" data-spa-link>Reference &amp; specs</a>
           <a href="#activity" data-spa-link>Activity</a>
-          <a href="#settings" data-spa-link>Settings</a>
+          <a href="#settings" data-spa-link>Config</a>
         </nav>
       </footer>
     </main>

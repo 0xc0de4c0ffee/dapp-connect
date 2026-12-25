@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dapp Connect — Example wallet</title>
+    <title>Dapp Connect — Passkey Wallet</title>
     <meta name="description" content="Passkey Dapp Connect wallet example over Nostr relays." />
     <meta name="theme-color" content="#15130E" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -59,23 +59,19 @@
         <a href="#overview" data-spa-link>Overview</a>
         <a href="#protocol" data-spa-link>Reference</a>
         <a href="#activity" data-spa-link>Activity</a>
-        <a href="#settings" data-spa-link>Settings</a>
+        <a href="#settings" data-spa-link>Config</a>
       </nav>
 
       <section class="spa-view" data-spa-view="overview">
-        <div class="notice" role="note">
-          <span class="notice-mark" aria-hidden="true">!</span>
-          <div><strong>Research preview. No real funds. Private keys are not stored.</strong><p>Passkey PRF derives the signing key in memory; every request asks for local approval.</p></div>
-        </div>
-
         <div class="page-head">
           <div>
-            <div class="eyebrow">ERC-X connect=v1 · EVM wallet</div>
+            <div class="eyebrow">Passkey Wallet · Dapp Connect</div>
             <h1>Wallet session</h1>
-            <p class="lede">Unlock a passkey, pair a dapp over Nostr, and approve each request locally.</p>
+            <p class="lede">Pairwise ephemeral-e2ee wallet. Unlock a passkey, pair a dapp, and approve each request locally.</p>
+            <a class="inline-ref" href="#protocol" data-spa-link>View peer keys, provider mode &amp; protocol docs →</a>
           </div>
           <div class="trust" aria-label="Wallet guarantees">
-            <span>passkey PRF</span><span>in-memory keys</span><span>local approvals</span>
+            <span>in-memory keys</span><span>local approvals</span>
           </div>
         </div>
 
@@ -133,8 +129,17 @@
             </div>
             <div id="requests" class="empty"><strong>No pending requests</strong></div>
           </section>
+        </div>
+      </section>
 
-          <section class="panel area-details" aria-labelledby="details-title">
+      <section class="spa-view" data-spa-view="protocol" hidden>
+        <div class="notice" role="note" style="margin-bottom: 16px;">
+          <span class="notice-mark" aria-hidden="true">!</span>
+          <div><strong>Research preview. No real funds. Private keys are not stored.</strong><p>Passkey PRF derives the signing key in memory; every request asks for local approval. See <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-CONNECT.md" target="_blank" rel="noopener noreferrer">DAPP-CONNECT.md</a> and <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</p></div>
+        </div>
+
+        <div class="dev-grid">
+          <section class="panel" aria-labelledby="details-title">
             <div class="panel-head">
               <div><h2 id="details-title">Peer &amp; transport keys</h2><p class="panel-sub">Display context only; not authorization.</p></div>
               <span class="pill quiet" id="ercx-state">Idle</span>
@@ -159,7 +164,7 @@
             </div>
           </section>
 
-          <section class="panel area-provider" aria-labelledby="provider-title">
+          <section class="panel" aria-labelledby="provider-title">
             <div class="panel-head">
               <div><h2 id="provider-title">Provider mode</h2><p class="panel-sub">Applies to new ERC-X sessions.</p></div>
               <span class="pill quiet" id="provider-pill">read + sign</span>
@@ -168,11 +173,10 @@
             <div class="btn-row panel-actions">
               <button id="wallet-mode" class="small" type="button" data-mode="read+sign">Switch to signing-only mode</button>
             </div>
+            <a class="inline-ref" href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/lib/EVM.md" target="_blank" rel="noopener noreferrer">EVM facade docs →</a>
           </section>
         </div>
-      </section>
 
-      <section class="spa-view" data-spa-view="protocol" hidden>
         <div class="reference-grid">
           <section class="panel">
             <div class="panel-head">
@@ -261,7 +265,7 @@
               <div id="relay-settings-status" class="info">Saved relays apply to new invitations and connections.</div>
             </form>
             <pre id="relay-status" class="code-block">Loading…</pre>
-            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Curated public relays and localhost are trusted; unknown relays stay available with a warning. Relays are policy choices, not identity or approval authorities.</div>
+            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Curated public relays and localhost are trusted; unknown relays stay available with a warning. Relays are policy choices, not identity or approval authorities. See <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/lib/POOL.md" target="_blank" rel="noopener noreferrer">POOL.md</a> and <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</div>
             <div class="relay-list" id="relay-allowlist"></div>
           </section>
 
@@ -306,7 +310,7 @@
           <a href="#overview" data-spa-link>Overview</a>
           <a href="#protocol" data-spa-link>Reference &amp; specs</a>
           <a href="#activity" data-spa-link>Activity</a>
-          <a href="#settings" data-spa-link>Settings</a>
+          <a href="#settings" data-spa-link>Config</a>
         </nav>
       </footer>
     </main>

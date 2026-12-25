@@ -25,7 +25,9 @@ export class BlockStore {
   }
 
   put(bytes: Uint8Array, codec = RAW_CODEC): Cid {
-    if (bytes.length > MAX_BLOCK_BYTES) throw new Error('Block is too large');
+    if (bytes.length > MAX_BLOCK_BYTES || bytes.length > this.maxBytes) {
+      throw new Error('Block is too large');
+    }
     const cid = createCid(bytes, codec);
     if (this.#blocks.has(cid.text)) {
       this.#touch(cid.text);
@@ -120,10 +122,13 @@ export function parseRef(value: string): { cid: string; path: string[] } {
   if (segments.length > MAX_PATH_SEGMENTS || rest.length > MAX_PATH_BYTES) {
     throw new Error('Payload reference path is too large');
   }
-  return {
-    cid: cidPart,
-    path: segments.filter((segment) => segment.length > 0).map((segment) => decodeURIComponent(segment)),
-  };
+  let path: string[];
+  try {
+    path = segments.filter((segment) => segment.length > 0).map((segment) => decodeURIComponent(segment));
+  } catch {
+    throw new Error('Payload reference is invalid');
+  }
+  return { cid: cidPart, path };
 }
 
 export interface PayloadDescriptor {

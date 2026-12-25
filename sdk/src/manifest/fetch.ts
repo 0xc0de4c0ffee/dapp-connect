@@ -10,6 +10,7 @@ import {
   type ManifestRoot,
 } from './model.ts';
 import { parseManifestEnvelope, parseManifestRoot } from './parse.ts';
+import { verifyManifestSignatures, type Erc1271Verifier } from './signature.ts';
 
 export const MANIFEST_ACCEPT =
   'application/vnd.ercx.manifest+cbor, application/cbor';
@@ -59,6 +60,7 @@ export type ManifestCidResolver = (
 export interface ManifestFetchOptions {
   fetch?: ManifestFetchLike;
   cidResolver?: ManifestCidResolver;
+  erc1271?: Erc1271Verifier;
   timeoutMs?: number;
   maxEnvelopeBytes?: number;
   maxRootBytes?: number;
@@ -153,16 +155,20 @@ async function readBounded(
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!(value instanceof Uint8Array)) fail('Manifest response body is invalid');
-    total += value.length;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      fail('Manifest response is too large');
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) fail('Manifest response body is invalid');
+      total += value.length;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        fail('Manifest response is too large');
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+  } finally {
+    reader.releaseLock();
   }
   const out = new Uint8Array(total);
   let offset = 0;
@@ -236,6 +242,13 @@ async function parseRepresentation(
   options: ManifestFetchOptions,
 ): Promise<FetchedManifest> {
   const envelope = envelopeFromBytes(bytes);
+  if (envelope.signatures && envelope.signatures.length > 0) {
+    await verifyManifestSignatures(
+      envelope,
+      envelope.root['/'],
+      options.erc1271 === undefined ? {} : { erc1271: options.erc1271 },
+    );
+  }
   const root = await fetchRoot(envelope.root['/'], options);
   return { envelope, root, mediaType };
 }

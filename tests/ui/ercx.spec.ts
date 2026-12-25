@@ -11,11 +11,13 @@ test('signing-only wallet connects, signs, and reconnects', async ({ page }) => 
   const wallet = await page.context().newPage();
   await gotoWallet(wallet);
 
+  await wallet.getByRole('link', { name: 'Reference' }).first().click();
   const mode = wallet.locator('#wallet-mode');
   await expect(mode).toHaveText('Switch to signing-only mode');
   await mode.click();
   await expect(mode).toHaveText('Switch to read + sign mode');
   await expect(wallet.locator('#config')).toContainText('"providerMode": "signing-only"');
+  await wallet.getByRole('link', { name: 'Overview' }).first().click();
 
   await openWalletModal(wallet);
   const uri = await startInvite(wallet, 'ercx-wallet-invite');
@@ -45,14 +47,17 @@ test('signing-only wallet connects, signs, and reconnects', async ({ page }) => 
   await approveWalletRequest(wallet);
   await expectResult(page, 'personal_sign', 130);
 
+  await page.getByRole('link', { name: 'Reference' }).first().click();
   await page.locator('#ercx-reconnect').click();
   await expect(page.locator('#status')).toContainText('ERC-X reconnect succeeded');
   await expect(page.locator('#ercx-state')).toHaveText('Active');
+  await page.getByRole('link', { name: 'Overview' }).first().click();
 
   await page.getByRole('button', { name: 'Sign message' }).click();
   await approveWalletRequest(wallet);
   await expectResult(page, 'personal_sign', 130);
 
+  await wallet.getByRole('link', { name: 'Reference' }).first().click();
   await wallet.locator('#ercx-reconnect').click();
   await expect(wallet.locator('#status')).toContainText('ERC-X reconnect succeeded');
   await expect(wallet.locator('#ercx-state')).toHaveText('Active');
@@ -80,6 +85,7 @@ test('disclosure warns when authority and origin hosts differ', async ({ page })
 
   await approveWalletRequest(wallet);
   await expect(page.locator('#status')).toContainText('Connected.');
+  await page.getByRole('link', { name: 'Reference' }).first().click();
   await expect(page.locator('#ercx-mismatch')).toBeVisible();
   await expect(page.locator('#ercx-mismatch')).toContainText(
     'Authority host wallet.example differs from origin host vault.example',

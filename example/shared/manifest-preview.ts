@@ -19,6 +19,46 @@ export interface DemoManifestPreviewInput {
   fallbackManifest?: string;
 }
 
+async function readBoundedBytes(response: Response, maxBytes: number): Promise<Uint8Array> {
+  const declared = Number(response.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error('Manifest fallback response is too large');
+  }
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > maxBytes) {
+      throw new Error('Manifest fallback response is too large');
+    }
+    return bytes;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.length === 0) continue;
+      total += value.length;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('Manifest fallback response is too large');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) throw new Error('Manifest fallback response is too large');
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+
 async function fallbackEnvelope(
   cid: string,
   origin: string | undefined,
@@ -30,14 +70,7 @@ async function fallbackEnvelope(
   if (!response.ok || response.status !== 200) {
     throw new Error(`Manifest fallback response status is ${response.status}`);
   }
-  const declared = Number(response.headers.get('content-length') ?? '0');
-  if (Number.isFinite(declared) && declared > MAX_MANIFEST_ENVELOPE_BYTES) {
-    throw new Error('Manifest fallback response is too large');
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length === 0 || bytes.length > MAX_MANIFEST_ENVELOPE_BYTES) {
-    throw new Error('Manifest fallback response is too large');
-  }
+  const bytes = await readBoundedBytes(response, MAX_MANIFEST_ENVELOPE_BYTES);
   verifyCidBytes(cid, bytes, DAG_CBOR_CODEC);
   return bytes;
 }

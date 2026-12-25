@@ -94,6 +94,7 @@ export class ReconnectCoordinator {
       this.#timer = undefined;
       onTimeout();
     }, timeoutMs);
+    this.#timer.unref?.();
   }
 
   /** Consume the incoming plan once the new remote confirms. */

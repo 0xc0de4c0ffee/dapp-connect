@@ -1,3 +1,4 @@
+import type { UnknownRelayPolicy } from '@dapp-connect/sdk';
 import type { DemoConfig } from './config.ts';
 import type { ErcXView } from './ercx-view.ts';
 
@@ -34,6 +35,7 @@ export function buildModalConfig(args: {
   relays: readonly string[];
   methods: readonly string[];
   account?: string | undefined;
+  relayPolicy?: { allowLocalhost: boolean; unknown: UnknownRelayPolicy } | undefined;
 }): { title: string; items: DetailRow[] } {
   const { view, config } = args;
   const items: DetailRow[] = [];
@@ -86,9 +88,10 @@ export function buildModalConfig(args: {
     items.push({ label: 'Expiry', value: new Date(view.expiry * 1000).toISOString() });
   }
   if (args.account) items.push({ label: 'Account', value: args.account });
+  const policy = args.relayPolicy ?? { allowLocalhost: true, unknown: 'warn' as const };
   items.push({
     label: 'Relay policy',
-    value: 'curated public + localhost trusted; unknown relays warned',
+    value: `unknown relays: ${policy.unknown} · localhost: ${policy.allowLocalhost ? 'allowed' : 'blocked'}`,
   });
   return { title: 'Connection details', items };
 }

@@ -90,27 +90,46 @@ export class OutboundPublisher {
     throw relayPublishError(new AggregateError(errors, 'all relays rejected publish'));
   }
 
+  #buildCheckedEvent(
+    recipient: string,
+    plaintext: string,
+    targets: string[],
+  ): { event: import('nostr-tools').Event; now: number; stored: boolean } {
+    const infos = this.#host.relayInfo.infos(targets);
+    const now = Math.floor(Date.now() / 1_000);
+    if (infos.some((info) =>
+      info.created_at_lower_limit !== undefined && info.created_at_lower_limit > now)) {
+      throw new Error('relay does not accept the current timestamp');
+    }
+    const stored = this.#host.envelope() === 'nip59' && this.#host.retention() > 0;
+    if (stored && !this.#host.supportsStored(targets)) {
+      throw new Error('relay does not advertise NIP-40 retention');
+    }
+    const limits = mergeRelayLimits(infos, undefined, now);
+    if (!isHex64(recipient) || !plaintext.length ||
+        utf8Size(plaintext) > this.#host.maxJsonBytes ||
+        limits.maxEventTags < (stored ? 2 : 1)) {
+      throw new Error('message is invalid');
+    }
+    const event = buildEvent({
+      secretKey: this.#host.secretKey(),
+      recipientPubkey: recipient,
+      plaintext,
+      envelope: this.#host.envelope(),
+      retention: this.#host.retention(),
+      now,
+      maxPastSeconds: limits.maxPastSeconds,
+    });
+    assertRelayEventLimits(event, limits);
+    return { event, now, stored };
+  }
+
   async canSend(recipient: string, plaintext: string, relays = this.#host.relays()): Promise<boolean> {
     const targets = normalizeRelays(relays);
     this.#host.queueRelayInfo(targets);
     await this.#host.relayInfo.ready();
-    const infos = this.#host.relayInfo.infos(targets);
-    const now = Math.floor(Date.now() / 1_000);
-    if (!isHex64(recipient) || !plaintext ||
-        utf8Size(plaintext) > this.#host.maxJsonBytes ||
-        infos.some((info) =>
-          info.created_at_lower_limit !== undefined && info.created_at_lower_limit > now)) return false;
-    const stored = this.#host.envelope() === 'nip59' && this.#host.retention() > 0;
-    if (stored && !this.#host.supportsStored(targets)) return false;
-    const limits = mergeRelayLimits(infos, undefined, now);
-    if (limits.maxEventTags < (stored ? 2 : 1)) return false;
     try {
-      const event = buildEvent({
-        secretKey: this.#host.secretKey(), recipientPubkey: recipient, plaintext,
-        envelope: this.#host.envelope(), retention: this.#host.retention(),
-        now, maxPastSeconds: limits.maxPastSeconds,
-      });
-      assertRelayEventLimits(event, limits);
+      this.#buildCheckedEvent(recipient, plaintext, targets);
       return true;
     } catch {
       return false;
@@ -121,33 +140,7 @@ export class OutboundPublisher {
     const targets = normalizeRelays(relays);
     this.#host.queueRelayInfo(targets);
     await this.#host.relayInfo.ready();
-    const targetInfo = this.#host.relayInfo.infos(targets);
-    const now = Math.floor(Date.now() / 1_000);
-    if (targetInfo.some((info) =>
-      info.created_at_lower_limit !== undefined && info.created_at_lower_limit > now)) {
-      throw new Error('relay does not accept the current timestamp');
-    }
-    const limits = mergeRelayLimits(targetInfo, undefined, now);
-    const stored = this.#host.envelope() === 'nip59' && this.#host.retention() > 0;
-    if (stored && !this.#host.supportsStored(targets)) {
-      throw new Error('relay does not advertise NIP-40 retention');
-    }
-    const requiredTags = stored ? 2 : 1;
-    if (!isHex64(recipientPubkey) || !plaintext.length ||
-        utf8Size(plaintext) > this.#host.maxJsonBytes ||
-        limits.maxEventTags < requiredTags) {
-      throw new Error('message is invalid');
-    }
-    const event = buildEvent({
-      secretKey: this.#host.secretKey(),
-      recipientPubkey,
-      plaintext,
-      envelope: this.#host.envelope(),
-      retention: this.#host.retention(),
-      now,
-      maxPastSeconds: limits.maxPastSeconds,
-    });
-    assertRelayEventLimits(event, limits);
+    const { event } = this.#buildCheckedEvent(recipientPubkey, plaintext, targets);
     emitDebug(this.#host.debug, 'ercx.transport', 'publish_started', {
       relays: targets.length, bytes: utf8Size(plaintext),
     });
@@ -168,26 +161,7 @@ export class OutboundPublisher {
     if (this.#host.closed() || epoch !== this.#host.epoch()) {
       throw new Error('transport changed during preparation');
     }
-    const now = Math.floor(Date.now() / 1_000);
-    const infos = this.#host.relayInfo.infos(targets);
-    if (infos.some((info) =>
-      info.created_at_lower_limit !== undefined && info.created_at_lower_limit > now)) {
-      throw new Error('relay does not accept the current timestamp');
-    }
-    const stored = this.#host.envelope() === 'nip59' && this.#host.retention() > 0;
-    if (stored && !this.#host.supportsStored(targets)) {
-      throw new Error('relay does not advertise NIP-40 retention');
-    }
-    const limits = mergeRelayLimits(infos, undefined, now);
-    if (!isHex64(recipient) || !plaintext ||
-        utf8Size(plaintext) > this.#host.maxJsonBytes ||
-        limits.maxEventTags < (stored ? 2 : 1)) throw new Error('message is invalid');
-    const event = buildEvent({
-      secretKey: this.#host.secretKey(), recipientPubkey: recipient, plaintext,
-      envelope: this.#host.envelope(), retention: this.#host.retention(),
-      now, maxPastSeconds: limits.maxPastSeconds,
-    });
-    assertRelayEventLimits(event, limits);
+    const { event, now, stored } = this.#buildCheckedEvent(recipient, plaintext, targets);
     const deadline = Math.min(now + PREPARED_LIFETIME_SECONDS,
       this.#host.envelope() === 'nip59'
         ? now + (stored ? this.#host.retention() : 600)

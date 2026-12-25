@@ -1,4 +1,4 @@
-# `lib/relay-info` specification
+# Relay info (NIP-11)
 
 Status: alpha. Normative for core NIP-11 handling.
 
@@ -19,7 +19,8 @@ is not exported as shared protocol state.
 - Preserve `auth_required`, `payment_required`, `restricted_writes`, and sorted
   distinct `supported_nips`.
 - Fetch with `Accept: application/nostr+json`, a 5-second default timeout, and a
-  bounded response body.
+  bounded response body (`65,536` bytes max; rejects oversized or invalid JSON
+  before parsing).
 
 ## Rules
 

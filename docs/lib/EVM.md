@@ -1,4 +1,4 @@
-# EVM module specification
+# EVM facades and connector
 
 Status: alpha. Normative for `sdk/src/evm/` and the shared EVM codec.
 

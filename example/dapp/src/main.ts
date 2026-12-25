@@ -21,7 +21,6 @@ import { createRelayPolicy, loadRelaySettings, type RelaySettings } from '../../
 import { buildRuntimeConfig, runtimeSummaryRows } from '../../shared/runtime-config.ts';
 import { buildModalConfig, transportKeyRows } from '../../shared/connection-details.ts';
 import { requestVaultContext } from '../../shared/vault-context.ts';
-import { demoManifestRelativePath } from '../../shared/demo-manifest.ts';
 import {
   formatBytes, formatLocalTime, localStorageStats, localTimeZone,
 } from '../../shared/local-state.ts';
@@ -374,6 +373,7 @@ function connectModal(): ConnectModal {
       inviteKey: ercXView?.pubkey,
       relays,
       methods: permissions,
+      relayPolicy: { allowLocalhost: relaySettings.allowLocalhost, unknown: relaySettings.unknown },
     }),
     qr: { logo: qrLogo, logoSize: 0.2, logoPadding: 0.12, margin: 4 },
     onAction: (action, wallet) => {
