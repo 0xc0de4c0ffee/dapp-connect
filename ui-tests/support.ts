@@ -14,12 +14,47 @@ export async function openDappModal(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
+async function installPasskeyStub(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const master = new Uint8Array(32).fill(0x11);
+    const rawId = Uint8Array.of(1, 2, 3, 4);
+    Object.defineProperty(navigator, 'credentials', {
+      configurable: true,
+      value: {
+        create: async () => ({
+          rawId: rawId.slice().buffer,
+          getClientExtensionResults: () => ({
+            prf: { enabled: true, results: { first: master.slice().buffer } },
+          }),
+        }),
+        get: async (options: CredentialRequestOptions) => {
+          const allowed = (options.publicKey?.allowCredentials ?? [])[0]?.id;
+          const id = allowed instanceof Uint8Array ? allowed : rawId;
+          return {
+            rawId: id.slice().buffer,
+            getClientExtensionResults: () => ({
+              prf: { enabled: true, results: { first: master.slice().buffer } },
+            }),
+          };
+        },
+      },
+    });
+  });
+}
+
+export async function unlockWallet(page: Page): Promise<void> {
+  await page.locator('#passkey-unlock').click();
+  await expect(page.locator('#account')).not.toHaveText('Locked');
+}
+
 export async function gotoWallet(page: Page): Promise<void> {
+  await installPasskeyStub(page);
   await page.goto(WALLET_URL);
+  await unlockWallet(page);
 }
 
 export async function openWalletModal(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Pair with dapp' }).click();
+  await page.getByRole('button', { name: 'Connect dapp' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
@@ -43,6 +78,11 @@ export async function startInvite(page: Page, id: string): Promise<string> {
 export async function approveWalletRequest(wallet: Page): Promise<void> {
   await expect(wallet.locator('#approval')).toBeVisible();
   await wallet.getByRole('button', { name: 'Approve' }).click();
+}
+
+export async function rejectWalletRequest(wallet: Page): Promise<void> {
+  await expect(wallet.locator('#approval')).toBeVisible();
+  await wallet.getByRole('button', { name: 'Reject' }).click();
 }
 
 /** Assert a method result line and its hex signature/hash. */

@@ -18,7 +18,8 @@ function response(
   return {
     status: 200,
     headers: { get: () => null },
-    arrayBuffer: async () => copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength),
+    body: streamed(copy, Math.max(1, copy.length)),
+    arrayBuffer: async () => { throw new Error('arrayBuffer must not be called'); },
     ...overrides,
   };
 }
@@ -115,6 +116,33 @@ test('gateway resolver bounds declared and streamed responses', async () => {
     fetch: async () => response(payload, { body: streamed(payload, 3) }),
   });
   await expect(streamedTooLarge(cid)).rejects.toThrow('too large');
+});
+
+test('gateway resolver rejects responses without a readable body', async () => {
+  let buffered = 0;
+  const resolver = createGatewayCidResolver({
+    gateway: 'https://gateway.example/ipfs',
+    fetch: async () => response(payload, {
+      body: null,
+      arrayBuffer: async () => { buffered++; return new ArrayBuffer(payload.length); },
+    }),
+  });
+  await expect(resolver(cid)).rejects.toThrow('body is missing');
+  expect(buffered).toBe(0);
+});
+
+test('gateway resolver cannot raise the caller byte bound', async () => {
+  const oversized = new Uint8Array(1024 * 1024 + 1);
+  const oversizedCid = cidBase32(createCid(oversized));
+  const resolver = createGatewayCidResolver({
+    gateway: 'https://gateway.example/ipfs',
+    // Above the manifest block ceiling; must be clamped, not honored.
+    maxBytes: 8 * 1024 * 1024,
+    fetch: async () => response(oversized, {
+      headers: { get: (name) => name.toLowerCase() === 'content-length' ? String(oversized.length) : null },
+    }),
+  });
+  await expect(resolver(oversizedCid)).rejects.toThrow('too large');
 });
 
 test('gateway resolver rejects a multihash mismatch', async () => {

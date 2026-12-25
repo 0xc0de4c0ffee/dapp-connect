@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./shared": "./src/common/shared.ts",
     "./pool": "./src/common/pool.ts",
-    "./ercx": "./src/ercx/index.ts",
+    "./relay-subscription": "./src/common/relay-subscription.ts",
+    "./ercx": "./src/ercx.ts",
     "./relay-info": "./src/common/relay-info.ts"
   },
   "scripts": {

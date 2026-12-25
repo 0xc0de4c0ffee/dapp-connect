@@ -1,4 +1,4 @@
-import type { Requester } from 'dapp-connect/shared';
+import { utf8Size, type Requester } from 'dapp-connect/shared';
 
 /**
  * `msg.*` capability namespace (pairwise application messaging).
@@ -9,7 +9,6 @@ export type MsgMethod = (typeof MSG_METHODS)[number];
 
 const MAX_BODY_BYTES = 8_192;
 const MAX_TO_LENGTH = 256;
-const encoder = new TextEncoder();
 
 export interface MsgPayload {
   to: string;
@@ -21,7 +20,8 @@ export class Msg {
   constructor(readonly requester: Requester) {}
 
   send(to: string, body: string): Promise<unknown> {
-    if (!to || to.length > MAX_TO_LENGTH || !body || encoder.encode(body).byteLength > MAX_BODY_BYTES) {
+    if (typeof to !== 'string' || !to || to.length > MAX_TO_LENGTH ||
+        typeof body !== 'string' || !body || utf8Size(body) > MAX_BODY_BYTES) {
       throw new Error('Message is invalid');
     }
     const payload: MsgPayload = { to, body, ts: Math.floor(Date.now() / 1_000) };

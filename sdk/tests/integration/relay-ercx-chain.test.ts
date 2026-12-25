@@ -22,11 +22,12 @@ test('live local relay: handleEvm resolves and enforces the effective chain', as
       'wallet_sendCalls', 'wallet_watchAsset', 'wallet_switchEthereumChain',
     ]);
 
-    // wallet_sendCalls: the param chain must equal the effective chain.
+    // wallet_sendCalls: the param chain must equal the effective chain. A
+    // well-formed conflicting chainId is invalid params (-32602), not 4901.
     await expect(dapp.request({
       method: 'wallet_sendCalls',
       params: [{ chainId: '0x1', from: '0x00', calls: [] }],
-    })).rejects.toMatchObject({ code: 4901, message: 'ERC-X request chain does not match the effective chain' });
+    })).rejects.toMatchObject({ code: -32602, message: 'wallet_sendCalls chainId conflicts with effective chain' });
     await expect(dapp.request<{ id: string }>({
       method: 'wallet_sendCalls',
       params: [{ chainId: '0x89', from: '0x00', calls: [] }],
@@ -56,7 +57,7 @@ test('live local relay: handleEvm resolves and enforces the effective chain', as
     });
     await expect(dapp.request({
       method: 'wallet_watchAsset', params: asset(1),
-    })).rejects.toThrow('does not match the effective chain');
+    })).rejects.toMatchObject({ code: -32602, message: 'wallet_watchAsset chainId conflicts with effective chain' });
     await expect(dapp.request({
       method: 'wallet_watchAsset', params: asset(137),
     })).resolves.toBe(true);

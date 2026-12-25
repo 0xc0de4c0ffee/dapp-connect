@@ -1,4 +1,4 @@
-import { decodeArgs } from './abi.ts';
+import { decodeArgs } from './abi-codec.ts';
 
 export interface Eip712DomainReader {
   call(to: string, data: string): Promise<string>;

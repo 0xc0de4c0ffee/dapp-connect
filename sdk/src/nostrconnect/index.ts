@@ -22,6 +22,7 @@ export {
   createBunkerUri,
   createNostrConnectUri,
   parseConnectionPointer,
+  normalizeConnectionPointer,
 } from './uri.ts';
 export { ConnectionRpc, Nip46AuthError } from './rpc.ts';
 export type { Nip46Handler } from './rpc.ts';

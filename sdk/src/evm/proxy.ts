@@ -55,7 +55,7 @@ export async function resolveProxy(
   target: string,
   reader: ProxyReader,
   options: { maxHops?: number } = {},
-): Promise<{ kind: 'erc1967' | 'erc1167' | 'implementation' | 'masterCopy'; implementation: string; hops: number } | undefined> {
+): Promise<{ kind: 'erc1967' | 'uups' | 'erc1167' | 'implementation' | 'masterCopy'; implementation: string; hops: number } | undefined> {
   if (!ADDRESS.test(target)) return undefined;
   const maxHops = options.maxHops ?? 8;
   if (!Number.isInteger(maxHops) || maxHops < 0) throw new RangeError('maxHops must be a non-negative integer');
@@ -63,18 +63,19 @@ export async function resolveProxy(
   const seen = new Set<string>([target.toLowerCase()]);
   let current = target.toLowerCase();
   let resolved: {
-    kind: 'erc1967' | 'erc1167' | 'implementation' | 'masterCopy';
+    kind: 'erc1967' | 'uups' | 'erc1167' | 'implementation' | 'masterCopy';
     implementation: string;
     hops: number;
   } | undefined;
   for (let hops = 1; hops <= maxHops; hops++) {
-    let kind: 'erc1967' | 'erc1167' | 'implementation' | 'masterCopy';
+    let kind: 'erc1967' | 'uups' | 'erc1167' | 'implementation' | 'masterCopy';
     const erc1967 = await storage(reader, current, ERC1967_SLOT);
     let implementation = erc1967 === undefined ? undefined : addressWord(erc1967);
     kind = 'erc1967';
     if (!implementation) {
       const uups = await storage(reader, current, UUPS_SLOT);
       implementation = uups === undefined ? undefined : addressWord(uups);
+      kind = 'uups';
     }
     if (!implementation) {
       let code: string | undefined;

@@ -1,0 +1,29 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 19,
+    "error": {
+      "code": 4901,
+      "message": "Chain unavailable while connected elsewhere"
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AliKeX9fWv6E/1IgsHQQH0BYXqs5IUt/ZB0KJi3EoAvXwVXmSszEIZXHc0VrC/RcUpHRlxenG59LwZVWxjgrqjA0LCaML188pEHHMQTVtJeaE+7s2cbNvKlf+gAXH+ccrc4t4TFIhYaMIiM58KtBPcNnwhiYu6CCLdcBCvdZYVj9I40VYmoS4KSxMJEaxXGKS+lJCrFdcbZ1FDdMLfpJnGOeZg==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "440b142da9e2e4b4e710ffd4a39f17388b93b82b63e856a47f9de686e1fc591e",
+    "sig": "1eccc41405f7632065a52017429ff988dc06b338edbb882dcf7b491be29edccf37eb88bab70538b675ae446a6143fa497f74726afad4b513aa9841f5b863b0ce"
+  }
+}

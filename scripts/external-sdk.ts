@@ -4,6 +4,7 @@ import { parseConnectionPointer, type ConnectionPointer } from '@dapp-connect/sd
 
 const uri = process.env.EXTERNAL_BUNKER_URI;
 const timeoutMs = Number(process.env.EXTERNAL_TIMEOUT_MS ?? 30_000);
+const delayMs = Number(process.env.EXTERNAL_DELAY_MS ?? 2_000);
 
 function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -35,6 +36,16 @@ try {
 if (pointer.kind === 'nostrconnect') {
   console.log('external-sdk: {"check":"sdk","status":"skipped","detail":{"reason":"requires a signer-side bunker:// URI"}}');
   process.exit(0);
+}
+
+if (pointer.relays.some((relay) => {
+  try {
+    return !['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(relay).hostname);
+  } catch {
+    return true;
+  }
+})) {
+  await Bun.sleep(Number.isFinite(delayMs) ? Math.min(Math.max(delayMs, 250), 30_000) : 2_000);
 }
 
 const transport = new NostrConnection({ relays: pointer.relays });

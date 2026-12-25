@@ -1,4 +1,4 @@
-import type { Requester } from 'dapp-connect/shared';
+import { utf8Size, type Requester } from 'dapp-connect/shared';
 
 /**
  * `sign.*` capability namespace. Handlers/approval live in wallets/apps; this
@@ -8,7 +8,6 @@ export const SIGN_METHODS = ['sign.event', 'sign.evm_tx', 'sign.typed_data'] as 
 export type SignMethod = (typeof SIGN_METHODS)[number];
 
 const MAX_SIGN_PAYLOAD_BYTES = 65_536;
-const encoder = new TextEncoder();
 
 function payload(value: unknown, label: string): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -20,7 +19,7 @@ function payload(value: unknown, label: string): unknown {
   } catch {
     throw new Error(`${label} is not serializable`);
   }
-  if (encoded === undefined || encoder.encode(encoded).byteLength > MAX_SIGN_PAYLOAD_BYTES) {
+  if (encoded === undefined || utf8Size(encoded) > MAX_SIGN_PAYLOAD_BYTES) {
     throw new Error(`${label} is invalid`);
   }
   return value;

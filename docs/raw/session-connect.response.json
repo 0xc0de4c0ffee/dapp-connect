@@ -1,0 +1,39 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 1,
+    "result": {
+      "version": "1",
+      "role": "dapp",
+      "envelope": "nip44",
+      "retention": 0,
+      "relays": [
+        "wss://relay.example/"
+      ],
+      "methods": [
+        "eth_call",
+        "eth_chainId",
+        "session_event"
+      ]
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "At/cTUeD5tFUbF/ZzrFkUCYDgSFaOZr24c+NwTwTgaEERlZO1Z2lRgcrxlRp1+vzwVKQwuOGUua8kvcaI5feJjXRkY5B+Ub1kwY0e3eoccmukSWBthONvbpngnMk7Kwo59VOEXSptmVOhCySa/KqdbbZXlxaJ0uiFruiCPgSmDffRtsGF+6j7j9MPdfCcs9GDSWShkh9M0TQ48/bv63KLEi8eof2fuLayzA/qGfd2PILjVPRxlSPL0r6JVAPUbiDddJ9V7LViJ9Qx2psoYUhyuzi3QEPL7yytHtj15kcDxzvs9PK0MLBgib4A4XnCj8LE5oUCjJEhThe22/BDZEaiGF7WA==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "f43c9861501dec2952dd15cf9b083fdbfead8101eed3a3d322aa7f45a1baaed7",
+    "sig": "8b20c8d7259fa359ab25939dec2535729237ba7c57aaabc86fc6ebe970b7f37ea4701c4a0494ef769240a25267bd1e49f6a9ef5407805e75f10ab862d13c4445"
+  }
+}

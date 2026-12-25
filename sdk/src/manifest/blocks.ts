@@ -1,8 +1,6 @@
-import { canonicalCid } from './codec.ts';
-import {
-  MANIFEST_LIMITS,
-  type ManifestRoot,
-} from './model.ts';
+import { canonicalCid } from './value.ts';
+import { MANIFEST_LIMITS, type ManifestRoot } from './model.ts';
+import { assertManifestLeafCodec } from './parse.ts';
 import { verifyCidBytes, type ManifestBlock, type ManifestCidResolver } from './fetch.ts';
 
 export interface ManifestBlockOptions {
@@ -20,8 +18,9 @@ export interface LoadedManifestBlock {
 
 const ROLE_LIMITS: Array<{ prefix: string; limit: number }> = [
   { prefix: 'image/', limit: MANIFEST_LIMITS.iconBytes },
-  { prefix: 'text/', limit: MANIFEST_LIMITS.llmBytes },
+  { prefix: 'text/', limit: MANIFEST_LIMITS.agentsBytes },
   { prefix: 'application/json', limit: MANIFEST_LIMITS.abiBytes },
+  { prefix: 'application/vnd.ipld.dag-cbor', limit: MANIFEST_LIMITS.abiBytes },
 ];
 
 function blockLimit(mediaType: string): number {
@@ -36,7 +35,7 @@ function blockLimit(mediaType: string): number {
 function declaredLimits(root: ManifestRoot, cid: string): number[] {
   const limits: number[] = [];
   if (root.icon?.['/'] === cid) limits.push(MANIFEST_LIMITS.iconBytes);
-  if (root.llm?.['/'] === cid) limits.push(MANIFEST_LIMITS.llmBytes);
+  if (root.agents?.['/'] === cid) limits.push(MANIFEST_LIMITS.agentsBytes);
   for (const contract of root.contracts ?? []) {
     if (contract.abi['/'] === cid) limits.push(MANIFEST_LIMITS.abiBytes);
     if (contract.clearSigning?.['/'] === cid) limits.push(MANIFEST_LIMITS.descriptorBytes);
@@ -65,7 +64,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
-/** Bounded, cached loader for root-linked content blocks. It never recurses. */
+/** Bounded, cached loader for root-linked content blocks. */
 export class ManifestBlockLoader {
   readonly #cache = new Map<string, LoadedManifestBlock>();
   readonly #inflight = new Map<string, Promise<LoadedManifestBlock>>();
@@ -110,29 +109,36 @@ export class ManifestBlockLoader {
   async #loadBlock(cid: string): Promise<LoadedManifestBlock> {
     const info = this.#root.blocks?.[cid];
     if (!info) throw new Error('Manifest block is not declared in the root');
+    assertManifestLeafCodec(cid, info.mediaType);
     const limit = Math.min(
       blockLimit(info.mediaType),
       ...declaredLimits(this.#root, cid),
       MANIFEST_LIMITS.otherBlockBytes,
     );
-    const maxTotal = this.#options.maxTotalBytes ?? MANIFEST_LIMITS.totalFetchedBytes;
-    const pending = this.#options.cidResolver(cid);
+    // Callers may tighten the aggregate budget but never raise the draft ceiling.
+    const maxTotal = Math.min(
+      this.#options.maxTotalBytes ?? MANIFEST_LIMITS.totalFetchedBytes,
+      MANIFEST_LIMITS.totalFetchedBytes,
+    );
     const block = blockBytes(await withTimeout(
-      Promise.resolve(pending),
+      Promise.resolve(this.#options.cidResolver(cid)),
       this.#options.timeoutMs ?? 10_000,
     ));
-    if (block.bytes.length > limit) throw new Error('Manifest block is too large');
     if (this.#total + block.bytes.length > maxTotal) {
       throw new Error('Manifest total fetched bytes exceed the limit');
     }
-    if (block.mediaType !== undefined && block.mediaType.toLowerCase() !== info.mediaType.toLowerCase()) {
+    // Charge retrieved bytes even when validation fails: retries and invalid
+    // responses must not bypass the aggregate fetch ceiling.
+    this.#total += block.bytes.length;
+    if (block.bytes.length > limit) throw new Error('Manifest block is too large');
+    if (block.mediaType !== undefined &&
+        block.mediaType.toLowerCase() !== info.mediaType.toLowerCase()) {
       throw new Error('Manifest block media type does not match the root');
     }
     verifyCidBytes(cid, block.bytes);
     if (block.bytes.length !== info.size) {
       throw new Error('Manifest block size does not match the root');
     }
-    this.#total += block.bytes.length;
     const loaded: LoadedManifestBlock = {
       cid,
       bytes: block.bytes,

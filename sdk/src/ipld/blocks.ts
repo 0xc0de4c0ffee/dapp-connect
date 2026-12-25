@@ -1,4 +1,4 @@
-import { createCid, parseCid, RAW_CODEC, type Cid } from './cid.ts';
+import { canonicalCidText, createCid, parseCid, RAW_CODEC, type Cid } from './cid.ts';
 
 export const BLOCK_BYTES = 65_536;
 export const MIN_CHUNK_BYTES = 4_096;
@@ -39,15 +39,22 @@ export class BlockStore {
     return cid;
   }
 
+  #key(text: string): string | undefined {
+    try { return canonicalCidText(text); } catch { return undefined; }
+  }
+
   get(text: string): StoredBlock | undefined {
-    const block = this.#blocks.get(text);
+    const key = this.#key(text);
+    if (key === undefined) return undefined;
+    const block = this.#blocks.get(key);
     if (!block) return undefined;
-    this.#touch(text);
+    this.#touch(key);
     return { bytes: Uint8Array.from(block.bytes), codec: block.codec };
   }
 
   has(text: string): boolean {
-    return this.#blocks.has(text);
+    const key = this.#key(text);
+    return key === undefined ? false : this.#blocks.has(key);
   }
 
   size(): number {

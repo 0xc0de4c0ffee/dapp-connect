@@ -1,53 +1,15 @@
-# Ethereum stealth addresses (research)
+# Stealth notifications and refunds (deferred research)
 
-Status: research. No stealth or `stealth=v1` code exists in this repository;
-this note records what the defining standards say and does not propose a wire.
+No `stealth=v1`, stealth-payment, or escrow wire exists in either ERC or this repository. [ERC-5564](https://eips.ethereum.org/EIPS/eip-5564) defines an Ethereum stealth meta-address and on-chain `Announcement`; [ERC-6538](https://eips.ethereum.org/EIPS/eip-6538) registers meta-addresses. [BIP-352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki) is a Bitcoin scan/spend precedent, not an Ethereum address format. Nostr notifications may supplement but cannot replace the on-chain announcement or chain scanning.
 
-## Standards
+## Recipient-tweaked notification
 
-[ERC-5564](https://eips.ethereum.org/EIPS/eip-5564) is Final. It defines a
-non-interactive scheme: a sender derives a fresh address from a published
-meta-address and ephemeral key, then emits an on-chain `Announcement` through
-the singleton `0x55649E01B5Df198D18D95b5cc5051630cfD45564`. Scheme `1` is
-secp256k1 with a one-byte view tag. The meta-address is presented as
-`st:eth:0x<spendingPubKey><viewingPubKey>`; `st:` is an address prefix, not a URI.
-ERC-5564 defines no query parameters.
+For receiver secret/public `(d,P)` and independently encoded fresh salt, `Q=P+H(salt)·G`, `q=d+H(salt) mod n`. A sender encrypts using its transport secret and public `Q`; the receiver decrypts using `q` and sender public key. Neither knows the other's secret. Salt is one-payment detection material, not a viewing or spending key. If `q` and salt are disclosed together, `d=q-H(salt) mod n`; never store them together or reuse salt. NIP-44 lacks forward secrecy; use an independent random signing key for any NIP-59 wrapper, not `Q`. NIP-42 and NIP-40 govern relay access/retention, not fund ownership, and relays can still observe `p`, timing, size, IP and auth identity.
 
-[ERC-6538](https://eips.ethereum.org/EIPS/eip-6538) is Final. Its registry at
-`0x6538E6bf4B0eBd30A8Ea093027Ac2422ce5d6538` stores meta-addresses per
-registrant and `schemeId`, with EIP-712 and optional ERC-1271 signatures. Its
-comment syntax adds a colon before the viewing key; ERC-5564 uses concatenation.
+## Refund contract is separate
 
-[Vitalik's January 2023 guide](https://vitalik.eth.limo/general/2023/01/20/stealth.html)
-explains the scheme and its open problems: gas funding without linking,
-recovery, and multi-chain operation. [BIP-352](https://github.com/bitcoin/bips/blob/master/bip-0352.mediawiki)
-defines Bitcoin silent payments with Bech32m `sp`/`tsp` addresses; it is not an
-Ethereum stealth address and does not reference Nostr.
+`CREATE2` address = `last20(keccak256(0xff || deployer || salt || keccak256(init_code)))`. Only the deployer, salt and init code are committed: a later initializer cannot bind claim/refund terms. If an escrow is designed, commit asset/amount/beneficiaries/deadline/nonce in init code, enforce one terminal claim/refund state, domain-separate claim signatures (EIP-712/ERC-1271), pay a fixed refund beneficiary, specify timestamp/block boundary, and account for ERC-20 transfer fees and censored claims. A Nostr ACK cannot gate an EVM contract; the only trustless acknowledgement is an on-chain claim. A refund publicly links the sender and reveals a failed claim; EIP-6780 prevents recycling a self-destructed account as a fresh payment.
 
-## Nostr payment tags
+## Gate
 
-[NIP-A3](https://github.com/nostr-protocol/nips/blob/master/A3.md) is a draft
-`["payto", "<type>", "<address>"]` tag in kind `10133`. Its type list includes
-`ethereum` and `bip352`, but the address is opaque. It defines no stealth
-derivation and no `stealth` type. [RFC 8905](https://www.rfc-editor.org/rfc/rfc8905.txt)
-defines generic `payto://` URIs; its seed registry has no stealth type.
-
-## Findings
-
-- **No standard defines `stealth=v1`** as a URI, query parameter, or Nostr tag.
-- **No standard defines a Nostr stealth-payment format.** A `payto` tag is not
-  an announcement, proof of control, or recipient notification.
-- ERC-5564 discovery is the on-chain `Announcement`. A Nostr channel would be a
-  separate proposal, not a substitute.
-- ERC-5564/6538 are Final; NIP-A3 is draft.
-
-## Open question
-
-State the product goal first: paying an ERC-5564 meta-address, publishing a
-meta-address over Nostr, or sending a private payment notification. Each needs
-its own trust and delivery analysis. None follows from `connect=v1` or NIP-40.
-
-## Archive check
-
-A filename search of `archive/` and `docs/`, plus commit subjects, found no
-repository-local stealth research. Only this checkout was searched.
+Before proposing a new wire, choose the product goal (meta-address publication, private notification or payment), publish derivation and key-exposure vectors, retain chain-scan fallback, version separately from `connect=v1`, and review duplicate CREATE2 deployment, salt reuse, front-running and refund boundary. NIP-40 expiration is never a refund deadline. None of this changes either ERC's session or manifest rules.

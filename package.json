@@ -28,14 +28,17 @@
     "dev:dapp": "vite --config example/dapp/vite.config.ts",
     "dev:wallet": "vite --config example/wallet/vite.config.ts",
     "build:examples": "vite build --config example/dapp/vite.config.ts && vite build --config example/wallet/vite.config.ts",
+    "build:site": "bun run scripts/build-site.ts",
+    "preview:site": "bunx vite preview --outDir dist --port 4173 --strictPort",
     "all": "bun run scripts/all.ts",
     "test:ui": "playwright test -c playwright.config.ts",
-    "verify": "bun run test:core && bun run test:sdk && bun run test:boundary && bun run test:research && bun run check:docs && bun run typecheck && bun run build && bun run build:examples && bun run test:pack && bun run test:relay && bun run test:relay:wc && bun run test:ui",
+    "verify": "bun run test:core && bun run test:sdk && bun run test:boundary && bun run test:research && bun run check:docs && bun run check:raw && bun run typecheck && bun run build && bun run build:examples && bun run test:pack && bun run test:relay && bun run test:relay:wc && bun run test:ui",
     "test:core": "bun run --cwd core test",
     "test:sdk": "bun run --cwd sdk test",
     "test:boundary": "bun test tests/boundary.test.ts tests/entrypoints.test.ts",
     "test:research": "bun test tests/routing-research.test.ts",
-    "check:docs": "bun run scripts/check-docs.ts"
+    "check:docs": "bun run scripts/check-docs.ts",
+    "check:raw": "bun docs/raw/vectors.ts check"
   },
   "devDependencies": {
     "@dapp-connect/sdk": "workspace:*",

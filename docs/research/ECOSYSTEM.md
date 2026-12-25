@@ -1,52 +1,44 @@
-# Wallet and application ecosystem
+# EVM, names, and metadata boundaries
 
-Informative. These profiles do not change the ERC-X wire or grant authority.
+Informative for the [session](../DAPP-CONNECT.md) EVM profile and [manifest](../DAPP-MANIFEST.md) identity context. Neither draft grants wallet permission through names, metadata, ABI, or selected transport methods.
 
 ## EVM profile
 
-Owns `chainId` context (decimal or `0x`, normalized to EIP-155), effective-chain
-precedence (request, provider, invitation; omitted means `1`), chain rejection,
-and signing display. Target-chain methods such as
-`wallet_switchEthereumChain` retain their own semantics.
-
-Does not own RPC endpoints, balances, nonces, transaction submission, ABI or
-manifest data, approval policy, or UI. Those stay with the application/SDK.
-Manifest use is separate from transport; see [DAPP-MANIFEST.md](../DAPP-MANIFEST.md).
-
-| Standard | Relationship |
-|---|---|
-| NIP-46 | standard client/signer RPC over `bunker://`/`nostrconnect://` |
-| NIP-47 | separate Lightning wallet protocol |
-| WalletConnect v2 / ERC-1328 | separate `wc:` session and CAIP namespaces |
-| EIP-1193 | provider interface carried by the EVM profile |
-| EIP-2255 | restricted-method permissions, separate from selection |
-| EIP-3326 | `wallet_switchEthereumChain` |
-| EIP-5792 | wallet call batches; not nested in `session_batch` |
-| ERC-7715 | application-owned execution permissions |
-| EIP-191 / EIP-712 / ERC-1271 | signing formats and contract validation |
-| ERC-7730 / ERC-5267 / ERC-7572 | clear-signing and metadata formats |
-
-The transport carries method names and params. It does not implement wallet
-permissions, account discovery, chain management, or signing policy.
+EIP-1193 supplies the provider interface; EIP-1474 RPC errors and EIP-5792/747 methods retain their own formats. The draft owns effective-chain precedence (request, provider, invitation); `-32602` is a contradictory method parameter, `4901` is inability to service the effective chain while connected elsewhere. `wallet_sendCalls` cannot be nested in `session_batch`. EIP-2255/ERC-7715 permissions, account custody, approvals and signing stay application-owned. NIP-46, NIP-47 and WalletConnect v2/CAIP are different protocols, not method aliases.
 
 ## Names and identity
 
-DNS, `.eth`, `.wei`, and `.gwei` are authority hints. A DNS authority defaults
-to `https://<authority>`; other names have no implicit origin. A supplied origin
-takes precedence and a mismatch is displayed. `.wei`/`.gwei` are application
-conventions, not ENS-issued guarantees. A name never authorizes a method,
-account, manifest, or signature.
+DNS and ENS authorities, NIP-05, and peer-claimed origins are hints requiring an independent local binding before signer attribution; manifest roots carry no origin or lookup fields. DNS may supply a default HTTPS origin; `.wei`/`.gwei` are application conventions, not ENS-issued guarantees. ENSIP-15 normalization and ENSIP-10 resolution govern names; the current SDK ENSv2 reader uses viem's Universal Resolver/CCIP-Read, including ENSIP-21. `addr(60)` is EVM; `addr(1237)`/`nostr` text is a convention. Neither a record nor a name authorizes a transaction.
 
-ENSv2 reads use viem's Universal Resolver proxy and respect CCIP-Read and
-ENSIP-21; do not hardcode the resolver. `sdk/src/ens.ts` wraps address, text,
-reverse, and normalization reads. Records remain hints; policy decides display.
-NIP-05 and ENS records are identity references, not transport verification.
-`addr(60)` is EVM; `addr(1237)` or `nostr` text is a convention.
+## Other metadata
 
-## Compiler metadata and manifests
+Compiler CBOR trailers and source JSON may corroborate ABI/NatSpec but do not bind a manifest signer or authorize a wallet action; proxies and unavailable sources leave unknown provenance. ERC-7730 clear-signing context must still match signed data. NameSys, IPNS and additional discovery paths are SDK/application choices, not these ERCs' wire requirements.
 
-Solidity compiler metadata is separate from the manifest root. A wallet may
-inspect a deployed contract's bounded CBOR trailer, retrieve the compiler JSON,
-and compare ABI/NatSpec with manifest claims. Proxies, missing trailers, or
-unavailable sources mean unknown, not authorization. NameSys, CCIP-Read, CIDv1,
-and IPNS are application/SDK choices, not ERC-X wire requirements.
+## Solidity bytecode metadata
+
+Solidity's [metadata specification](https://docs.soliditylang.org/en/latest/metadata.html#encoding-of-the-metadata-hash-in-the-bytecode)
+places a CBOR map and its two-byte big-endian length at the end of **runtime**
+bytecode by default. Decode the length-framed map, not a fixed `a264` prefix.
+Its `ipfs` field holds the 34-byte `12 20 || sha256 digest` multihash of a
+CIDv0 reference to compiler metadata JSON; `bzzr1` or older `bzzr0` is a
+Swarm hash, not an IPFS CID. Release `solc` versions use three bytes, while
+prereleases use text. `settings.metadata.bytecodeHash: "none"` omits the hash;
+`appendCBOR: false` (or `--no-cbor-metadata`) omits the trailer itself.
+
+Structural test fixture, **not compiled bytecode or a retrievable file**:
+`a2646970667358221220` + 32 zero bytes + `64736f6c634300081e0033`.
+The CBOR map is 51 bytes (`0033`), with `solc` version `0.8.30`. The SDK's
+`readContractMetadata` converts the `ipfs` multihash to CIDv1 **dag-pb**;
+the same digest under `raw` would name a different block. Solidity says the
+hash in the CID returned by `ipfs add`, **not** a direct SHA-256 of the JSON
+file, must match. Reproducing compiler settings and comparing deployed
+bytecode is a separate [source-verification step](https://docs.soliditylang.org/en/latest/metadata.html#usage-for-source-code-verification).
+As a compiler cross-check, local `solc 0.8.35 --standard-json` compiling a
+single `Fixture.answer() → 42` contract produced a 51-byte trailer ending
+`64736f6c63430008230033` and CID
+`bafybeicpy7x5m4botlz2flmdfikhlluhihbvac2kumrtan2hzz54klbn64`;
+`sdk/tests/evm/metadata.test.ts` pins that trailer. This confirms parsing,
+not that the compiler's metadata JSON has been published to IPFS.
+The SDK does not resolve this CID or traverse its UnixFS file bytes; its
+manifest single-block CID rules do not verify Solidity metadata, and an ABI
+from either source remains untrusted until independently matched to deployed code.

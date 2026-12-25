@@ -1,6 +1,6 @@
 import { WalletConnectRelayClient } from '../relay/walletconnect/client.ts';
 import { Core } from '@walletconnect/core';
-import { ErcXSession, ErcXTransport, parseErcXConnectorUri } from 'dapp-connect';
+import { Session, Transport, parseConnectorUri } from 'dapp-connect';
 import { parseConnectionPointer, NostrConnectClient } from '@dapp-connect/sdk/nostrconnect';
 import { randomId } from 'dapp-connect/shared';
 import { NostrConnection } from '@dapp-connect/sdk/nostrconnect';
@@ -14,6 +14,12 @@ interface CheckResult {
 
 const results: CheckResult[] = [];
 const timeoutMs = Number(process.env.EXTERNAL_TIMEOUT_MS ?? 30_000);
+const delayMs = Number(process.env.EXTERNAL_DELAY_MS ?? 2_000);
+
+async function pace(targets: readonly string[]): Promise<void> {
+  if (!targets.some((target) => !isLocalRelay(target))) return;
+  await Bun.sleep(Number.isFinite(delayMs) ? Math.min(Math.max(delayMs, 250), 30_000) : 2_000);
+}
 
 function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,6 +53,7 @@ async function checkNip46(): Promise<void> {
     });
     return;
   }
+  await pace(pointer.relays);
   const transport = new NostrConnection({ relays: pointer.relays, debug: () => {} });
   const client = new NostrConnectClient({
     secretKey: transport.secretKey,
@@ -98,20 +105,21 @@ async function checkErcx(): Promise<void> {
     results.push({ check: 'ercx', status: 'skipped', detail: { needs: 'EXTERNAL_ERCX_URI' } });
     return;
   }
-  let session: ErcXSession | undefined;
-  let transport: ErcXTransport | undefined;
+  let session: Session | undefined;
+  let transport: Transport | undefined;
   try {
-    const parsed = parseErcXConnectorUri(uri);
+    const parsed = parseConnectorUri(uri);
     const localRelays = process.env.EXTERNAL_ERCX_RELAYS
       ? relays(process.env.EXTERNAL_ERCX_RELAYS)
       : parsed.relays;
-    transport = new ErcXTransport({
+    await pace(localRelays);
+    transport = new Transport({
       relays: localRelays,
       envelope: parsed.envelope,
       ...(parsed.retention === undefined ? {} : { retention: parsed.retention }),
       debug: () => {},
     });
-    session = new ErcXSession({
+    session = new Session({
       channel: transport,
       publicKey: transport.publicKey,
       role: 'external-check',
@@ -148,6 +156,7 @@ async function checkRelayAuth(): Promise<void> {
     results.push({ check: 'relay-auth', status: 'skipped', detail: { needs: 'EXTERNAL_RELAY_URL' } });
     return;
   }
+  await pace([relay]);
   const transport = new NostrConnection({ relays: [relay], debug: () => {} });
   let unsubscribe: (() => void) | undefined;
   try {
@@ -175,6 +184,7 @@ async function checkMultiRelay(): Promise<void> {
     return;
   }
   const targets = relays(configured);
+  await pace(targets);
   const transport = new NostrConnection({ relays: targets, debug: () => {} });
   try {
     await withTimeout(transport.send(transport.publicKey, JSON.stringify({
@@ -223,6 +233,7 @@ async function checkWalletConnect(): Promise<void> {
   let client: WalletConnectRelayClient | undefined;
   let core: Awaited<ReturnType<typeof Core.init>> | undefined;
   try {
+    await pace([base]);
     const topic = randomId();
     if (local) {
       client = await withTimeout(WalletConnectRelayClient.connect({ url: base, timeoutMs }), 'WC relay connect');

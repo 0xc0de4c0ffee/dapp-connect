@@ -1,16 +1,17 @@
 # Research notes
 
-Informative only. The target is [Dapp Connect](../DAPP-CONNECT.md). Some notes
-describe the current ERC-X core implementation instead; they do not override
-the target protocol. Standard NIP-46 remains separate.
+Informative design and conformance notes for the proposed [session](../DAPP-CONNECT.md) and [manifest](../DAPP-MANIFEST.md) ERCs. They do not extend either wire format or imply current SDK conformance.
 
-## Notes
-
-| Note | Use |
+| Note | Distinct subject |
 |---|---|
-| [TRANSPORT.md](TRANSPORT.md) | URI/authority, method ownership, capability boundaries, relay routing, and `whisper://` |
-| [SIMPLE-CHUNKS.md](SIMPLE-CHUNKS.md) | Indexed one-way request transfer (not v1 wire) |
-| [ROUTING.md](ROUTING.md) | Separate fresh-recipient experiment, NIP-44 ECDH/HKDF, and unsafe derived-key algebra |
-| [ECOSYSTEM.md](ECOSYSTEM.md) | EVM, wallet standards, names/ENS/manifests |
-| [stealth.md](stealth.md) | Ethereum stealth-address standards; no stealth wire is implemented |
-| [SUBMISSION.md](SUBMISSION.md) | Submission, registration, and blocker checklist |
+| [ERC-REVIEW](ERC-REVIEW.md) | Draft ownership, corrected errors, release gaps |
+| [TRANSPORT](TRANSPORT.md) | Nostr DM alternatives, relay storage/auth, deferred session designs |
+| [BLE](BLE.md) | Separate BLE transport: browser GATT limits, framing, E2EE, open items |
+| [TOR-RELAYS](TOR-RELAYS.md) | `.onion` reachability, relay metadata, list encoding |
+| [IPLD-GATEWAYS](IPLD-GATEWAYS.md) | Manifest codecs, content proofs, SDK gaps |
+| [ECOSYSTEM](ECOSYSTEM.md) | EVM, identity, ENS, compiler metadata boundaries |
+| [DEPENDENCIES](DEPENDENCIES.md) | Dependency boundary, viem ABI decision, local CID/IPLD codecs |
+| [SIMPLE-CHUNKS](SIMPLE-CHUNKS.md) | Research on lost chunks and one-way indexed chunk delivery; not v1 wire |
+| [ROUTING](ROUTING.md) | Deferred per-message inbox and key compromise |
+| [stealth](stealth.md) | Separate stealth notifications and refund research |
+| [SUBMISSION](SUBMISSION.md) | Two-ERC publication gates and registrations |

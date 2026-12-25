@@ -1,5 +1,5 @@
 import { parseEvmRequest, type EvmRequestArguments } from 'dapp-connect/shared';
-import { parseCaip2 } from './caip.ts';
+import { parseEvmCaip2 } from './caip.ts';
 import { WC_METHOD } from './constants.ts';
 
 export interface WcSessionRequestParams {
@@ -37,11 +37,23 @@ export function parseSessionRequest(value: unknown): WcJsonRpcRequest<WcSessionR
       message.method !== 'wc_sessionRequest' || !message.params || typeof message.params !== 'object' ||
       Array.isArray(message.params)) throw new Error('WalletConnect request is invalid');
   const params = message.params as Record<string, unknown>;
-  const chain = typeof params.chainId === 'string' ? parseCaip2(params.chainId) : undefined;
-  if (chain?.namespace !== 'eip155') throw new Error('WalletConnect chain is not EVM');
+  if (typeof params.chainId !== 'string') throw new Error('WalletConnect chain is not EVM');
+  parseEvmCaip2(params.chainId);
+  const rawRequest = params.request;
+  if (!rawRequest || typeof rawRequest !== 'object' || Array.isArray(rawRequest)) {
+    throw new Error('WalletConnect request is invalid');
+  }
+  const expiry = (rawRequest as Record<string, unknown>).expiry;
+  if (expiry !== undefined && !Number.isSafeInteger(expiry)) {
+    throw new Error('WalletConnect request expiry is invalid');
+  }
+  const request = parseEvmRequest(rawRequest);
   return {
     jsonrpc: '2.0', id: message.id as number, method: 'wc_sessionRequest',
-    params: { chainId: params.chainId as string, request: parseEvmRequest(params.request) },
+    params: {
+      chainId: params.chainId,
+      request: { ...request, ...(expiry === undefined ? {} : { expiry: expiry as number }) },
+    },
   };
 }
 

@@ -12,9 +12,11 @@ const call: EvmCall = {
 
 test('keeps chain/RPC methods in the opt-in Rpc adapter', async () => {
   const calls: Array<{ method: string; params?: unknown }> = [];
+  const contexts: unknown[] = [];
   const rpc = new Rpc({
-    request: async (request) => {
-      calls.push(request);
+    request: async (request, context) => {
+      calls.push(request as unknown as { method: string; params?: unknown });
+      contexts.push(context);
       if (request.method === 'eth_estimateGas') return { gas: '0x5208' };
       if (request.method === 'eth_sendTransaction') return { hash: `0x${'a'.repeat(64)}` };
       return '0x1';
@@ -28,6 +30,7 @@ test('keeps chain/RPC methods in the opt-in Rpc adapter', async () => {
   ]);
   const tx = calls[2]!.params as [{ data: string }];
   expect(tx[0].data.startsWith('0xa9059cbb')).toBe(true);
+  expect(contexts).toEqual([{ chainId: '0x1' }, { chainId: '0x1' }, { chainId: '0x1' }]);
 });
 
 test('supports direct chain/account reads and validates results', async () => {

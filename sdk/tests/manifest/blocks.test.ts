@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { cidBase32, createCid } from '@dapp-connect/sdk/ipld';
+import { DAG_CBOR_CODEC, DAG_PB_CODEC, cidBase32, createCid } from '@dapp-connect/sdk/ipld';
 import { ManifestBlockLoader, type ManifestRoot } from '@dapp-connect/sdk/manifest';
 
 const abiBytes = new TextEncoder().encode('{"abi":[]}');
@@ -97,6 +97,7 @@ test('manifest block loader rejects undeclared, mismatched, oversized, and exces
   });
   await total.load(abiCid);
   await expect(total.load(iconCid)).rejects.toThrow('total');
+  expect(total.totalBytes).toBe(abiBytes.length);
 });
 
 test('manifest block loader rejects a declared size that mismatches the bytes', async () => {
@@ -138,4 +139,64 @@ test('manifest block loader shares in-flight fetches and counts them once', asyn
   expect((await failing.load(abiCid)).bytes).toBe(abiBytes);
   expect(calls).toBe(2);
   expect(failing.totalBytes).toBe(abiBytes.length);
+});
+
+test('failed block validation consumes the retrieved-byte budget', async () => {
+  const loader = new ManifestBlockLoader(root(), {
+    cidResolver: async () => iconBytes,
+    maxTotalBytes: iconBytes.length,
+  });
+  await expect(loader.load(abiCid)).rejects.toThrow('CID');
+  expect(loader.totalBytes).toBe(iconBytes.length);
+  await expect(loader.load(iconCid)).rejects.toThrow('total');
+});
+test('manifest block loader cannot raise the total byte ceiling', async () => {
+  const chunk = 1024 * 1024;
+  const entries: Array<[string, Uint8Array]> = [];
+  for (let index = 0; index < 9; index++) {
+    const bytes = new Uint8Array(chunk).fill(index);
+    entries.push([cidBase32(createCid(bytes)), bytes]);
+  }
+  const blocks: Record<string, { size: number; mediaType: string }> = {};
+  const byCid = new Map(entries);
+  for (const [cid, bytes] of entries) {
+    blocks[cid] = { size: bytes.length, mediaType: 'application/octet-stream' };
+  }
+  const loader = new ManifestBlockLoader({
+    version: 1, name: 'Example', updatedAt: 0, blocks,
+  }, {
+    cidResolver: async (cid) => byCid.get(cid)!,
+    // A caller override above the draft ceiling is clamped, not honored.
+    maxTotalBytes: 64 * 1024 * 1024,
+  });
+  for (const [cid] of entries.slice(0, 8)) await loader.load(cid);
+  expect(loader.totalBytes).toBe(8 * 1024 * 1024);
+  await expect(loader.load(entries[8]![0])).rejects.toThrow('total');
+});
+
+test('manifest block loader rejects dag-pb and codec-mismatched leaves', async () => {
+  let calls = 0;
+  const cidResolver = async () => {
+    calls++;
+    return iconBytes;
+  };
+
+  // DAG-PB/UnixFS files are outside draft v1; no traversal or gateway decode.
+  const pbCid = cidBase32(createCid(iconBytes, DAG_PB_CODEC));
+  const pbRoot: ManifestRoot = {
+    ...root(),
+    blocks: { [pbCid]: { size: iconBytes.length, mediaType: 'image/png' } },
+  };
+  await expect(new ManifestBlockLoader(pbRoot, { cidResolver })
+    .load(pbCid)).rejects.toThrow('unsupported');
+  expect(calls).toBe(0);
+
+  const cborCid = cidBase32(createCid(iconBytes, DAG_CBOR_CODEC));
+  const cborRoot: ManifestRoot = {
+    ...root(),
+    blocks: { [cborCid]: { size: iconBytes.length, mediaType: 'image/png' } },
+  };
+  await expect(new ManifestBlockLoader(cborRoot, { cidResolver })
+    .load(cborCid)).rejects.toThrow('do not match');
+  expect(calls).toBe(0);
 });

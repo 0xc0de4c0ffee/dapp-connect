@@ -1,8 +1,9 @@
 import {
   assertEvmAccounts, assertEvmChainId,
-  emitDebug, type DebugHandler, type DebugValue, type EvmRequestArguments, type Requester,
+  emitDebug, type DebugHandler, type DebugValue, type EvmRequestArguments,
+  type EvmRequestContext, type EvmRequester,
 } from 'dapp-connect/shared';
-import { decodeFunctionResult } from './abi.ts';
+import { decodeFunctionResult } from './abi-codec.ts';
 import { EvmConnector, type EvmCall } from './connector.ts';
 
 export interface EvmSimulationInput {
@@ -38,7 +39,7 @@ const RPC_METHODS = {
 export class Rpc {
   readonly #connector: EvmConnector;
   constructor(
-    readonly requester: Requester,
+    readonly requester: EvmRequester,
     readonly chainId?: string,
     readonly simulator?: EvmSimulator,
     readonly debug?: DebugHandler,
@@ -63,6 +64,9 @@ export class Rpc {
     return this.#operation(RPC_METHODS.call, async () => {
       const simulation = await this.simulator?.simulate({ kind: 'call', call: encoded });
       simulated = simulation?.result !== undefined;
+      const chain = encoded.chainId === undefined
+        ? undefined
+        : assertEvmChainId(encoded.chainId) as `0x${string}`;
       const result = simulated ? simulation!.result : await this.requester.request({
         method: RPC_METHODS.call,
         params: [{
@@ -71,8 +75,7 @@ export class Rpc {
           data: encoded.data,
           ...(encoded.value !== undefined ? { value: encoded.value } : {}),
         }, 'latest'],
-        ...(encoded.chainId === undefined ? {} : { chainId: assertEvmChainId(encoded.chainId) as `0x${string}` }),
-      });
+      }, chain === undefined ? undefined : { chainId: chain });
       if (returns === undefined) return result;
       if (typeof result !== 'string') throw new Error('EVM call result is invalid');
       return decodeFunctionResult(returns, result);
@@ -89,10 +92,12 @@ export class Rpc {
         if (!QUANTITY.test(simulation.gas)) throw new Error('EVM estimate is invalid');
         return simulation.gas;
       }
+      const chain = encoded.chainId === undefined
+        ? undefined
+        : assertEvmChainId(encoded.chainId) as `0x${string}`;
       const result = await this.requester.request({
         method: RPC_METHODS.estimateGas, params: [this.#tx(encoded)],
-        ...(encoded.chainId === undefined ? {} : { chainId: assertEvmChainId(encoded.chainId) as `0x${string}` }),
-      });
+      }, chain === undefined ? undefined : { chainId: chain });
       const gas = result && typeof result === 'object' && !Array.isArray(result)
         ? (result as Record<string, unknown>).gas
         : result;
@@ -111,10 +116,12 @@ export class Rpc {
         if (!HASH.test(simulation.hash)) throw new Error('EVM send result is invalid');
         return simulation.hash;
       }
+      const chain = encoded.chainId === undefined
+        ? undefined
+        : assertEvmChainId(encoded.chainId) as `0x${string}`;
       const result = await this.requester.request({
         method: RPC_METHODS.sendTransaction, params: [this.#tx(encoded)],
-        ...(encoded.chainId === undefined ? {} : { chainId: assertEvmChainId(encoded.chainId) as `0x${string}` }),
-      });
+      }, chain === undefined ? undefined : { chainId: chain });
       const hash = result && typeof result === 'object' && !Array.isArray(result)
         ? (result as Record<string, unknown>).hash
         : result;
@@ -123,8 +130,8 @@ export class Rpc {
     }, () => ({ simulated }));
   }
 
-  request(request: EvmRequestArguments): Promise<unknown> {
-    return this.#operation(request.method, () => this.requester.request(request));
+  request(request: EvmRequestArguments, context?: EvmRequestContext): Promise<unknown> {
+    return this.#operation(request.method, () => this.requester.request(request, context));
   }
 
   async #operation<T>(

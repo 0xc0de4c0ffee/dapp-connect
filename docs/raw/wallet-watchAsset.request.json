@@ -1,0 +1,35 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 11,
+    "method": "wallet_watchAsset",
+    "params": {
+      "type": "ERC20",
+      "options": {
+        "address": "0x2222222222222222222222222222222222222222",
+        "symbol": "EX",
+        "decimals": 18,
+        "chainId": "0x1"
+      }
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AvEwSw7koES1E65MLqlyo7oCpL6UP9KNG/eB68m7KxNdWdjmoBrrdBmSM1ZWXH4zyNJPgqEPMqzzcB7MKyAc8LrlWpsKJfR8lwQN0/uTJdQA/Hv4EwKZ2nc9Kbl959MagCcOUN5FOyf677zH1+rkNB0ddOlHgXsaODMBFkOoGjPn77tI/UnQn/4zV9aObhUjEcpsx2nnieWpwluEu+DN1RUWM2R4GWE8OVtKJVOC4hds2xbVef6McOHxvPKYdySEbQw6dXaN2UL8qGvKB7vbRD2OOigyNevAcTzx/RPwEfbTws4tC0bmk5Zk348hbI/cyhAO+VuYa60wDxQBBPwAM7DqoQ==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "d60c8bac11106628787cfa13fe00222c988ac577bf66b67385dcb017d00b5267",
+    "sig": "eaaca5ad371471b2f28a6af987507c97d98f2bcc9cae401823913ec07db47575531c770b78d3ffdf13542c6501bf63238202044fa09e7af67704daf6a6d2157e"
+  }
+}

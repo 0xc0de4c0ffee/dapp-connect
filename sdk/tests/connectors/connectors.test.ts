@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { generateSecretKey, getPublicKey } from 'nostr-tools';
 import { NostrConnectPeer, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
-import { createErcXConnectorUri } from 'dapp-connect/ercx';
+import { createConnectorUri } from 'dapp-connect/ercx';
 import type { ErcXEndpoint } from '@dapp-connect/sdk/evm';
 import {
   auto, ercx, ercxWalletInvite, group, link, qr,
@@ -78,8 +78,8 @@ describe('SDK wallet entries wrap core', () => {
     const peer = new NostrConnectPeer({
       pairing: 'client', relays: ['wss://relay.example'], secretKey: generateSecretKey(),
     });
-    const uri = createErcXConnectorUri({
-      scheme: 'web3', authority: 'app.eth', role: 'dapp',
+    const uri = createConnectorUri({
+      scheme: 'dapp', authority: 'app.eth', role: 'dapp',
       secret: bytesToHex(generateSecretKey()),
       pubkey: getPublicKey(generateSecretKey()), relays: ['wss://relay.example'],
     });

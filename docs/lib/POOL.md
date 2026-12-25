@@ -15,8 +15,9 @@ auth-identity scopes only.
 
 - `RelayPool` wraps one `SimplePool` per auth identity and maintains a reference
   count per relay within that identity.
-- `RelayScope` is the per-connection composition wrapper: transports retain and
-  release through it instead of duplicating pool/auth bookkeeping.
+- `RelayScope` (co-located in `common/pool.ts`) is the per-connection
+  composition wrapper: transports retain and release through it instead of
+  duplicating pool/auth bookkeeping.
 - `lease(relays)` acquires an independent reference-counted lease for a
   subscription under the active auth identity; `setAuthKey(authKey)` rotates the
   primary identity (e.g. ERC-X transport key rotation) while open subscription
@@ -32,6 +33,11 @@ auth-identity scopes only.
 - `close()` releases everything and clears counts.
 - `sharedRelayPool()` returns the process-wide pool (lazily created);
   `closeSharedRelayPool()` closes and drops it.
+- `subscribeRelays()` (contract version 1) is the per-relay admission seam:
+  it subscribes through `ensureRelay` when available, exposes NIP-67 EOSE
+  hints and per-relay CLOSED reasons, and retries an initial NIP-42
+  `auth-required:` close through the supplied signer. Pools without per-relay
+  APIs are adapted from aggregate callbacks.
 
 ## 3. Connection lifecycle
 

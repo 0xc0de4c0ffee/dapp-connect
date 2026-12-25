@@ -38,7 +38,9 @@ export class Sats {
   }
 
   status(id: string): Promise<unknown> {
-    if (!id || id.length > MAX_ID_LENGTH) throw new Error('Payment id is invalid');
+    if (typeof id !== 'string' || !id || id.length > MAX_ID_LENGTH) {
+      throw new Error('Payment id is invalid');
+    }
     return this.requester.request({ method: 'pay.status', params: [id] });
   }
 }

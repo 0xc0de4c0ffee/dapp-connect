@@ -14,4 +14,6 @@ test('msg helpers validate and send capability requests', async () => {
   expect(() => msg.send('', 'hello')).toThrow('Message is invalid');
   expect(() => msg.send('bob', '')).toThrow('Message is invalid');
   expect(() => msg.send('bob', 'x'.repeat(9_000))).toThrow('Message is invalid');
+  expect(() => msg.send(123 as never, 'hello')).toThrow('Message is invalid');
+  expect(() => msg.send('bob', 123 as never)).toThrow('Message is invalid');
 });

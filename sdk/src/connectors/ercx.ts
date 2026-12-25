@@ -1,4 +1,4 @@
-import { parseErcXConnectorUri } from 'dapp-connect/ercx';
+import { parseConnectorUri } from 'dapp-connect/ercx';
 import type { Wallet, Connector } from '../contracts.ts';
 import type { ErcXEndpoint } from '../evm/ercx.ts';
 import type { WalletOption } from './base.ts';
@@ -7,7 +7,7 @@ type ErcXEndpointSource = ErcXEndpoint | (() => ErcXEndpoint);
 
 export interface ErcXConnectorOption extends WalletOption {
   authority: string;
-  scheme?: 'web3' | 'dapp' | 'whisper';
+  scheme?: 'dapp' | 'whisper';
   chainId?: number;
   origin?: string;
   methods?: string[];
@@ -18,7 +18,7 @@ export interface ErcXConnectorOption extends WalletOption {
 
 /** Display-only view of a `connect=v1` invitation. It grants nothing. */
 export interface ErcXDisclosure {
-  scheme: 'web3' | 'dapp' | 'whisper';
+  scheme: 'dapp' | 'whisper';
   authority: string;
   chainId: number;
   origin?: string;
@@ -36,7 +36,7 @@ export function ercxDisclosure(
   uri: string,
   direction: ErcXDisclosure['direction'],
 ): ErcXDisclosure {
-  const parsed = parseErcXConnectorUri(uri);
+  const parsed = parseConnectorUri(uri);
   return {
     scheme: parsed.scheme,
     authority: parsed.authority,
@@ -158,7 +158,7 @@ export function ercxAccept(source: ErcXEndpointSource, options: WalletOption = {
   };
 }
 
-/** Wallet-side ERC-X entry accepting a prepared `dapp://` or legacy `web3://` link. */
+/** Wallet-side ERC-X entry accepting a prepared `dapp://` or `whisper://` link. */
 export function ercxWallet(source: ErcXEndpointSource, options: WalletOption = {}): Wallet {
   return {
     ...entry(options, {

@@ -18,8 +18,10 @@ const SIGNER = 'e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13
 const NOSTR_SIGNATURE =
   '62a2ae704e3a7b2f6d85972571ee89432fd14226d1781dff4668739b8f2b3d80d93b054378a85372f003f22e72484077792cb2e4b1ec6206ed8e36c4303c74a6';
 
-type NostrSignature = Extract<Signature, { type: 'nostr' }>;
-const nostr: NostrSignature = { type: 'nostr', signer: SIGNER, signature: NOSTR_SIGNATURE };
+const nostr: Signature = {
+  signer: `nostr:1237:${SIGNER}`,
+  signature: NOSTR_SIGNATURE,
+};
 
 function ethereumAccount() {
   const secret = hexToBytes('0101010101010101010101010101010101010101010101010101010101010101');
@@ -28,7 +30,7 @@ function ethereumAccount() {
   return { secret, address };
 }
 
-function signEip712(rootCid: string, chainId: number | undefined, secret: Uint8Array): `0x${string}` {
+function signEip712(rootCid: string, chainId: number, secret: Uint8Array): `0x${string}` {
   const digest = manifestEip712Digest(rootCid, chainId);
   const recovered = secp256k1.sign(digest, secret, { prehash: false, format: 'recovered' });
   const rsv = new Uint8Array(65);
@@ -47,49 +49,38 @@ test('documented Nostr test vector verifies over the root CID statement', async 
 test('Nostr signatures reject wrong root, signer, and signature', async () => {
   expect(verifyNostrManifestSignature(nostr, 'bafkreigfh5bftxwq437zoshoqnt64ice5gpp746572eyzhlikgiix4or6y'))
     .toBe(false);
-  expect(verifyNostrManifestSignature({ ...nostr, signer: '00'.repeat(32) } as NostrSignature, ROOT_CID))
+  expect(verifyNostrManifestSignature({
+    ...nostr,
+    signer: `nostr:1237:${'00'.repeat(32)}`,
+  }, ROOT_CID)).toBe(false);
+  expect(verifyNostrManifestSignature({ ...nostr, signature: '00'.repeat(64) }, ROOT_CID))
     .toBe(false);
-  expect(verifyNostrManifestSignature({ ...nostr, signature: '00'.repeat(64) } as NostrSignature, ROOT_CID))
-    .toBe(false);
-  await expect(verifyManifestSignature({ ...nostr, signature: '00'.repeat(64) } as Signature, ROOT_CID))
+  await expect(verifyManifestSignature({ ...nostr, signature: '00'.repeat(64) }, ROOT_CID))
     .rejects.toThrow('Nostr');
 });
 
 test('Ethereum EOA signatures recover the EIP-712 signer', async () => {
   const { secret, address } = ethereumAccount();
   const signature: Signature = {
-    type: 'ethereum',
-    signer: address,
-    signature: signEip712(ROOT_CID, undefined, secret),
+    signer: `eip155:1:${address}`,
+    signature: signEip712(ROOT_CID, 1, secret),
   };
   expect((await verifyManifestSignature(signature, ROOT_CID)).method).toBe('eoa');
-
-  const withChain: Signature = {
-    type: 'ethereum',
-    signer: address,
-    signature: signEip712(ROOT_CID, 1, secret),
-    chainId: 1,
-  };
-  expect((await verifyManifestSignature(withChain, ROOT_CID)).method).toBe('eoa');
 });
 
 test('Ethereum signatures reject the wrong signer and wrong chain domain', async () => {
-  const { secret } = ethereumAccount();
+  const { secret, address } = ethereumAccount();
   const wrongSigner: Signature = {
-    type: 'ethereum',
-    signer: '0x1111111111111111111111111111111111111111',
-    signature: signEip712(ROOT_CID, undefined, secret),
+    signer: 'eip155:1:0x1111111111111111111111111111111111111111',
+    signature: signEip712(ROOT_CID, 1, secret),
   };
   await expect(verifyManifestSignature(wrongSigner, ROOT_CID)).rejects.toThrow('Ethereum');
 
-  const { address } = ethereumAccount();
   const chainOne: Signature = {
-    type: 'ethereum',
-    signer: address,
+    signer: `eip155:1:${address}`,
     signature: signEip712(ROOT_CID, 1, secret),
-    chainId: 1,
   };
-  const replayed: Signature = { ...chainOne, chainId: 2 };
+  const replayed: Signature = { ...chainOne, signer: `eip155:2:${address}` };
   await expect(verifyManifestSignature(replayed, ROOT_CID)).rejects.toThrow('Ethereum');
 
   // High-s (malleable) EOA signatures are rejected.
@@ -115,10 +106,8 @@ test('Ethereum signatures reject the wrong signer and wrong chain domain', async
 test('ERC-1271 uses the injected verifier without network access', async () => {
   const { address } = ethereumAccount();
   const signature: Signature = {
-    type: 'ethereum',
-    signer: address,
+    signer: `eip155:137:${address}`,
     signature: `0x${'11'.repeat(65)}`,
-    chainId: 137,
   };
   let request: Erc1271Request | undefined;
   const verified = await verifyManifestSignature(signature, ROOT_CID, {
@@ -145,7 +134,7 @@ test('one invalid entry rejects the envelope signature set', async () => {
   const envelope = {
     version: 1 as const,
     root: { '/': ROOT_CID },
-    signatures: [nostr, { ...nostr, signature: '00'.repeat(64) } as Signature],
+    signatures: [nostr, { ...nostr, signature: '00'.repeat(64) }],
   };
   await expect(verifyManifestSignatures(envelope, ROOT_CID)).rejects.toThrow('Nostr');
   expect(await verifyManifestSignatures({

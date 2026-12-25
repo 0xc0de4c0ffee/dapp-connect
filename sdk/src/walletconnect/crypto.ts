@@ -1,13 +1,14 @@
 import { chacha20poly1305 } from '@noble/ciphers/chacha.js';
+import { base64 } from '@scure/base';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, concatBytes, hexToBytes, randomBytes } from '@noble/hashes/utils.js';
+import { utf8Size } from 'dapp-connect/shared';
 import { MAX_WC_MESSAGE_BYTES, WC_HEX_32 } from './constants.ts';
 
 export interface WcKeyPair { privateKey: string; publicKey: string }
 
-const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 export function keyBytes(hex: string): Uint8Array {
@@ -16,17 +17,15 @@ export function keyBytes(hex: string): Uint8Array {
 }
 
 function base64Encode(bytes: Uint8Array): string {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
+  return base64.encode(bytes);
 }
 
 function base64Decode(value: string): Uint8Array {
-  if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(value)) throw new Error('WalletConnect envelope is invalid');
-  const binary = atob(value.replaceAll('-', '+').replaceAll('_', '/'));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  try {
+    return base64.decode(value);
+  } catch {
+    throw new Error('WalletConnect envelope is invalid');
+  }
 }
 
 export function generateWcKeyPair(): WcKeyPair {
@@ -44,18 +43,18 @@ export function wcTopic(symKey: string): string {
 }
 
 export function encodeWcEnvelope(message: string, symKey: string, senderPublicKey?: string): string {
-  if (!message || encoder.encode(message).byteLength > MAX_WC_MESSAGE_BYTES) {
+  if (!message || utf8Size(message) > MAX_WC_MESSAGE_BYTES) {
     throw new Error('WalletConnect message is invalid');
   }
   const iv = randomBytes(12);
-  const sealed = chacha20poly1305(keyBytes(symKey), iv).encrypt(encoder.encode(message));
+  const sealed = chacha20poly1305(keyBytes(symKey), iv).encrypt(new TextEncoder().encode(message));
   const prefix = senderPublicKey === undefined
     ? Uint8Array.of(0)
     : concatBytes(Uint8Array.of(1), keyBytes(senderPublicKey));
   return base64Encode(concatBytes(prefix, iv, sealed));
 }
 
-const MAX_ENCODED_CHARS = Math.ceil(MAX_WC_MESSAGE_BYTES / 3) * 4 + 64;
+const MAX_ENCODED_CHARS = Math.ceil((MAX_WC_MESSAGE_BYTES + 61) / 3) * 4;
 
 function openWcEnvelope(encoded: string, symKey: string, type: 0 | 1): string {
   if (encoded.length > MAX_ENCODED_CHARS) throw new Error('WalletConnect envelope is too large');

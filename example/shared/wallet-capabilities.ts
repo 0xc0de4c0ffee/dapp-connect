@@ -1,8 +1,10 @@
-import { finalizeEvent, getPublicKey, type EventTemplate } from 'nostr-tools';
-import type { EvmRequestArguments } from 'dapp-connect';
-import type { NostrConnectPeer } from '@dapp-connect/sdk/nostrconnect';
-import { handle } from '@dapp-connect/sdk';
-import { manifestCid, type EvmAccessManifest, type ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
+import {
+  manifestCid,
+  parseAccessManifest,
+  type ErcXDappConnectWallet,
+  type EvmProviderError,
+  type EvmRequestArguments,
+} from '@dapp-connect/sdk/evm';
 import { DEMO_EVM_METHODS } from './config.ts';
 import type { DemoEvmAccount } from './evm-account.ts';
 
@@ -26,11 +28,24 @@ function object(value: unknown): Record<string, unknown> {
     : {};
 }
 
-/** One application-owned capability implementation shared by NIP-46, ERC-X, and WC. */
+/** Application-owned EVM handlers; pairing never grants approval. */
 export class DemoWalletCapabilities {
   constructor(readonly options: DemoWalletCapabilitiesOptions) {}
 
-  async request(request: EvmRequestArguments): Promise<unknown> {
+  async request(
+    request: EvmRequestArguments,
+    context?: { chainId?: number | `0x${string}` },
+  ): Promise<unknown> {
+    const requestedChain = typeof context?.chainId === 'number'
+      ? `0x${context.chainId.toString(16)}`
+      : context?.chainId;
+    if (requestedChain !== undefined && requestedChain !== this.options.chainId) {
+      const error = new Error(
+        `Request chain ${requestedChain} does not match wallet chain ${this.options.chainId}`,
+      ) as EvmProviderError;
+      error.code = 4901;
+      throw error;
+    }
     const account = this.options.account();
     const params = values(request.params);
     switch (request.method) {
@@ -39,9 +54,15 @@ export class DemoWalletCapabilities {
       case 'eth_call': return account.call(String(object(params[0]).data ?? '0x'));
       case 'eth_estimateGas': return account.estimateGas(object(params[0]));
       case 'evm_manifest': {
-        const manifest = object(params[0]).manifest as EvmAccessManifest | undefined;
-        if (!manifest) throw new Error('EVM manifest is required');
-        return { cid: manifestCid(manifest), accepted: true };
+        const proposed = object(params[0]).manifest;
+        if (proposed === undefined) throw new Error('EVM manifest is required');
+        const manifest = parseAccessManifest(proposed);
+        const cid = manifestCid(manifest);
+        const details = `Untrusted access context on ${manifest.chainId}: ${manifest.contracts.length} contract(s). CID: ${cid}. Acknowledgment does not approve future requests.`;
+        if (!await this.options.approve('Review access context', details)) {
+          throw new Error('Rejected by user');
+        }
+        return { cid, accepted: true };
       }
       case 'personal_sign': {
         const message = String(params[0] ?? '');
@@ -69,22 +90,8 @@ export class DemoWalletCapabilities {
 
   bindErcx(endpoint: ErcXDappConnectWallet): void {
     for (const method of DEMO_EVM_METHODS) {
-      endpoint.handleEvm(method, (params) => this.request({ method, params }));
+      endpoint.handleEvm(method, (params, context) => this.request({ method, params }, context));
     }
   }
 
-  bind(peer: NostrConnectPeer, accountSecretKey: Uint8Array): void {
-    for (const method of DEMO_EVM_METHODS) {
-      handle(peer, method, (params) => this.request({ method, params }));
-    }
-    peer.handle('get_public_key', () => getPublicKey(accountSecretKey));
-    peer.handle('sign_event', async ([template]) => {
-      if (!template) throw new Error('Missing event template');
-      const event = JSON.parse(template) as EventTemplate;
-      if (!await this.options.approve('Sign Nostr event', event.content || JSON.stringify(event, null, 2))) {
-        throw new Error('Rejected by user');
-      }
-      return JSON.stringify(finalizeEvent(event, accountSecretKey));
-    });
-  }
 }

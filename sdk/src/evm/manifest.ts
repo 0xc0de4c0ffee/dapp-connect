@@ -1,7 +1,7 @@
-import { keccak_256 } from '@noble/hashes/sha3.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
+import { toFunctionSelector } from 'viem';
 import { createCid, parseCid } from '../ipld/cid.ts';
-import { parseReturnTypes, parseSignature } from './abi.ts';
+import { parseReturnTypes, parseSignature } from './abi-types.ts';
 import { assertEvmChainId } from 'dapp-connect/shared';
 
 export type EvmFunctionKind = 'read' | 'write' | 'admin';
@@ -45,11 +45,11 @@ const MAX_CONTRACTS = 64;
 const MAX_FUNCTIONS = 256;
 const MAX_TOTAL_FUNCTIONS = 1_024;
 const MAX_TEXT = 128;
-const UTF8 = new TextEncoder();
 
 export function selectorOf(signature: string): string {
   if (!SIGNATURE.test(signature)) throw new Error('EVM function signature is invalid');
-  return `0x${bytesToHex(keccak_256(UTF8.encode(signature))).slice(0, 8)}`;
+  const { name, types } = parseSignature(signature);
+  return toFunctionSelector(`${name}(${types.join(',')})`);
 }
 
 function text(value: unknown, label: string): string {
@@ -107,6 +107,34 @@ function parseFunction(value: unknown): EvmFunctionAbi {
   };
 }
 
+function parseContractRoles(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 64 ||
+      value.some((role) => typeof role !== 'string' || !ROLE.test(role))) {
+    throw new Error('EVM contract roles are invalid');
+  }
+  return [...new Set(value as string[])];
+}
+
+function parseContractProxy(value: unknown): EvmContractAccess['proxy'] | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('EVM contract proxy is invalid');
+  }
+  const { kind, implementation, facetsCid } = value as Record<string, unknown>;
+  if (kind !== 'erc2535' && kind !== 'erc1967') throw new Error('EVM contract proxy is invalid');
+  if (implementation !== undefined &&
+      (typeof implementation !== 'string' || !ADDRESS.test(implementation))) {
+    throw new Error('EVM contract proxy implementation is invalid');
+  }
+  const parsedFacetsCid = optionalCid(facetsCid);
+  return {
+    kind,
+    ...(implementation !== undefined ? { implementation: implementation.toLowerCase() } : {}),
+    ...(parsedFacetsCid !== undefined ? { facetsCid: parsedFacetsCid } : {}),
+  };
+}
+
 function parseContract(value: unknown): EvmContractAccess {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('EVM contract is invalid');
   const contract = value as Record<string, unknown>;
@@ -125,32 +153,8 @@ function parseContract(value: unknown): EvmContractAccess {
       (typeof contract.standard !== 'string' || !STANDARD.test(contract.standard))) {
     throw new Error('EVM contract standard is invalid');
   }
-  let roles: string[] | undefined;
-  if (contract.roles !== undefined) {
-    if (!Array.isArray(contract.roles) || contract.roles.length > 64 ||
-        contract.roles.some((role) => typeof role !== 'string' || !ROLE.test(role))) {
-      throw new Error('EVM contract roles are invalid');
-    }
-    roles = [...new Set(contract.roles as string[])];
-  }
-  let proxy: EvmContractAccess['proxy'];
-  if (contract.proxy !== undefined) {
-    if (!contract.proxy || typeof contract.proxy !== 'object' || Array.isArray(contract.proxy)) {
-      throw new Error('EVM contract proxy is invalid');
-    }
-    const { kind, implementation, facetsCid } = contract.proxy as Record<string, unknown>;
-    if (kind !== 'erc2535' && kind !== 'erc1967') throw new Error('EVM contract proxy is invalid');
-    if (implementation !== undefined &&
-        (typeof implementation !== 'string' || !ADDRESS.test(implementation))) {
-      throw new Error('EVM contract proxy implementation is invalid');
-    }
-    const parsedFacetsCid = optionalCid(facetsCid);
-    proxy = {
-      kind,
-      ...(implementation !== undefined ? { implementation: implementation.toLowerCase() } : {}),
-      ...(parsedFacetsCid !== undefined ? { facetsCid: parsedFacetsCid } : {}),
-    };
-  }
+  const roles = parseContractRoles(contract.roles);
+  const proxy = parseContractProxy(contract.proxy);
   const abiCid = optionalCid(contract.abiCid);
   const descriptorCid = optionalCid(contract.descriptorCid);
   return {
@@ -193,11 +197,11 @@ export function encodeAccessManifest(manifest: EvmAccessManifest): string {
 
 /** Deterministic raw-block CID of the canonical manifest JSON. */
 export function manifestCid(manifest: EvmAccessManifest): string {
-  return createCid(UTF8.encode(encodeAccessManifest(manifest))).text;
+  return createCid(utf8ToBytes(encodeAccessManifest(manifest))).text;
 }
 
 export function manifestBytes(manifest: EvmAccessManifest): Uint8Array {
-  return UTF8.encode(encodeAccessManifest(manifest));
+  return utf8ToBytes(encodeAccessManifest(manifest));
 }
 
 export type WithManifest<T extends object> = T & { manifest?: EvmAccessManifest };

@@ -7,14 +7,27 @@ export interface EvmRequestArguments {
 export interface EvmProviderError extends Error { code: number; data?: unknown }
 export type EvmAccounts = string[];
 
+/** Optional per-request context supplied by bridges such as WalletConnect. */
+export interface EvmRequestContext {
+  /** EVM chain the request is bound to; hosts must not silently use another chain. */
+  chainId?: `0x${string}`;
+}
+
 /** Minimal provider contract; implementations own transport and authorization. */
 export interface EvmRequester {
-  request(request: EvmRequestArguments): Promise<unknown>;
+  request(request: EvmRequestArguments, context?: EvmRequestContext): Promise<unknown>;
+}
+
+export interface EvmHandlerContext {
+  id: string;
+  method: string;
+  /** Effective chain for ERC-X handlers; absent for NIP-46 JSON-only handlers. */
+  chainId?: number | `0x${string}`;
 }
 
 export type EvmHandler = (
   params: readonly unknown[] | object,
-  context: { id: string; method: string },
+  context: EvmHandlerContext,
 ) => unknown | Promise<unknown>;
 
 const EVM_CHAIN_ID = /^0x(?:0|[1-9a-f][0-9a-f]*)$/;

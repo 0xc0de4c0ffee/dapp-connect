@@ -1,50 +1,15 @@
-# ERC submission checklist
+# Two-ERC publication gates
 
-Status: not ready for EIP-1 submission. The
-[Dapp Connect draft](../DAPP-CONNECT.md) is the target; local tests do not
-establish independent interoperability.
+Neither the [session](../DAPP-CONNECT.md) nor [manifest](../DAPP-MANIFEST.md) draft is ready for EIP-1 submission; local tests and [raw vectors](../raw/README.md) do not prove interoperability.
 
-## Required
+- [ ] Assign separate ERC numbers, named authors/contacts, and distinct `discussions-to` threads; resolve relative links and final `requires` after numbering.
+- [ ] Pin mutable NIP references/versions, confirm CC0 license reference and EIP-1 formatting.
+- [ ] Register or rename `dapp:`/`whisper:` (RFC 7595) and `application/vnd.ercx.manifest+cbor` (BCP 13); the draft defines no well-known path or ENS text key.
+- [ ] Resolve core/SDK conformance gaps in [STATUS](../STATUS.md) and [TASK](../TASK.md), including remaining errors and reconnect/relay edge behavior.
+- [ ] Independently test `session_chunk`/`session_chunk_ready`, including large
+      responses, unsolicited-wrap costs, and missing retained chunks; core
+      performs one bounded stored-ID lookup at the descriptor deadline.
+- [ ] Check live ENS Sepolia/mainnet fixtures, hosted relay auth/retention, reconnect tie-breaking under churn, and independent NIP-46/ERC-X/WalletConnect peers.
+- [ ] Run local core/SDK/boundary/research/build/relay checks, `check:raw`, docs/link/JSON/BCP-14 checks, and Playwright MCP browser flows; independently reproduce the exact-byte root CID/signatures in each draft and obtain negative vectors for implemented methods.
 
-- [ ] Assign an ERC number.
-- [ ] Replace `author: contributors` with real names and contacts.
-- [ ] Add a specific `discussions-to` thread.
-- [ ] Use the repository-local CC0 `/LICENSE` link in the submitted copy.
-- [ ] Confirm the final `requires` list.
-- [ ] Separate the manifest companion into its own numbered ERC/profile or mark
-      it non-normative.
-- [ ] Pin mutable NIP references or state an explicit version.
-- [ ] Confirm the abstract and specification claim no authorization from keys,
-      names, origins, manifests, ABIs, or capabilities.
-
-## Provisional identifiers
-
-| Name | Use | Action |
-|---|---|---|
-| `whisper:` | pairwise application RPC | register under RFC 7595 or rename |
-| `ercx-manifest` | HTTPS discovery path | register under RFC 8615 or rename |
-| `application/vnd.ercx.manifest+cbor` | manifest media type | register under BCP 13 or use a registered type |
-| `ercx:manifest` | ENS text key | keep as profile convention unless an ENSIP is pursued |
-
-## Blockers
-
-1. Manifest is repository-local, not independently numbered.
-2. Well-known, media-type, and `whisper` registrations are unresolved.
-3. Live ENSv2 Sepolia/mainnet fixtures are incomplete.
-4. Independent NIP-46, ERC-X, WalletConnect, and hosted NIP-42 peers/relays are
-   unverified.
-5. Reconnect tie-breaking needs external multi-client stress testing.
-
-## Envelope retention
-
-No tag-only routing profile. NIP-59 uses `21059` at retention `0` or stored
-`1059` for `1..300` seconds; direct NIP-44-in-24133 uses retention `0`. The
-invitation fixes one mode including the first handshake. There is no fallback.
-
-## Before submitting
-
-- [ ] Run `bun run verify`.
-- [ ] Run docs/link/JSON/BCP-14/vector checks.
-- [ ] Recheck the manifest root CID and signatures against the text.
-- [ ] Confirm every implemented method has a negative test.
-- [ ] Confirm NIP-46, ERC-X, WalletConnect, and NIP-47 are described separately.
+The supported draft envelopes remain direct ephemeral kind `24133`, ephemeral wrap `21059`, or regular wrap `1059` with NIP-40 expiration. There is no tag-only route, NIP-17 chat profile, or fallback. An invitation fixes one envelope from the first event.

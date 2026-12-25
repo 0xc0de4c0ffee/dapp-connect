@@ -1,25 +1,22 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { DAG_CBOR_CODEC, parseCid } from '../ipld/cid.ts';
-import { canonicalCid, decodeManifestValue } from './codec.ts';
+import { canonicalCid } from './value.ts';
+import { decodeManifestValue } from './decode.ts';
 import type { ManifestCidLocation, ManifestLocation } from './discovery.ts';
 import { isLoopback } from './loopback.ts';
 import {
   MANIFEST_LIMITS,
-  manifestRootCid,
-  parseManifestEnvelope,
-  parseManifestJson,
-  parseManifestRoot,
   type ManifestEnvelope,
   type ManifestRoot,
 } from './model.ts';
+import { parseManifestEnvelope, parseManifestRoot } from './parse.ts';
 
 export const MANIFEST_ACCEPT =
-  'application/vnd.ercx.manifest+cbor, application/cbor, application/json';
+  'application/vnd.ercx.manifest+cbor, application/cbor';
 
 export const MANIFEST_MEDIA_TYPES = [
   'application/vnd.ercx.manifest+cbor',
   'application/cbor',
-  'application/json',
 ] as const;
 
 export type ManifestMediaType = (typeof MANIFEST_MEDIA_TYPES)[number];
@@ -29,7 +26,9 @@ export interface ManifestFetchResponse {
   headers: { get(name: string): string | null };
   redirected?: boolean;
   url?: string;
+  /** Required for bounded reads; responses without a stream are rejected. */
   body?: ReadableStream<Uint8Array> | null;
+  /** Kept for Fetch Response compatibility; bounded reads never call it. */
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
@@ -43,7 +42,7 @@ export type ManifestFetchLike = (url: string, init: ManifestFetchInit) => Promis
 
 export interface ManifestBlock {
   bytes: Uint8Array;
-  /** Optional media type for CID/path sources that can return a JSON wrapper. */
+  /** Optional media type reported by the CID resolver. */
   mediaType?: string;
 }
 
@@ -75,7 +74,6 @@ export interface FetchedManifest {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MEDIA_TYPES = new Set<string>(MANIFEST_MEDIA_TYPES);
-const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 
 function fail(message: string): never {
   throw new Error(message);
@@ -92,7 +90,7 @@ function validateHttpUrl(value: string): void {
   // URL parsing already removes literal dot segments; reject an encoded or
   // repeatedly encoded traversal that a gateway could decode later.
   let decodedPath = url.pathname;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass <= url.pathname.length; pass++) {
     const next = decodedPath.replace(/%25/gi, '%')
       .replace(/%2e/gi, '.').replace(/%2f/gi, '/').replace(/%5c/gi, '\\');
     if (next === decodedPath) break;
@@ -109,7 +107,7 @@ function validateHttpUrl(value: string): void {
 function positiveLimit(value: number | undefined, fallback: number, label: string): number {
   if (value === undefined) return fallback;
   if (!Number.isSafeInteger(value) || value <= 0) fail(`${label} is invalid`);
-  return value;
+  return Math.min(value, fallback);
 }
 
 function normalizeTimeout(value: number | undefined): number {
@@ -123,10 +121,6 @@ function parseMediaType(value: string | null): ManifestMediaType {
   const mediaType = value.split(';', 1)[0]!.trim().toLowerCase();
   if (!MEDIA_TYPES.has(mediaType)) fail('Manifest response media type is not accepted');
   return mediaType as ManifestMediaType;
-}
-
-function isCbor(mediaType: ManifestMediaType): boolean {
-  return mediaType !== 'application/json';
 }
 
 export function verifyCidBytes(cid: string, bytes: Uint8Array, codec?: number): void {
@@ -155,41 +149,28 @@ async function readBounded(
     if (length > maxBytes) fail('Manifest response is too large');
   }
 
-  if (response.body) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!(value instanceof Uint8Array)) fail('Manifest response body is invalid');
-      total += value.length;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        fail('Manifest response is too large');
-      }
-      chunks.push(value);
+  if (!response.body) fail('Manifest response body is missing');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!(value instanceof Uint8Array)) fail('Manifest response body is invalid');
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      fail('Manifest response is too large');
     }
-    const out = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      out.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return out;
+    chunks.push(value);
   }
-
-  const buffer = new Uint8Array(await response.arrayBuffer());
-  if (buffer.length > maxBytes) fail('Manifest response is too large');
-  return buffer;
-}
-
-function decodeJson(bytes: Uint8Array): string {
-  try {
-    return UTF8_DECODER.decode(bytes);
-  } catch {
-    fail('Manifest JSON is not valid UTF-8');
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
   }
+  return out;
 }
 
 function envelopeFromBytes(bytes: Uint8Array): ManifestEnvelope {
@@ -198,12 +179,11 @@ function envelopeFromBytes(bytes: Uint8Array): ManifestEnvelope {
 
 async function resolveCidBytes(
   cid: string,
-  path: readonly string[] | undefined,
   options: ManifestFetchOptions,
 ): Promise<Uint8Array | ManifestBlock> {
   const resolver = options.cidResolver;
   if (!resolver) fail('Manifest CID resolver is not configured');
-  const pending = path === undefined ? resolver(cid) : resolver(cid, path);
+  const pending = resolver(cid);
   const timeout = normalizeTimeout(options.timeoutMs);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timed = new Promise<never>((_, reject) => {
@@ -225,14 +205,9 @@ function blockBytes(block: Uint8Array | ManifestBlock): { bytes: Uint8Array; med
 }
 
 function representationMediaType(block: { bytes: Uint8Array; mediaType?: string }): ManifestMediaType {
-  if (block.mediaType !== undefined) {
-    return parseMediaType(block.mediaType);
-  }
-  for (const byte of block.bytes) {
-    if (byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d) continue;
-    return byte === 0x7b ? 'application/json' : 'application/vnd.ercx.manifest+cbor';
-  }
-  fail('Manifest representation is empty');
+  return block.mediaType === undefined
+    ? 'application/vnd.ercx.manifest+cbor'
+    : parseMediaType(block.mediaType);
 }
 
 async function fetchRoot(
@@ -240,12 +215,19 @@ async function fetchRoot(
   options: ManifestFetchOptions,
 ): Promise<ManifestRoot> {
   const maxRootBytes = positiveLimit(options.maxRootBytes, MANIFEST_LIMITS.rootBytes, 'Manifest root byte limit');
-  const block = blockBytes(await resolveCidBytes(cid, undefined, options));
+  let codec: number;
+  try {
+    codec = parseCid(cid).codec;
+  } catch {
+    fail('Manifest CID is invalid');
+  }
+  if (codec !== DAG_CBOR_CODEC) fail('Manifest root CID codec is unsupported');
+  const block = blockBytes(await resolveCidBytes(cid, options));
   if (block.bytes.length > maxRootBytes) fail('Manifest root is too large');
-  verifyCidBytes(cid, block.bytes, DAG_CBOR_CODEC);
-  const root = parseManifestRoot(decodeManifestValue(block.bytes));
-  if (manifestRootCid(root) !== cid) fail('Manifest root CID does not match content');
-  return root;
+  verifyCidBytes(cid, block.bytes, codec);
+  // Exact fetched bytes under the declared codec are authoritative; the root
+  // is never re-encoded for verification.
+  return parseManifestRoot(decodeManifestValue(block.bytes));
 }
 
 async function parseRepresentation(
@@ -253,10 +235,6 @@ async function parseRepresentation(
   mediaType: ManifestMediaType,
   options: ManifestFetchOptions,
 ): Promise<FetchedManifest> {
-  if (!isCbor(mediaType)) {
-    const { envelope, root } = parseManifestJson(decodeJson(bytes));
-    return { envelope, root, mediaType };
-  }
   const envelope = envelopeFromBytes(bytes);
   const root = await fetchRoot(envelope.root['/'], options);
   return { envelope, root, mediaType };
@@ -314,9 +292,12 @@ export async function fetchManifestHttp(
   }
 }
 
-/** Retrieve a manifest envelope (or a fixed path beneath a content root) by CID. */
+/**
+ * Retrieve a manifest envelope by CID. Content-root paths are not supported:
+ * there is no verified inclusion-proof traversal.
+ */
 export async function fetchManifestCid(
-  location: Pick<ManifestCidLocation, 'cid' | 'path'>,
+  location: Pick<ManifestCidLocation, 'cid'>,
   options: ManifestFetchOptions = {},
 ): Promise<FetchedManifest> {
   let cid: string;
@@ -330,12 +311,12 @@ export async function fetchManifestCid(
     MANIFEST_LIMITS.envelopeBytes,
     'Manifest envelope byte limit',
   );
-  const block = blockBytes(await resolveCidBytes(cid, location.path, options));
+  const block = blockBytes(await resolveCidBytes(cid, options));
   if (block.bytes.length > maxEnvelopeBytes) fail('Manifest envelope is too large');
-  if (location.path === undefined) verifyCidBytes(cid, block.bytes, DAG_CBOR_CODEC);
+  verifyCidBytes(cid, block.bytes, DAG_CBOR_CODEC);
   const mediaType = representationMediaType(block);
   const result = await parseRepresentation(block.bytes, mediaType, options);
-  return location.path === undefined ? { ...result, envelopeCid: cid } : result;
+  return { ...result, envelopeCid: cid };
 }
 
 /** Retrieve exactly one already-selected location. No fallback is attempted. */

@@ -255,6 +255,18 @@ export class ConnectionRpc {
       const pending = this.#pending.get(parsed.id);
       if (!pending) return;
       if (parsed.result === 'auth_url' && parsed.error) {
+        let authUrl: URL;
+        try {
+          authUrl = new URL(parsed.error);
+          if (!['http:', 'https:'].includes(authUrl.protocol) || authUrl.username || authUrl.password) {
+            throw new Error('invalid auth URL');
+          }
+        } catch {
+          clearTimeout(pending.timer);
+          this.#pending.delete(parsed.id);
+          pending.reject(new Nip46Error('NIP-46 authorization URL is invalid', 'invalid_response'));
+          return;
+        }
         clearTimeout(pending.timer);
         pending.timer = setTimeout(() => {
           if (this.#pending.get(parsed.id) !== pending) return;
@@ -281,7 +293,11 @@ export class ConnectionRpc {
     try {
       const handler = this.#handlers.get(value.method);
       if (handler) {
-        reply = { id: value.id, result: await handler(value.params, { id: value.id }) };
+        const result = await handler(value.params, { id: value.id });
+        if (typeof result !== 'string') {
+          throw new Nip46Error('NIP-46 handler result is invalid', 'invalid_input');
+        }
+        reply = { id: value.id, result };
       } else if (value.method === 'capabilities') {
         reply = { id: value.id, result: JSON.stringify({ supported: this.capabilities() }) };
       } else {

@@ -1,0 +1,32 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 7,
+    "method": "eth_estimateGas",
+    "params": [
+      {
+        "to": "0x2222222222222222222222222222222222222222",
+        "data": "0x"
+      }
+    ]
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AjIC10aSCJPMqLFAt8V25yZP0/AoCNF0ucOiUDhoo8LEodxg+pifxvi+lhbpB3Gj0eRNmuf52PXPMhbExZ+RPu6ui2RcDASmJ+KNZlPkIndAktHh0kfaJLzidk2vo6Jsa1HQbS0g893uILnfFste10U0y38JU3evw9P/oGWjoErK2yFS42dBKpDUyO0W6/YhKTMuNWZvPGhZ3Wu6+Mh0cLMZxTo/wu8mULDt5in3F2zxSkZy2H2ZUEqygooxgEdhKnSO",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "e7023dca8ff875ffde067b004cbabb61090d15fc78e51ac96207823d0ecb2c06",
+    "sig": "4bb0c27ed82cacd9866a6ff554eafe606ed0fd0d3d954fce00e1bc3a6ad50db5ed36e5314cc1a21487ecd33d0f948a0a7c7f6a882d52a76dec80455053b918ea"
+  }
+}

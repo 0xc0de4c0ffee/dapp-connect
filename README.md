@@ -13,11 +13,16 @@ locally; neither grants account access or approval.
 
 ## Profiles
 
-- **ERC-X core (`core/src/ercx/`):** `dapp://`, `whisper://…?connect=v1`, and
-  explicit pre-draft `web3://`; invite-fixed envelope and directional method
-  admission.
+Dapp Connect is conceptually based on Nostr Connect (NIP-46): pairwise NIP-44
+sessions over Nostr relays. Its EVM composition exists in two wire profiles,
+compared in the [protocol overview](./docs/PROTOCOL.md):
+
+- **ERC-X core (`core/src/`):** `dapp://` and `whisper://…?connect=v1`;
+  invite-fixed envelope and directional method admission, composed by EVM
+  facades `ErcXDappConnect` / `ErcXDappConnectWallet`.
 - **NIP-46 (`sdk/src/nostrconnect/`):** standard `bunker://` and
-  `nostrconnect://` over direct kind `24133`.
+  `nostrconnect://` over direct kind `24133`; EVM facades `DappConnect` /
+  `DappConnectWallet` carry EVM methods as NIP-46 methods with one JSON param.
 - **WalletConnect v2 (`sdk/src/walletconnect/`):** separate `wc:`/CAIP
   session; not translated to either Nostr profile.
 
@@ -36,8 +41,10 @@ approval, persistence, and UI remain application-owned.
 
 ```sh
 bun install
-bun run all          # local relays + both demos; logs go to logs/*.log
-bun run verify       # full local validation
+bun run all          # local Nostr relay + both pairwise examples; logs go to logs/*.log
+bun run build:site   # static home/docs + /dapp + /wallet into dist/ (public relays)
+bun run preview:site # preview dist/ locally on port 4173
+bun run test:core    # protocol tests; see docs/INTEGRATION.md for full local checks
 ```
 
 ## Documentation

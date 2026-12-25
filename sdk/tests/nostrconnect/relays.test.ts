@@ -79,11 +79,41 @@ describe('relay-aware routing', () => {
     const client = bus.endpoint(getPublicKey(clientKey), uriRelays);
     client.subscribe((_sender, payload) => { reply = payload; });
     await client.send(getPublicKey(signerKey), JSON.stringify({
-      id: 'bad-connect', method: 'connect', params: 'invalid',
+      id: 'bad-connect', method: 'connect', params: [getPublicKey(signerKey)], extra: true,
     }), pointer.relays);
     await Bun.sleep(10);
     expect(JSON.parse(reply)).toMatchObject({ id: 'bad-connect' });
     expect(JSON.parse(reply).error).toContain('request is invalid');
+    signer.close();
+  });
+
+  test('bunker signer ignores unrelated malformed payloads', async () => {
+    const signerKey = generateSecretKey();
+    const clientKey = generateSecretKey();
+    const bus = new RelayBus();
+    const pointer = parseConnectionPointer(createBunkerUri({
+      remoteSignerSecretKey: signerKey, relays: uriRelays,
+    }));
+    const signer = new RemoteSigner({
+      secretKey: signerKey, channel: bus.endpoint(getPublicKey(signerKey), uriRelays), relays: uriRelays,
+    });
+    await signer.accept(pointer);
+    let replies = 0;
+    const client = bus.endpoint(getPublicKey(clientKey), uriRelays);
+    client.subscribe(() => { replies++; });
+    await client.send(getPublicKey(signerKey), JSON.stringify({ id: 'r', result: 'not-a-request' }), pointer.relays);
+    await client.send(getPublicKey(signerKey), JSON.stringify({
+      id: 'other', method: 'ping', params: [],
+    }), pointer.relays);
+    await client.send(getPublicKey(signerKey), JSON.stringify({
+      id: 'connect', method: 'connect',
+    }), pointer.relays);
+    await client.send(getPublicKey(signerKey), JSON.stringify({
+      id: 'connect-wrong', method: 'connect', params: ['someone-else'],
+    }), pointer.relays);
+    await client.send(getPublicKey(signerKey), 'not-json', pointer.relays);
+    await Bun.sleep(10);
+    expect(replies).toBe(0);
     signer.close();
   });
 

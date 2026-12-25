@@ -67,6 +67,9 @@ describe('DappConnect over Nostr Connect', () => {
 
     expect(await dapp.accounts()).toEqual([address]);
     expect(await dapp.chainId()).toBe('0x1');
+    expect(await dapp.request({ method: 'eth_accounts' }, { chainId: '0x1' })).toEqual([address]);
+    await expect(dapp.request({ method: 'eth_accounts' }, { chainId: '0x89' }))
+      .rejects.toMatchObject({ code: 4901 });
     expect(await dapp.request({ method: 'eth_getCode', params: [address, 'latest'] })).toBe(bytecode);
     const largeMessage = `0x${bytesToHex(randomBytes(60_000))}`;
     expect(await dapp.request<string>({
@@ -127,6 +130,15 @@ describe('WalletConnect compatibility', () => {
     expect(decodeWcEnvelopeWithKey(type1, theirs.privateKey)).toBe('key agreement');
   });
 
+  test('round-trips maximum-sized type-1 envelopes that include the sender key', () => {
+    const sender = generateWcKeyPair();
+    const recipient = generateWcKeyPair();
+    const symKey = deriveWcSymKey(sender.privateKey, recipient.publicKey);
+    const message = 'x'.repeat(1_048_576);
+    const encoded = encodeWcEnvelope(message, symKey, sender.publicKey);
+    expect(decodeWcEnvelopeWithKey(encoded, recipient.privateKey)).toBe(message);
+  });
+
   test('round-trips standard wc: pairing URIs', () => {
     const uri = formatWcUri({ expiryTimestamp: 2_000_000_000 });
     const ours = parseWcUri(uri);
@@ -166,6 +178,30 @@ describe('WalletConnect compatibility', () => {
       .toMatchObject({ error: { code: -32602, message: 'WalletConnect chain is not EVM' } });
     expect(await adapter.forward({ ...request, method: 'sessionRequest' }))
       .toMatchObject({ error: { code: -32602 } });
+  });
+
+  test('binds EVM chain context and enforces request expiry', async () => {
+    const calls: Array<{ request: unknown; options: unknown }> = [];
+    const requester = {
+      request: async (request: unknown, options: unknown) => {
+        calls.push({ request, options });
+        return '0x1';
+      },
+    };
+    const adapter = new WalletConnect(requester);
+    const future = Math.floor(Date.now() / 1_000) + 600;
+    expect(await adapter.forward(wcRequest(20, 'wc_sessionRequest', {
+      chainId: 'eip155:137', request: { method: 'eth_chainId', expiry: future },
+    }))).toEqual({ jsonrpc: '2.0', id: 20, result: '0x1' });
+    expect(calls).toEqual([{
+      request: { method: 'eth_chainId' }, options: { chainId: '0x89' },
+    }]);
+    expect(await adapter.forward(wcRequest(21, 'wc_sessionRequest', {
+      chainId: 'eip155:1', request: { method: 'eth_chainId', expiry: 1 },
+    }))).toMatchObject({ id: 21, error: { code: -32603, message: 'WalletConnect request expiry is invalid' } });
+    expect(await adapter.forward(wcRequest(22, 'wc_sessionRequest', {
+      chainId: 'eip155:01', request: { method: 'eth_chainId' },
+    }))).toMatchObject({ id: 22, error: { code: -32602 } });
   });
 
   test('handles an encoded WC session request and encrypted response', async () => {

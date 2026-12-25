@@ -3,7 +3,6 @@ import { createPublicClient, custom, decodeFunctionData, encodeFunctionResult, p
 import { mainnet } from 'viem/chains';
 import { namehash, normalize, packetToBytes, toCoinType } from 'viem/ens';
 import { EnsResolver, EnsResolverCache, ensCoinType, normalizeEnsName } from '@dapp-connect/sdk/ens';
-import { discoverManifest, manifestRootCid, type ManifestRoot } from '@dapp-connect/sdk/manifest';
 
 const resolverAddress = '0x1234567890123456789012345678901234567890' as const;
 const account = '0x2222222222222222222222222222222222222222' as const;
@@ -87,9 +86,7 @@ test('custom ENSIP-21 gateways are forwarded to viem', async () => {
   })).toThrow('gateway');
 });
 
-test('text lookup and manifest discovery share the viem resolver', async () => {
-  const root: ManifestRoot = { version: 1, name: 'Gwei app', updatedAt: 0 };
-  const cid = manifestRootCid(root);
+test('text lookup delegates to the viem resolver', async () => {
   const resolver = new EnsResolver({
     client: clientForCalls((_to, data) => {
       const outer = decodeFunctionData({ abi: resolveAbi, data });
@@ -97,20 +94,11 @@ test('text lookup and manifest discovery share the viem resolver', async () => {
       const call = decodeFunctionData({ abi: textAbi, data: inner });
       expect(call.args).toEqual([namehash('alice.gwei'), 'ercx:manifest']);
       return resolveResult(encodeFunctionResult({
-        abi: textAbi, functionName: 'text', result: cid,
+        abi: textAbi, functionName: 'text', result: 'value',
       }));
     }),
   });
-  const location = await discoverManifest({
-    authority: 'ALICE.GWEI',
-    ens: { textRecord: (name, key) => resolver.text(name, key) },
-  });
-  expect(location).toEqual({
-    kind: 'cid',
-    cid,
-    mechanism: 'ens-text',
-    binding: { kind: 'ens', name: 'alice.gwei' },
-  });
+  expect(await resolver.text('ALICE.GWEI', 'ercx:manifest')).toBe('value');
 
   const empty = new EnsResolver({
     client: clientForCalls(() => resolveResult(encodeFunctionResult({

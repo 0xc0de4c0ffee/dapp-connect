@@ -1,3 +1,4 @@
+import { base64 } from '@scure/base';
 import { emitDebug, type DebugHandler, type Requester } from 'dapp-connect/shared';
 import {
   BLOCK_BYTES, BlockStore, chunkPayload, MAX_BLOCK_BYTES, parseRef, type PayloadRef,
@@ -15,19 +16,15 @@ export interface BlockResponse {
 }
 
 function base64Encode(bytes: Uint8Array): string {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
+  return base64.encode(bytes);
 }
 
 function base64Decode(value: string): Uint8Array {
-  if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(value) || value.length % 4 !== 0) {
+  try {
+    return base64.decode(value);
+  } catch {
     throw new Error('Block data is invalid');
   }
-  const binary = atob(value.replaceAll('-', '+').replaceAll('_', '/'));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
 function sameCid(text: string, bytes: Uint8Array, codec: number): boolean {

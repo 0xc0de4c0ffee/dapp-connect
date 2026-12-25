@@ -41,7 +41,7 @@ function options(options: QrOptions): Required<Omit<QrOptions, 'logo' | 'logoBac
   const logoSize = number(options.logoSize, DEFAULT_LOGO_SIZE, 0.1, 0.28, 'QR logo size');
   return {
     size: Math.round(number(options.size, DEFAULT_SIZE, 96, MAX_SIZE, 'QR size')),
-    margin: Math.round(number(options.margin, DEFAULT_MARGIN, 0, 16, 'QR margin')),
+    margin: Math.round(number(options.margin, DEFAULT_MARGIN, 1, 16, 'QR margin')),
     foreground: options.foreground ?? '#0f172a',
     background: options.background ?? '#ffffff',
     logoSize,
@@ -86,7 +86,8 @@ export async function drawQr(
   const pixels = modules * scale;
   canvas.width = pixels;
   canvas.height = pixels;
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d') as
+    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!context) throw new Error('QR canvas context is unavailable');
 
   context.fillStyle = value.background;
@@ -116,7 +117,8 @@ export async function decodeQrImage(file: Blob): Promise<string> {
   }
   const bitmap = await createImageBitmap(file);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d') as
+    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!context) throw new Error('QR canvas context is unavailable');
   context.drawImage(bitmap, 0, 0);
   const image = context.getImageData(0, 0, bitmap.width, bitmap.height);

@@ -178,7 +178,7 @@ function hashStruct(primary: string, value: JsonRecord, types: JsonRecord): Uint
   ));
 }
 
-/** Deterministic demo account. Keys never leave this page. */
+/** In-memory EVM account; passkey-derived keys never leave memory. */
 export class DemoEvmAccount {
   readonly key: Uint8Array;
   readonly address: string;

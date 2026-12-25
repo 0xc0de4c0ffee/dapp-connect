@@ -108,6 +108,18 @@ test('requires canonical dag-cbor integer, length and tag encodings', () => {
   }
 });
 
+test('decodes canonical dag-cbor maps with mixed key lengths and rejects invalid UTF-8', () => {
+  const valid = Uint8Array.from(cborMap([
+    ['b', head(0, 1)],
+    ['10', head(0, 2)],
+    ['aa', head(0, 3)],
+    ['x'.repeat(24), head(0, 4)],
+  ]));
+  const decoded = decodeDagCbor(valid) as Map<string, DagValue>;
+  expect([...decoded.keys()]).toEqual(['b', '10', 'aa', 'x'.repeat(24)]);
+  expect(() => decodeDagCbor(Uint8Array.from([0x61, 0xff]))).toThrow('Payload reference is invalid');
+});
+
 test('requires deterministic dag-cbor map key order', () => {
   const valid = Uint8Array.from(cborMap([
     ['b', head(0, 1)],

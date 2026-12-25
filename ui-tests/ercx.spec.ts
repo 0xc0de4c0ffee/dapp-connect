@@ -32,8 +32,8 @@ test('signing-only wallet connects, signs, and reconnects', async ({ page }) => 
   await expect(page.locator('#status')).toContainText('Connected.');
   await expect(page.locator('#ercx-state')).toHaveText('Active');
   await expect(page.locator('#ercx-reconnect')).toBeEnabled();
-  await expect(page.locator('#ercx-metadata')).toContainText(`Unverified metadata: ${manifest}`);
-  await expect(page.locator('#ercx-metadata')).toContainText('not fetched');
+  await expect(page.locator('#ercx-metadata')).toContainText(`Manifest hint: ${manifest}`);
+  await expect(page.locator('#ercx-metadata')).toContainText('(unverified)');
   await expect(page.locator('#ercx-manifest-preview'))
     .toContainText('Manifest preview unavailable');
   // The signing-only wallet exposes no read provider, but connecting still uses
@@ -78,6 +78,7 @@ test('disclosure warns when authority and origin hosts differ', async ({ page })
   await chooseWallet(page, 'ercx-accept');
   await pasteAndConnect(page, mismatchedUri);
 
+  await approveWalletRequest(wallet);
   await expect(page.locator('#status')).toContainText('Connected.');
   await expect(page.locator('#ercx-mismatch')).toBeVisible();
   await expect(page.locator('#ercx-mismatch')).toContainText(
@@ -109,6 +110,7 @@ test('ERC-X invite pairs through the modal', async ({ page }) => {
 
   await expect(wallet.locator('#status')).toContainText('Paired over ERC-X');
   await expect(wallet.locator('#session')).toContainText('personal_sign');
+  await approveWalletRequest(wallet);
   await expect(page.locator('#status')).toContainText('Connected.');
   await expect(page.locator('#config')).toContainText('"direction": "initiator"');
   await expect(page.locator('#config')).toContainText('personal_sign');
@@ -134,6 +136,7 @@ test('reverse ERC-X invite pairs through the modal', async ({ page }) => {
   await chooseWallet(page, 'ercx-accept');
   await pasteAndConnect(page, uri);
 
+  await approveWalletRequest(wallet);
   await expect(page.locator('#status')).toContainText('Connected.');
   await expect(wallet.locator('#status')).toContainText('Paired over ERC-X (initiator)');
 
@@ -150,5 +153,28 @@ test('reverse ERC-X invite pairs through the modal', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Disconnect' }).click();
   await expect(page.getByRole('button', { name: 'Connect wallet' })).toBeVisible();
+  await wallet.close();
+});
+
+test('a second approval request cannot replace a pending wallet decision', async ({ page }) => {
+  await page.goto('/');
+  const wallet = await page.context().newPage();
+  await gotoWallet(wallet);
+  await openDappModal(page);
+  const uri = await startInvite(page, 'ercx');
+  await openWalletModal(wallet);
+  await chooseWallet(wallet, 'ercx-wallet');
+  await pasteAndConnect(wallet, uri);
+  await expect(wallet.locator('#status')).toContainText('Paired over ERC-X');
+  await approveWalletRequest(wallet); // Access-manifest acknowledgement.
+  await expect(page.locator('#status')).toContainText('Connected.');
+
+  await page.locator('#personal-sign').click();
+  await expect(wallet.locator('#approval')).toBeVisible();
+  await page.locator('#typed-data').click();
+  await expect(wallet.locator('#approval-title')).toHaveText('Sign message');
+  await expect(wallet.locator('#approval')).toBeVisible();
+  await approveWalletRequest(wallet);
+  await expectResult(page, 'personal_sign', 130);
   await wallet.close();
 });

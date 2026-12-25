@@ -1,14 +1,14 @@
 import {
-  ErcXSession,
-  ErcXTransport,
-  normalizeErcXChainId,
-  parseErcXConnectorUri,
-  type ErcXChainId,
-  type ErcXHandler,
-  type ErcXProviderEvent,
-  type ErcXRequest,
-  type ErcXResponse,
-  type ErcXTransportOptions,
+  Session,
+  Transport,
+  normalizeChainId,
+  parseConnectorUri,
+  type ChainId,
+  type Handler,
+  type ProviderEvent,
+  type SessionRequest,
+  type SessionResponse,
+  type TransportOptions,
 } from 'dapp-connect/ercx';
 import type { RelayPool } from 'dapp-connect/pool';
 import {
@@ -24,20 +24,13 @@ import {
 } from 'dapp-connect/shared';
 import type { SimplePool } from 'nostr-tools/pool';
 
-export function ercXEvmHandler(handler: EvmHandler): ErcXHandler {
+export function ercXEvmHandler(handler: EvmHandler): Handler {
   return async (params, context) => {
     if (params !== undefined && (!params || typeof params !== 'object')) {
       throw new Error('ERC-X EVM params are invalid');
     }
     return handler(params ?? [], { ...context, id: String(context.id) });
   };
-}
-
-function chainMismatch(): Error {
-  const error = new Error('ERC-X request chain does not match the effective chain') as
-    Error & { code?: number };
-  error.code = 4901;
-  return error;
 }
 
 function invalidParams(message: string): Error {
@@ -55,7 +48,7 @@ function member(value: unknown, key: string): unknown {
 function normalizeRequestedChain(value: unknown): `0x${string}` | null | undefined {
   if (value === undefined) return undefined;
   try {
-    return normalizeErcXChainId(value as ErcXChainId);
+    return normalizeChainId(value as ChainId);
   } catch {
     return null;
   }
@@ -63,7 +56,7 @@ function normalizeRequestedChain(value: unknown): `0x${string}` | null | undefin
 
 /**
  * EIP-5792: `chainId` is required. A missing or malformed value is invalid
- * params; a different valid chain is a chain mismatch.
+ * params; a different valid chain conflicts with the effective chain.
  */
 function enforceSendCalls(
   params: readonly unknown[] | Record<string, unknown> | undefined,
@@ -73,7 +66,9 @@ function enforceSendCalls(
   const chain = normalizeRequestedChain(member(call, 'chainId'));
   if (chain === undefined) throw invalidParams('wallet_sendCalls chainId is required');
   if (chain === null) throw invalidParams('wallet_sendCalls chainId is invalid');
-  if (chain !== effective) throw chainMismatch();
+  if (chain !== effective) {
+    throw invalidParams('wallet_sendCalls chainId conflicts with effective chain');
+  }
 }
 
 /** EIP-747: an optional asset chain defaults to the effective chain. */
@@ -84,15 +79,17 @@ function enforceWatchAsset(
   const asset = Array.isArray(params) ? params[0] : params;
   const chain = normalizeRequestedChain(member(member(asset, 'options'), 'chainId'));
   if (chain === null) throw invalidParams('wallet_watchAsset chainId is invalid');
-  if (chain !== undefined && chain !== effective) throw chainMismatch();
+  if (chain !== undefined && chain !== effective) {
+    throw invalidParams('wallet_watchAsset chainId conflicts with effective chain');
+  }
 }
 
 export interface ErcXDappConnectOptions {
   relays: string[];
   secretKey?: Uint8Array;
   role?: string;
-  /** URI/application profile. Defaults to `web3`. */
-  profile?: 'web3' | 'dapp' | 'whisper';
+  /** URI/application profile. Defaults to `dapp`. */
+  profile?: 'dapp' | 'whisper';
   chainId?: number;
   origin?: string;
   /** Provider current chain; read per request to resolve the effective chain. */
@@ -105,16 +102,20 @@ export interface ErcXDappConnectOptions {
   /** Plaintext JSON limit; transport default is 64 KiB. */
   maxJsonBytes?: number;
   paddingBytes?: number;
+  /**
+   * Other optional controls supported locally. Chunk controls are transport capabilities
+   * automatically when the transport supports prepared events and relay sizing.
+   */
   optionalControls?: readonly string[];
   pool?: SimplePool | RelayPool;
-  relayInfo?: ErcXTransportOptions['relayInfo'];
+  relayInfo?: TransportOptions['relayInfo'];
   authSigner?: NostrAuthSigner;
   debug?: DebugHandler;
 }
 
 type ErcXInviteOptions = {
   authority: string;
-  scheme?: 'web3' | 'dapp' | 'whisper';
+  scheme?: 'dapp' | 'whisper';
   chainId?: number;
   origin?: string;
   methods?: string[];
@@ -124,7 +125,7 @@ type ErcXInviteOptions = {
   retention?: number;
 };
 
-function transportOptions(options: ErcXDappConnectOptions): ErcXTransportOptions {
+function transportOptions(options: ErcXDappConnectOptions): TransportOptions {
   return {
     relays: options.relays,
     ...(options.secretKey === undefined ? {} : { secretKey: options.secretKey }),
@@ -145,8 +146,8 @@ function transportOptions(options: ErcXDappConnectOptions): ErcXTransportOptions
  */
 abstract class ErcXEndpointBase implements EvmRequester {
   readonly role: string;
-  readonly transport: ErcXTransport;
-  readonly session: ErcXSession;
+  readonly transport: Transport;
+  readonly session: Session;
   readonly #providerChainId: ErcXDappConnectOptions['providerChainId'];
   readonly #side: 'dapp' | 'wallet';
 
@@ -154,13 +155,13 @@ abstract class ErcXEndpointBase implements EvmRequester {
     this.role = options.role ?? defaultRole;
     this.#side = defaultRole;
     this.#providerChainId = options.providerChainId;
-    this.transport = new ErcXTransport(transportOptions(options));
-    this.session = new ErcXSession({
+    this.transport = new Transport(transportOptions(options));
+    this.session = new Session({
       channel: this.transport,
       publicKey: this.transport.publicKey,
       role: this.role,
       relays: options.relays,
-      profile: options.profile ?? 'web3',
+      profile: options.profile ?? 'dapp',
       ...(options.chainId === undefined ? {} : { chainId: options.chainId }),
       ...(options.origin === undefined ? {} : { origin: options.origin }),
       ...(options.envelope === undefined ? {} : { envelope: options.envelope }),
@@ -213,12 +214,12 @@ abstract class ErcXEndpointBase implements EvmRequester {
     });
   }
 
-  waitForSession(timeoutMs?: number): ReturnType<ErcXSession['waitForSession']> {
+  waitForSession(timeoutMs?: number): ReturnType<Session['waitForSession']> {
     return this.session.waitForSession(timeoutMs);
   }
 
   async accept(uri: string, options: { origin?: string } = {}) {
-    const scheme = parseErcXConnectorUri(uri).scheme;
+    const scheme = parseConnectorUri(uri).scheme;
     if ((scheme === 'dapp' && this.#side !== 'wallet') ||
         (scheme === 'whisper' && this.#side !== 'dapp')) {
       throw new Error('Dapp Connect invitation direction is invalid');
@@ -226,11 +227,11 @@ abstract class ErcXEndpointBase implements EvmRequester {
     return await this.session.accept(uri, options);
   }
 
-  handle(method: string, handler: ErcXHandler): void {
+  handle(method: string, handler: Handler): void {
     this.session.handle(method, handler);
   }
 
-  onEvent(handler: (event: ErcXProviderEvent) => void): void {
+  onEvent(handler: (event: ProviderEvent) => void): void {
     this.session.onEvent(handler);
   }
 
@@ -243,14 +244,14 @@ abstract class ErcXEndpointBase implements EvmRequester {
    * ERC-X EVM profile chain context: resolve the effective chain from request,
    * provider, then connection default and pass it to the handler context.
    */
-  #evmHandler(method: string, handler: EvmHandler): ErcXHandler {
+  #evmHandler(method: string, handler: EvmHandler): Handler {
     const wrapped = ercXEvmHandler(handler);
     if (this.session.profile === 'whisper') return wrapped;
     const providerChainId = this.#providerChainId;
     const session = this.session;
     return async (params, context) => {
-      const effective = normalizeErcXChainId(
-        (context.chainId ?? providerChainId?.() ?? session.state.chainId) as ErcXChainId,
+      const effective = normalizeChainId(
+        (context.chainId ?? providerChainId?.() ?? session.state.chainId) as ChainId,
       );
       if (method === 'wallet_sendCalls') enforceSendCalls(params, effective);
       else if (method === 'wallet_watchAsset') enforceWatchAsset(params, effective);
@@ -282,12 +283,12 @@ abstract class ErcXEndpointBase implements EvmRequester {
     ) as T;
   }
 
-  async requestLarge<T = unknown>(
+  async requestChunked<T = unknown>(
     raw: EvmRequestArguments,
     options: { chainId?: number | `0x${string}`; timeoutMs?: number } = {},
   ): Promise<T> {
     const request = parseEvmRequest(raw);
-    return await this.session.requestLarge(
+    return await this.session.requestChunked(
       request.method,
       request.params as readonly unknown[] | Record<string, unknown> | undefined,
       options,
@@ -303,13 +304,13 @@ abstract class ErcXEndpointBase implements EvmRequester {
   }
 
   batch(
-    requests: ErcXRequest[],
+    requests: SessionRequest[],
     options: { chainId?: number | `0x${string}`; timeoutMs?: number } = {},
-  ): Promise<ErcXResponse[]> {
+  ): Promise<SessionResponse[]> {
     return this.session.batch(requests, options);
   }
 
-  emit(event: ErcXProviderEvent): Promise<void> {
+  emit(event: ProviderEvent): Promise<void> {
     return this.session.emit(event);
   }
 
@@ -317,7 +318,7 @@ abstract class ErcXEndpointBase implements EvmRequester {
     return this.session.ping();
   }
 
-  reconnect(options: { relays?: string[] } = {}): ReturnType<ErcXSession['reconnect']> {
+  reconnect(options: { relays?: string[] } = {}): ReturnType<Session['reconnect']> {
     return this.session.reconnect(options);
   }
 

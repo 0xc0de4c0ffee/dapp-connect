@@ -2,6 +2,7 @@ import { ConnectionRpc, type Nip46Handler } from './rpc.ts';
 import { Nip46Endpoint, type Nip46EndpointOptions } from './endpoint.ts';
 import { pairingTimeout } from './options.ts';
 import { Nip46Error } from './errors.ts';
+import { normalizeConnectionPointer } from './uri.ts';
 import { emitDebug } from 'dapp-connect/shared';
 import { randomId } from 'dapp-connect/shared';
 import {
@@ -44,6 +45,7 @@ export class RemoteSigner extends Nip46Endpoint<RemoteSignerOptions> {
   #acceptRelays: string[] | undefined;
   #acceptGeneration = 0;
   #bunkerClaimPending = false;
+  #accepting = false;
   #unsubscribe: (() => void) | undefined;
   #activeWaiters: Array<{
     resolve: (state: ConnectionState) => void;
@@ -68,30 +70,41 @@ export class RemoteSigner extends Nip46Endpoint<RemoteSignerOptions> {
     }
     super.handle(method, handler);
   }
-  async accept(pointer: ConnectionPointer): Promise<void> {
-    if (this.currentState?.status === 'active' || this.rpc || this.#unsubscribe) {
+  async accept(pointerValue: ConnectionPointer): Promise<void> {
+    if (this.currentState?.status === 'active' || this.rpc || this.#unsubscribe || this.#accepting) {
       throw new Nip46Error('Remote signer is already connecting or connected', 'conflict');
     }
+    const pointer = normalizeConnectionPointer(pointerValue);
     if (pointer.secret && this.#consumedSecrets.has(pointer.secret)) {
       throw new Nip46Error('Connection secret has already been used', 'secret_reused');
     }
     const generation = ++this.#acceptGeneration;
-    emitDebug(this.options.debug, 'nostr.signer', 'accept_started', {
-      kind: pointer.kind,
-      relays: pointer.relays.length,
-    }, 'info');
-    if (pointer.kind === 'nostrconnect') return this.#acceptNostrConnect(pointer, generation);
-    if (pointer.remoteSignerPubkey !== this.publicKey) throw new Nip46Error('Bunker URI belongs to another signer', 'invalid_input');
-    this.#expectedSecret = pointer.secret;
-    this.#acceptRelays = [...pointer.relays];
-    this.options.channel.setRelays?.(pointer.relays);
-    this.#subscribeBunker(generation);
+    this.#accepting = true;
     try {
-      await within(Promise.resolve(this.options.channel.ready?.()), pairingTimeout(this.options.pairingTimeoutMs));
-      if (generation !== this.#acceptGeneration) throw new Nip46Error('Remote signer acceptance closed', 'closed');
-    } catch (error) {
-      if (generation === this.#acceptGeneration) this.close();
-      throw error;
+      emitDebug(this.options.debug, 'nostr.signer', 'accept_started', {
+        kind: pointer.kind,
+        relays: pointer.relays.length,
+      }, 'info');
+      if (pointer.kind === 'nostrconnect') {
+        await this.#acceptNostrConnect(pointer, generation);
+        return;
+      }
+      if (pointer.remoteSignerPubkey !== this.publicKey) {
+        throw new Nip46Error('Bunker URI belongs to another signer', 'invalid_input');
+      }
+      this.#expectedSecret = pointer.secret;
+      this.#acceptRelays = [...pointer.relays];
+      this.options.channel.setRelays?.(pointer.relays);
+      this.#subscribeBunker(generation);
+      try {
+        await within(Promise.resolve(this.options.channel.ready?.()), pairingTimeout(this.options.pairingTimeoutMs));
+        if (generation !== this.#acceptGeneration) throw new Nip46Error('Remote signer acceptance closed', 'closed');
+      } catch (error) {
+        if (generation === this.#acceptGeneration) this.close();
+        throw error;
+      }
+    } finally {
+      if (this.#acceptGeneration === generation) this.#accepting = false;
     }
   }
   /** Resolve when a peer activates this signer, or reject on timeout/close. */
@@ -147,9 +160,18 @@ export class RemoteSigner extends Nip46Endpoint<RemoteSignerOptions> {
     try {
       req = parseRequest(payload, this.options.maxJsonBytes, this.options.maxParamBytes);
     } catch (error) {
-      const id = (() => { try { return (JSON.parse(payload) as { id?: string }).id ?? ''; } catch { return ''; } })();
+      let raw: Record<string, unknown> | undefined;
+      try {
+        const parsed: unknown = JSON.parse(payload);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          raw = parsed as Record<string, unknown>;
+        }
+      } catch { return; }
+      if (!raw || raw.method !== 'connect' || !Array.isArray(raw.params) ||
+          raw.params[0] !== this.publicKey ||
+          typeof raw.id !== 'string' || !raw.id || raw.id.length > 128) return;
       await this.options.channel.send(sender, JSON.stringify({
-        id, error: error instanceof Error ? error.message : 'connect request is invalid',
+        id: raw.id, error: error instanceof Error ? error.message : 'connect request is invalid',
       }), relays);
       return;
     }
@@ -225,8 +247,9 @@ export class RemoteSigner extends Nip46Endpoint<RemoteSignerOptions> {
       } catch (releaseError) {
         failure = releaseError;
       }
+      // A superseded attempt may finish after a newer acceptance has started.
+      // Releasing its own durable claim must not close the newer session.
       if (generation === this.#acceptGeneration) this.close();
-      else if (claimed) this.close();
       throw failure;
     }
   }
@@ -281,6 +304,7 @@ export class RemoteSigner extends Nip46Endpoint<RemoteSignerOptions> {
   }
   close(): void {
     this.#acceptGeneration++;
+    this.#accepting = false;
     this.#unsubscribe?.(); this.#unsubscribe = undefined;
     this.#expectedSecret = undefined;
     this.#acceptRelays = undefined;

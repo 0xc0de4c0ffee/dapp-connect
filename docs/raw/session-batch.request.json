@@ -1,0 +1,45 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 2,
+    "method": "session_batch",
+    "params": {
+      "requests": [
+        {
+          "id": 101,
+          "method": "eth_chainId"
+        },
+        {
+          "id": 102,
+          "method": "eth_call",
+          "params": [
+            {
+              "to": "0x2222222222222222222222222222222222222222",
+              "data": "0x"
+            },
+            "latest"
+          ]
+        }
+      ]
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AuNa4kLjiIuptnk5fzVfJaR6iIFiTk/ARnkzoU6ac9q7a7RvC4dpqwj8tt8jdmaJbeuLLV61XsuXlF5EmemIUUqFi0LSw8/AUlaImQQ1rEM0ouqCTFpzV9gOSzYozPYkInQZu/LrSkOwKXwiFrDx9lD3Kxe9mwWYY3VEabwokG/O1BXo8RUmrIBBugtcMlYevUA6ar4WushNx6E0TbzZ0if5DHAd7aRzrZq/QTleaPIqqGYSK6FxNACpMHMpqUj9Sm4rtO4gURLEnbXiRoRhWDMeib8S7Q8Ov+oJB9r/mh2FfyrLJ1GmD1sQGtKCv4gcM2EpGW5XtQVTsAPi9UA3+/VOWLUwAT7Tunuv8scZx5a4bRm6Ueo+CUegb3VV75Y0J20Q",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "ade686d6ea23c8bbaec19e3196cae60a1a90647c15e28f7b8fcdcb0d391584b3",
+    "sig": "a378733a27627afa36f6ca73bb9282637860d1e280d08bbc831c8f0419ab54b3a38aec45951355218eda0484ff065727e513a91b43930788feb5957654880805"
+  }
+}

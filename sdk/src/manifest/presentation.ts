@@ -10,8 +10,8 @@ export const MANIFEST_PRESENTATION_WARNING =
   'before trusting the name, links, contracts, ABIs, or clear-signing data. ' +
   'A manifest never authorizes wallet operations.';
 
-export const MANIFEST_LLM_WARNING =
-  'LLM content is informational only. It must never influence signing, approval, ' +
+export const MANIFEST_AGENTS_WARNING =
+  'Agent context is informational only. It must never influence signing, approval, ' +
   'authorization, ABI interpretation, or clear-signing interpretation.';
 
 export type ManifestDisplayState = 'unverified';
@@ -34,7 +34,7 @@ export interface ManifestIconPresentation {
   block?: ManifestBlockPresentation;
 }
 
-export interface ManifestLlmPresentation {
+export interface ManifestAgentsPresentation {
   cid: string;
   /** Always informational; never a signing input. */
   informational: true;
@@ -47,7 +47,7 @@ export interface ManifestContractPresentation {
   address: string;
   name?: string;
   /** Unverified publisher claims; never interpreted as interface support. */
-  standards: readonly string[];
+  standards: readonly number[];
   abiCid: string;
   clearSigningCid?: string;
   /** Clear signing is never claimed from manifest metadata alone. */
@@ -58,14 +58,6 @@ export interface ManifestContractPresentation {
   rawCalldataWarning: boolean;
 }
 
-export interface ManifestPresentationLinks {
-  website?: string;
-  docs?: string;
-  support?: string;
-  privacy?: string;
-  terms?: string;
-}
-
 export interface ManifestPresentation {
   /** Metadata state is always unverified; this builder performs no authorization. */
   metadata: ManifestDisplayState;
@@ -73,11 +65,9 @@ export interface ManifestPresentation {
   authorization: 'never';
   warning: string;
   name: string;
-  origin?: string;
   description?: string;
   icon?: ManifestIconPresentation;
-  llm?: ManifestLlmPresentation;
-  links: ManifestPresentationLinks;
+  agents?: ManifestAgentsPresentation;
   /** Informational method hints only; live RPC remains authoritative. */
   methods: readonly string[];
   contracts: ManifestContractPresentation[];
@@ -135,15 +125,15 @@ export function buildManifestPresentation(
     ? undefined
     : { cid: iconCid, ...(iconBlock === undefined ? {} : { block: iconBlock }) };
 
-  const llmCid = root.llm?.['/'];
-  const llmBlock = llmCid === undefined ? undefined : present(llmCid);
-  const llm: ManifestLlmPresentation | undefined = llmCid === undefined
+  const agentsCid = root.agents?.['/'];
+  const agentsBlock = agentsCid === undefined ? undefined : present(agentsCid);
+  const agents: ManifestAgentsPresentation | undefined = agentsCid === undefined
     ? undefined
     : {
-        cid: llmCid,
+        cid: agentsCid,
         informational: true,
-        warning: MANIFEST_LLM_WARNING,
-        ...(llmBlock === undefined ? {} : { block: llmBlock }),
+        warning: MANIFEST_AGENTS_WARNING,
+        ...(agentsBlock === undefined ? {} : { block: agentsBlock }),
       };
 
   const contracts = (root.contracts ?? []).map((contract): ManifestContractPresentation => {
@@ -165,22 +155,14 @@ export function buildManifestPresentation(
     };
   });
 
-  const links: ManifestPresentationLinks = {};
-  for (const key of ['website', 'docs', 'support', 'privacy', 'terms'] as const) {
-    const value = root.links?.[key];
-    if (value !== undefined) links[key] = value;
-  }
-
   return {
     metadata: 'unverified',
     authorization: 'never',
     warning: MANIFEST_PRESENTATION_WARNING,
     name: root.name,
-    ...(root.origin === undefined ? {} : { origin: root.origin }),
     ...(root.description === undefined ? {} : { description: root.description }),
     ...(icon === undefined ? {} : { icon }),
-    ...(llm === undefined ? {} : { llm }),
-    links,
+    ...(agents === undefined ? {} : { agents }),
     methods: [...(root.methods ?? [])],
     contracts,
     blocks,

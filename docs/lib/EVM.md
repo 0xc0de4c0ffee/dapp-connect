@@ -4,11 +4,20 @@ Status: alpha. Normative.
 
 ## 1. Scope
 
-provider request codec, EIP-155 validation, the dapp/wallet facades, and the
-ABI-level connector used over standard NIP-46 or ERC-X. SDK `EvmConnector`
-owns ABI/manifest context and signing; chain/account/call/transaction RPC is an
-opt-in adapter (`Rpc`) with an injectable simulator/interpreter. EVM signing and
-account custody stay in wallets; core only connects.
+The SDK EVM layer provides a provider request codec, EIP-155 validation,
+dapp/wallet facades, and an ABI-level connector for standard NIP-46 or ERC-X.
+ABI parsing lives in `sdk/src/evm/abi-types.ts`; encoding/decoding, selectors,
+and argument hashing live in `sdk/src/evm/abi-codec.ts`, which uses `viem` ABI
+coding, `keccak256`, and `toFunctionSelector` with local strict type/bounds
+validation and canonical re-encode checks. Manifest EIP-712 digests use `viem`
+`hashTypedData`; Solidity metadata CBOR uses `cborg` with bounded strict options.
+See [dependencies](../research/DEPENDENCIES.md). The `@dapp-connect/sdk/evm`
+entrypoint re-exports the shared EVM codec, `MAX_RETENTION_SECONDS`, and
+`SessionState` for application use.
+`EvmConnector` owns ABI/manifest context and signing;
+chain/account/call/transaction RPC is an opt-in `Rpc` adapter with an
+injectable simulator/interpreter. EVM signing and account custody stay in
+wallets; core only connects.
 
 ## 2. Codec (`core/src/common/evm.ts`)
 
@@ -23,16 +32,35 @@ session.state.chainId`. Its `wallet_sendCalls`
 matching `chainId`; `wallet_watchAsset`
 ([EIP-747](https://eips.ethereum.org/EIPS/eip-747)) accepts an absent
 `options.chainId` but rejects a different valid chain. Missing/malformed
-required values return `-32602`; valid mismatches return `4901`. Chain-switch
+required values and valid conflicting chains return `-32602`; `4901` is
+reserved for inability to service the effective chain. Chain-switch
 methods are governed by their own target-chain semantics. This SDK policy does
 not redefine those methods or grant approval.
 
-## 3. Facades
+## 3. Facades and NIP-46 EVM profile
 
-- `DappConnect` composes `NostrConnectClient`; `DappConnectWallet` composes `RemoteSigner`.
-- `handleEvm(method, handler)` receives decoded params and returns JSON.
-- Both expose `handle()` and correlated request paths; method selection and
-  approval remain application policy.
+- **Standard NIP-46 + EVM profile:** `DappConnect` composes
+  `NostrConnectClient`; `DappConnectWallet` composes `RemoteSigner`
+  (`@dapp-connect/sdk/nostrconnect`). This is NIP-46 with EVM RPC method names.
+  Each EVM request is sent as a standard NIP-46 method with exactly one
+  JSON-string parameter: `params[0] = JSON.stringify(request.params ?? [])`;
+  the handler returns `JSON.stringify(result)` as the NIP-46 result string.
+  Chain context lives inside that JSON request/result, not a separate envelope
+  field. Standard NIP-46 methods (`connect`, `ping`, `get_public_key`,
+  `sign_event`, NIP-44 helpers, `switch_relays`, `logout`) remain available on
+  the underlying client/signer; auth challenges surface through `onAuthUrl` and
+  `respond(id, result)`.
+- **Dapp Connect `connect=v1` profile:** `ErcXDappConnect` /
+  `ErcXDappConnectWallet` compose core `Session` over `Transport`. Requests use
+  direct JSON `params`, the request envelope `chainId`, `session_event`, and
+  negotiated `session_select` controls. See [ERC-X core](ERCX.md) and
+  [protocol comparison](../PROTOCOL.md).
+- `DappConnectWallet.handleEvm` and both ERC-X endpoints' `handleEvm` register
+  the profile-appropriate EVM handler: decoded JSON params over NIP-46, or
+  structured params/context over `connect=v1`. `DappConnect` sends decoded EVM
+  requests via `request()` and exposes raw `handle()`; all facades use
+  correlated request paths. Method selection, account grants, and approval
+  remain application policy. A profile mismatch is an error, not a fallback.
 
 ### Remote-wallet session model
 
@@ -61,14 +89,14 @@ sending a standard `eth_*` request:
 
 | | Dapp manifest | SDK access manifest |
 |---|---|---|
-| Root | `ManifestRoot`, deterministic DAG-CBOR | `EvmAccessManifest`, canonical JSON |
-| CID codec | `dag-cbor` | `raw` |
+| Root | `ManifestRoot`, CIDv1 `dag-cbor` only (draft and SDK) | `EvmAccessManifest`, canonical JSON |
+| CID codec | Envelope `dag-cbor`; root from CID | `raw` |
 | Purpose | Application context and linked content | Single-chain function intents and acknowledgement |
-| Entry | URI / HTTPS / ENS discovery | Opt-in `evm_manifest` application method |
+| Entry | Explicit CID or relative path | Opt-in `evm_manifest` application method |
 
 Neither format grants permission. A dapp manifest does not require an access
 manifest or an `evm_manifest` exchange; acknowledging the SDK overlay does not
-verify a dapp manifest's signatures or origin. Their CIDs are not interchangeable.
+verify a dapp manifest's signatures or names. Their CIDs are not interchangeable.
 
 ```json
 { "v": 1, "chainId": "0x1", "contracts": [{
@@ -89,12 +117,17 @@ verify a dapp manifest's signatures or origin. Their CIDs are not interchangeabl
   optional notation cannot change the CID.
 - `evm_manifest` params `{ manifest }`; the wallet verifies/display the manifest,
   fetches ABI/descriptor by CID if needed, and replies `{ cid, accepted }`.
-  Both sides MUST ack the same CID before any write. An un-acked manifest means
-  `eth_sendTransaction`-style blind signing and the UI MUST say so.
+  `EvmConnector.announce()` verifies the returned `{cid, accepted: true}` for
+  the supplied access manifest and exposes the last accepted value as
+  `connector.acknowledged`. It never authorizes or gates later `binding()` or
+  `Rpc.sendTransaction()` calls; applications offering manifest-bound writes
+  MUST bind and check the acknowledgement in their own policy. An ordinary
+  `eth_sendTransaction` without this overlay remains possible but MUST NOT be
+  presented as manifest-verified.
 - ABI JSON and ERC-7730 descriptors are separate CIDs; multihash is verified
   before decode. A CID is an address, never authorization.
 - Function `returns`, when present, is a comma-separated list of the ABI types
-  supported by `abi.ts`, optionally wrapped in parentheses. `Rpc.call(call, returns)`
+  supported by `abi-types.ts`, optionally wrapped in parentheses. `Rpc.call(call, returns)`
   returns a decoded value array; omitting it preserves the raw `eth_call` result.
 
 ### 4.2 Methods
@@ -118,8 +151,9 @@ signing-only wallet unless advertised:
 | `eth_estimateGas` | `[{from?,to,data,value?}]` | hex gas |
 | `eth_sendTransaction` | same tx object | hash |
 
-Chain context is carried by the request `chainId` envelope field, not inside the
-EIP-1474 transaction object. The sender provides the manifest/ABI (inline and/or `abiCid`); the receiver acks
+Chain context is passed as `EvmRequestContext` (`chainId`) — the ERC-X request
+envelope field — never inside the EIP-1474 transaction object. The sender
+provides the manifest/ABI (inline and/or `abiCid`); the receiver acks
 the same manifest CID and decodes the **existing** sign requests with it. The
 helper computes `selector`, `data`, and `argsHash` locally for display/binding. The
 opt-in RPC adapter may use a requester, or inject `EvmSimulator` (for example a
@@ -150,27 +184,30 @@ not a fallback.
 | `Rpc.sendTransaction(call)` | optional RPC/simulator |
 | `EvmConnector.signTypedData(address,payload)` | SDK EVM signing |
 
-WalletConnect requests are forwarded unchanged by the WC adapter; the EVM
-connector does not translate them. CAIP-25 has no contract/function scoping;
-enforcement lives in the manifest ack + wallet check.
+The WalletConnect adapter validates EVM chain binding and request expiry,
+forwards the nested provider request with `EvmRequestContext` (`chainId`), and
+preserves application error codes; it does not translate requests into
+NIP-46/ERC-X. EVM requesters receive the optional context and must reject a
+chain mismatch instead of executing on a different host chain. `DappConnect`
+checks `eth_chainId` and returns error `4901` on mismatch; ERC-X passes the
+context as the request envelope chain.
+CAIP-25 has no contract/function scoping; enforcement lives in the manifest ack
++ wallet check.
 
-## 6. Bytecode metadata (`getcode.eth` pattern)
+## 6. Bytecode metadata
 
-Runtime code may end with `code ‖ CBOR map ‖ uint16be(CBOR length)`. Keys:
-`ipfs` (CIDv0 multihash), `bzzr1`/`bzzr0`, `solc`, `experimental`. The metadata
-JSON contains `output.abi`, `devdoc`, sources, and compiler settings.
+Runtime code may end with `code ‖ CBOR map ‖ uint16be(CBOR length)`. The bounded map is decoded
+with `cborg` (no tags/indefinite items, duplicate keys/UTF-8 rejected). Keys:
+`ipfs` (CIDv0 multihash), `bzzr1`/`bzzr0`, `solc`, `experimental`.
 
 - `readContractMetadata(code)` returns `{cid?, swarm?, solc?, experimental?}` or
-  `undefined`; bounded, defensive CBOR reader (no `a264` heuristics).
-- Coverage: solc ≥0.4.7 by default; absent with `--no-cbor-metadata`, Vyper
-  (version only), minimal proxies, hand-written code. Proxy metadata is the
-  proxy's, not the implementation's (resolve ERC-1967/1167 where possible).
-- IPFS metadata is often unpinned; use Sourcify/Etherscan/4byte fallbacks.
-- `*.getcode.eth` is an ERC-3668/ENSIP-10 wildcard resolver returning an
-  ERC-1577 contenthash of metadata (`.cbor.`/`.proxy.` variants). It is
-  discoverability only: cache by codehash, revalidate against current code.
-- ABI/NatSpec are **UI metadata, not safety**; recompilation/proxy resolution is
-  required for trust.
+  `undefined`; its bounded reader checks the length-framed CBOR map, rejects
+  trailing bytes and duplicate keys, and does not fetch metadata.
+- `cid` converts Solidity's `ipfs` CIDv0 multihash to a base32 CIDv1 with
+  `dag-pb` codec. It is **not** a raw-block CID or a Dapp Manifest CID.
+- A code trailer alone does not verify fetched metadata, proxy
+  implementations, compiler settings, ABI, or deployed source. See
+  [compiler metadata research](../research/ECOSYSTEM.md#solidity-bytecode-metadata).
 - `fetchManifest`, `fetchAbi`, and `fetchDescriptor` load bounded JSON through
   `ipld_get`, verify the CID before UTF-8/JSON decoding, and require canonical
   manifest bytes.

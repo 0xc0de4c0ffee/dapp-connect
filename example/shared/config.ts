@@ -1,4 +1,5 @@
-import { assertEvmChainId, ERC_X_MAX_RETENTION_SECONDS, normalizeErcXManifest } from 'dapp-connect';
+import { assertEvmChainId, MAX_RETENTION_SECONDS } from '@dapp-connect/sdk/evm';
+import { normalizeManifest } from '@dapp-connect/sdk/manifest';
 import { isGweiName, isWeiName } from '@dapp-connect/sdk/identity';
 
 export const DEMO_EVM_METHODS = Object.freeze([
@@ -12,22 +13,12 @@ export const DEMO_EVM_METHODS = Object.freeze([
   'evm_manifest',
 ] as const);
 
-export const DEMO_NIP46_METHODS = Object.freeze([
-  'get_public_key',
-  'sign_event',
-] as const);
-
-export const DEMO_PERMISSIONS = Object.freeze([
-  'get_public_key',
-  'sign_event:1',
-  ...DEMO_EVM_METHODS,
-]);
+export const DEMO_PERMISSIONS = DEMO_EVM_METHODS;
 
 export interface DemoConfig {
+  /** First configured relay; kept for single-relay config compatibility. */
   readonly nostrRelayUrl: string;
-  readonly walletConnectRelayUrl: string;
-  readonly walletConnectProjectId?: string;
-  readonly walletConnectMode: 'local' | 'irn';
+  readonly nostrRelays: readonly string[];
   readonly chainId: string;
   readonly caipChainId: string;
   readonly chainNumber: number;
@@ -38,24 +29,34 @@ export interface DemoConfig {
   readonly walletAuthority: string;
   readonly ercxEnvelope: 'nip59' | 'nip44';
   readonly ercxRetention: number;
+  readonly ercxConnectTimeoutMs: number;
+  readonly ercxRequestTimeoutMs: number;
   readonly ercxIdleTimeoutMs: number;
   readonly manifest?: string;
   readonly manifestGateway?: string;
 }
 
 export type DemoEnvironment = Partial<Record<
-  'VITE_NOSTR_RELAY_URL' | 'VITE_WC_RELAY_URL' | 'VITE_WC_PROJECT_ID' |
+  'VITE_NOSTR_RELAY_URL' | 'VITE_NOSTR_RELAYS' | 'VITE_USE_LOCAL_RELAY' |
   'VITE_CHAIN_ID' | 'VITE_DEMO_CONTRACT' |
   'VITE_DEMO_AUTHORITY' | 'VITE_DEMO_WALLET_AUTHORITY' |
-  'VITE_ERCX_ENVELOPE' | 'VITE_ERCX_RETENTION' | 'VITE_ERCX_IDLE_TIMEOUT_MS' |
+  'VITE_ERCX_ENVELOPE' | 'VITE_ERCX_RETENTION' |
+  'VITE_ERCX_CONNECT_TIMEOUT_MS' | 'VITE_ERCX_REQUEST_TIMEOUT_MS' |
+  'VITE_ERCX_IDLE_TIMEOUT_MS' |
   'VITE_DEMO_MANIFEST' | 'VITE_MANIFEST_GATEWAY',
   string
->>;
+>> & { PROD?: boolean };
 
 const LOCAL_NOSTR_RELAY = 'ws://127.0.0.1:4444/relay';
-const LOCAL_WC_RELAY = 'ws://127.0.0.1:4445';
-const IRN_RELAY = 'wss://relay.walletconnect.org';
+/** Public relays used by production/static builds unless overridden. */
+export const PUBLIC_DEMO_RELAYS = Object.freeze([
+  'wss://relay.damus.io/',
+  'wss://relay.nostr.net/',
+  'wss://relay.primal.net/',
+]);
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const DEFAULT_DEMO_TIMEOUT_MS = 120_000;
+const MAX_DEMO_TIMEOUT_MS = 600_000;
 
 function nameAuthority(value: string, label: string): string {
   const name = value.trim().toLowerCase();
@@ -75,6 +76,37 @@ function relayUrl(value: string, label: string): string {
   return url.href;
 }
 
+function demoTimeout(value: string | undefined, fallback: number, label: string): number {
+  const text = value?.trim();
+  if (text === undefined || text === '') return fallback;
+  if (!/^[0-9]+$/.test(text)) throw new Error(`${label} must be milliseconds`);
+  const timeout = Number(text);
+  if (!Number.isSafeInteger(timeout) || timeout < 1_000 || timeout > MAX_DEMO_TIMEOUT_MS) {
+    throw new Error(`${label} must be 1000..${MAX_DEMO_TIMEOUT_MS} milliseconds`);
+  }
+  return timeout;
+}
+
+function relayList(environment: DemoEnvironment): string[] {
+  const multi = environment.VITE_NOSTR_RELAYS?.trim();
+  if (multi !== undefined) {
+    if (!multi) throw new Error('Nostr relays must contain 1..8 URLs');
+    const values = multi.split(',').map((value) => value.trim());
+    if (values.some((value) => !value) || values.length > 8) {
+      throw new Error('Nostr relays must contain 1..8 URLs');
+    }
+    const relays = values.map((value) => relayUrl(value, 'Nostr relay'));
+    if (new Set(relays).size !== relays.length) throw new Error('Nostr relays must be distinct');
+    return relays;
+  }
+  const single = environment.VITE_NOSTR_RELAY_URL?.trim();
+  if (single) return [relayUrl(single, 'Nostr relay')];
+  if (environment.PROD === true && environment.VITE_USE_LOCAL_RELAY !== '1') {
+    return [...PUBLIC_DEMO_RELAYS];
+  }
+  return [LOCAL_NOSTR_RELAY];
+}
+
 function manifestGatewayUrl(value: string): string {
   const url = new URL(value);
   const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname);
@@ -86,18 +118,6 @@ function manifestGatewayUrl(value: string): string {
 }
 
 export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig {
-  const projectId = environment.VITE_WC_PROJECT_ID?.trim() || undefined;
-  if (projectId && !/^[A-Za-z0-9_-]{8,128}$/.test(projectId)) {
-    throw new Error('WalletConnect project ID is invalid');
-  }
-  const walletConnectMode = projectId ? 'irn' : 'local';
-  const walletConnectRelayUrl = relayUrl(
-    environment.VITE_WC_RELAY_URL?.trim() || (projectId ? IRN_RELAY : LOCAL_WC_RELAY),
-    'WalletConnect relay',
-  );
-  if (walletConnectMode === 'irn' && !walletConnectRelayUrl.startsWith('wss://')) {
-    throw new Error('Hosted WalletConnect IRN requires wss://');
-  }
   const chainId = assertEvmChainId(environment.VITE_CHAIN_ID?.trim() || '0x1');
   const chainNumber = Number(BigInt(chainId));
   if (!Number.isSafeInteger(chainNumber) || chainNumber < 1) throw new Error('Demo chain ID is invalid');
@@ -119,12 +139,20 @@ export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig 
   }
   const ercxRetention = Number(retentionText);
   if (!Number.isSafeInteger(ercxRetention) || ercxRetention < 0 ||
-      ercxRetention > ERC_X_MAX_RETENTION_SECONDS) {
-    throw new Error(`Demo ERC-X retention must be 0..${ERC_X_MAX_RETENTION_SECONDS} seconds`);
+      ercxRetention > MAX_RETENTION_SECONDS) {
+    throw new Error(`Demo ERC-X retention must be 0..${MAX_RETENTION_SECONDS} seconds`);
   }
   if (ercxEnvelope === 'nip44' && ercxRetention !== 0) {
     throw new Error('Demo direct ERC-X envelope requires retention=0');
   }
+  const ercxConnectTimeoutMs = demoTimeout(
+    environment.VITE_ERCX_CONNECT_TIMEOUT_MS, DEFAULT_DEMO_TIMEOUT_MS,
+    'Demo ERC-X connect timeout',
+  );
+  const ercxRequestTimeoutMs = demoTimeout(
+    environment.VITE_ERCX_REQUEST_TIMEOUT_MS, DEFAULT_DEMO_TIMEOUT_MS,
+    'Demo ERC-X request timeout',
+  );
   const idleText = environment.VITE_ERCX_IDLE_TIMEOUT_MS?.trim() || '0';
   if (!/^(0|[1-9][0-9]*)$/.test(idleText)) {
     throw new Error('Demo ERC-X idle timeout must be milliseconds');
@@ -134,16 +162,15 @@ export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig 
     throw new Error('Demo ERC-X idle timeout must be milliseconds');
   }
   const manifestText = environment.VITE_DEMO_MANIFEST?.trim() || undefined;
-  const manifest = manifestText === undefined ? undefined : normalizeErcXManifest(manifestText);
+  const manifest = manifestText === undefined ? undefined : normalizeManifest(manifestText);
   const manifestGatewayText = environment.VITE_MANIFEST_GATEWAY?.trim() || undefined;
   const manifestGateway = manifestGatewayText === undefined
     ? undefined
     : manifestGatewayUrl(manifestGatewayText);
+  const nostrRelays = relayList(environment);
   return Object.freeze({
-    nostrRelayUrl: relayUrl(environment.VITE_NOSTR_RELAY_URL?.trim() || LOCAL_NOSTR_RELAY, 'Nostr relay'),
-    walletConnectRelayUrl,
-    ...(projectId ? { walletConnectProjectId: projectId } : {}),
-    walletConnectMode,
+    nostrRelayUrl: nostrRelays[0]!,
+    nostrRelays: Object.freeze([...nostrRelays]),
     chainId,
     caipChainId: `eip155:${chainNumber}`,
     chainNumber,
@@ -152,6 +179,8 @@ export function createDemoConfig(environment: DemoEnvironment = {}): DemoConfig 
     walletAuthority,
     ercxEnvelope,
     ercxRetention,
+    ercxConnectTimeoutMs,
+    ercxRequestTimeoutMs,
     ercxIdleTimeoutMs,
     ...(manifest === undefined ? {} : { manifest }),
     ...(manifestGateway === undefined ? {} : { manifestGateway }),
@@ -164,11 +193,7 @@ export const demoConfig = createDemoConfig(env);
 export function publicDemoConfig(config: DemoConfig): Record<string, unknown> {
   return {
     nostrRelayUrl: config.nostrRelayUrl,
-    walletConnect: {
-      mode: config.walletConnectMode,
-      relayUrl: config.walletConnectRelayUrl,
-      projectIdConfigured: Boolean(config.walletConnectProjectId),
-    },
+    nostrRelays: [...config.nostrRelays],
     chainId: config.chainId,
     caipChainId: config.caipChainId,
     contract: config.contract,
@@ -181,12 +206,12 @@ export function publicDemoConfig(config: DemoConfig): Record<string, unknown> {
     ercx: {
       envelope: config.ercxEnvelope,
       retention: config.ercxRetention,
+      connectTimeoutMs: config.ercxConnectTimeoutMs,
+      requestTimeoutMs: config.ercxRequestTimeoutMs,
       idleTimeoutMs: config.ercxIdleTimeoutMs,
     },
-    ens: {
-      chainId: '0x1',
-      library: 'viem',
-      resolution: 'application/SDK-only; unverified context',
+    names: {
+      resolution: 'host-owned; demos do not resolve names',
     },
     capabilities: [...DEMO_PERMISSIONS],
   };

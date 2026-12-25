@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
-  createErcXConnectorUri,
-  parseErcXConnectorUri,
+  createConnectorUri,
+  parseConnectorUri,
 } from 'dapp-connect/ercx';
 
 const vectors = JSON.parse(readFileSync(
@@ -16,9 +16,9 @@ const vectors = JSON.parse(readFileSync(
   uri: string;
 };
 
-test('shared ERC-X URI vector is stable', () => {
-  const uri = createErcXConnectorUri({
-    scheme: 'web3',
+test('shared URI vector is stable', () => {
+  const uri = createConnectorUri({
+    scheme: 'dapp',
     authority: 'app.eth',
     chainId: 137,
     role: 'agent',
@@ -31,8 +31,8 @@ test('shared ERC-X URI vector is stable', () => {
     expiry: 2_000_000_000,
   });
   expect(uri).toBe(vectors.uri);
-  expect(parseErcXConnectorUri(uri)).toMatchObject({
-    scheme: 'web3',
+  expect(parseConnectorUri(uri)).toMatchObject({
+    scheme: 'dapp',
     authority: 'app.eth',
     chainId: 137,
     role: 'agent',

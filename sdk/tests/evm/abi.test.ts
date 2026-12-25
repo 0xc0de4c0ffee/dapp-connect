@@ -6,6 +6,7 @@ import {
   encodeArgs,
   encodeFunctionCall,
   parseSignature,
+  parseType,
 } from '@dapp-connect/sdk/evm';
 
 function word(value: bigint | number): string {
@@ -115,4 +116,15 @@ test('validates scalar values strictly', () => {
   expect(() => encodeArgs(['string'], ['x'.repeat(65_537)])).toThrow('too long');
   expect(() => encodeArgs(['uint257'], [1])).toThrow('integer');
   expect(() => encodeArgs(['function'], ['0x'])).toThrow('not supported');
+});
+
+test('rejects non-canonical viem decode results', () => {
+  const word = (value: number | bigint) => BigInt(value).toString(16).padStart(64, '0');
+  expect(() => decodeArgs(['uint8'], '0x' + word(256))).toThrow('ABI');
+  expect(() => decodeArgs(['int8'], '0x' + '00'.repeat(31) + '80')).toThrow('ABI');
+  expect(() => decodeArgs(['fixedBytes'] as never, '0x')).toThrow('not supported');
+});
+
+test('rejects excessively nested ABI array types', () => {
+  expect(() => parseType(`uint256${'[1]'.repeat(65)}`)).toThrow('ABI type is invalid');
 });

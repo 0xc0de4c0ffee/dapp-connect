@@ -1,4 +1,5 @@
-import type { EvmRequester } from 'dapp-connect/shared';
+import { utf8Size, type EvmRequester } from 'dapp-connect/shared';
+import { parseEvmCaip2 } from './caip.ts';
 import { MAX_WC_MESSAGE_BYTES } from './constants.ts';
 import { decodeWcEnvelope, encodeWcEnvelope } from './crypto.ts';
 import {
@@ -11,7 +12,10 @@ import {
   type WcSessionRequestParams,
 } from './rpc.ts';
 
-const encoder = new TextEncoder();
+function validRequestExpiry(expiry: number): boolean {
+  const now = Math.floor(Date.now() / 1_000);
+  return expiry >= now + 300 && expiry <= now + 604_800;
+}
 
 /**
  * Explicit WC Sign-to-EVM bridge. It validates a WC EVM session request, forwards
@@ -26,7 +30,7 @@ export class WalletConnect {
     try {
       const encoded = JSON.stringify(raw);
       if (encoded === undefined) throw new Error('WalletConnect request is invalid');
-      if (encoder.encode(encoded).byteLength > MAX_WC_MESSAGE_BYTES) {
+      if (utf8Size(encoded) > MAX_WC_MESSAGE_BYTES) {
         throw new Error('WalletConnect request is too large');
       }
       request = parseSessionRequest(raw);
@@ -40,7 +44,16 @@ export class WalletConnect {
       };
     }
     try {
-      return { jsonrpc: '2.0', id: request.id, result: await this.requester.request(request.params.request) };
+      const { expiry, ...nested } = request.params.request;
+      if (expiry !== undefined && !validRequestExpiry(expiry)) {
+        throw new Error('WalletConnect request expiry is invalid');
+      }
+      const chainId = parseEvmCaip2(request.params.chainId);
+      // Hosts that implement the optional chain context bind the request to this EVM chain.
+      return {
+        jsonrpc: '2.0', id: request.id,
+        result: await this.requester.request(nested, { chainId }),
+      };
     } catch (error) {
       return { jsonrpc: '2.0', id: request.id, error: forwardError(error) };
     }

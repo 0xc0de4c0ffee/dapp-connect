@@ -1,0 +1,33 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 8,
+    "method": "session_event",
+    "params": {
+      "name": "disconnect",
+      "value": {
+        "code": 4900,
+        "message": "Provider disconnected"
+      }
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "Ak+3xmpm4hXZ7X3sAyvpwVmsu+lfjdID00GQV/DG+cSiJ9I8JwctTrZbu6d5wkt6Prz+oz9R8/r8dSV7errlXESm1aKbvS0YmEiS1WiGta0dE+YchZyR0cVDKTwppzQdbqhNSllSCq7A0OOWv5DxVhsbf3hidOUwp1hSmTkhdbHuwBr5SX+w3Tsbhgish8i8kNMQtHfOfzpX3P3k75Oj/WoeD2Imfjv2cIVAyJAmnCxhSLGez47CYj0bmHhm1pWr6oz6",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "4ae868c0e9aec0a1e02f6de87ce8345921ed1563d5b9cbebfa2b9f4ae86c33a2",
+    "sig": "f70390c6c55a2d713f236a749ba230620cc1c8f762a718887297521848bf3b57c4bc227dde950d4b8886ec7881d9d45fe3e68a396291fddc580c5eb6af2747c0"
+  }
+}

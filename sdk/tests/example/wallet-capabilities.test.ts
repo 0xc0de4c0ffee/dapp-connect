@@ -8,14 +8,15 @@ const key = hexToBytes('11'.repeat(32));
 function runtime(approve = true) {
   const account = new DemoEvmAccount(key);
   const approvals: string[] = [];
+  const details: string[] = [];
   let changes = 0;
   const capabilities = new DemoWalletCapabilities({
     account: () => account,
     chainId: '0x1',
-    approve: async (title) => { approvals.push(title); return approve; },
+    approve: async (title, detail) => { approvals.push(title); details.push(detail); return approve; },
     onAccountChange: () => { changes++; },
   });
-  return { account, approvals, capabilities, changes: () => changes };
+  return { account, approvals, details, capabilities, changes: () => changes };
 }
 
 test('demo wallet serves read and manifest capabilities consistently', async () => {
@@ -38,6 +39,45 @@ test('demo wallet serves read and manifest capabilities consistently', async () 
     .toMatchObject({ accepted: true, cid: expect.stringMatching(/^k/) });
   await expect(capabilities.request({ method: 'evm_manifest', params: [{}] })).rejects.toThrow('required');
   await expect(capabilities.request({ method: 'wallet_unknown' })).rejects.toThrow('Unsupported');
+  await expect(capabilities.request({ method: 'eth_accounts' }, { chainId: '0x89' }))
+    .rejects.toMatchObject({ code: 4901 });
+  expect(await capabilities.request({ method: 'eth_accounts' }, { chainId: '0x1' }))
+    .toEqual([account.address]);
+});
+
+test('demo wallet prompts acknowledgment for untrusted access manifests', async () => {
+  const { account, approvals, details, capabilities } = runtime();
+  const manifest = {
+    v: 1 as const,
+    chainId: '0x1',
+    contracts: [{
+      address: account.address,
+      functions: [{ signature: 'balanceOf(address)', kind: 'read' as const }],
+    }],
+  };
+  const result = await capabilities.request({ method: 'evm_manifest', params: [{ manifest }] }) as
+    { cid: string; accepted: boolean };
+  expect(result.accepted).toBe(true);
+  expect(result.cid).toMatch(/^k/);
+  expect(approvals).toEqual(['Review access context']);
+  expect(details[0]).toContain('Untrusted access context on 0x1: 1 contract(s)');
+  expect(details[0]).toContain(result.cid);
+  expect(details[0]).toContain('Acknowledgment does not approve future requests');
+
+  const denied = runtime(false);
+  await expect(denied.capabilities.request({ method: 'evm_manifest', params: [{ manifest }] }))
+    .rejects.toThrow('Rejected by user');
+  expect(denied.approvals).toEqual(['Review access context']);
+
+  const malformed = runtime(false);
+  await expect(malformed.capabilities.request({
+    method: 'evm_manifest',
+    params: [{ manifest: { v: 1, chainId: '0x1', contracts: [] } }],
+  })).rejects.toThrow('EVM manifest');
+  expect(malformed.approvals).toEqual([]);
+  await expect(malformed.capabilities.request({ method: 'evm_manifest', params: [{}] }))
+    .rejects.toThrow('EVM manifest is required');
+  expect(malformed.approvals).toEqual([]);
 });
 
 test('demo wallet gates every signing and transaction capability on local approval', async () => {

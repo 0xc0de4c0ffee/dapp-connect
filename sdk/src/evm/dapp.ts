@@ -7,7 +7,9 @@ import {
   encodeEvmParams,
   parseEvmRequest,
   type EvmAccounts,
+  type EvmProviderError,
   type EvmRequestArguments,
+  type EvmRequestContext,
   type EvmRequester,
 } from 'dapp-connect/shared';
 
@@ -16,6 +18,7 @@ export type {
   EvmHandler,
   EvmProviderError,
   EvmRequestArguments,
+  EvmRequestContext,
   EvmRequester,
 } from 'dapp-connect/shared';
 
@@ -68,8 +71,20 @@ export class DappConnect implements EvmRequester {
     return this.client.connect(typeof pointer === 'string' ? parseConnectionPointer(pointer) : pointer);
   }
 
-  async request<T = unknown>(raw: EvmRequestArguments): Promise<T> {
+  async request<T = unknown>(raw: EvmRequestArguments, context?: EvmRequestContext): Promise<T> {
     const request = parseEvmRequest(raw);
+    if (context?.chainId !== undefined) {
+      const providerChain = assertEvmChainId(decodeEvmResult(
+        await this.client.request('eth_chainId', [encodeEvmParams([])]),
+      ));
+      if (providerChain !== context.chainId) {
+        const error = new Error(
+          `Request chain ${context.chainId} does not match provider chain ${providerChain}`,
+        ) as EvmProviderError;
+        error.code = 4901;
+        throw error;
+      }
+    }
     const result = await this.client.request(request.method, [encodeEvmParams(request.params)]);
     return decodeEvmResult<T>(result);
   }

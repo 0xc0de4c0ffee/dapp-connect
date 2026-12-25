@@ -1,12 +1,14 @@
 import { parseEvmRequest } from 'dapp-connect/shared';
-import { parseCaip2, parseCaip10 } from './caip.ts';
+import { parseCaip2, parseCaip10, parseEvmCaip2 } from './caip.ts';
 import { WC_HEX_32 } from './constants.ts';
 import type {
   WcJsonRpcFailure,
   WcJsonRpcSuccess,
   WcSessionRequestParams,
 } from './rpc.ts';
-import type { WcKeyPair } from './crypto.ts';
+import { x25519 } from '@noble/curves/ed25519.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { keyBytes, type WcKeyPair } from './crypto.ts';
 import type { WcRelay } from './uri.ts';
 import type {
   WcEventParams,
@@ -90,14 +92,21 @@ export function assertParticipant(value: unknown): void {
   assertMetadata(participant.metadata);
 }
 
+function namespaceKey(key: string): { namespace: string; chainId?: string } {
+  if (!key.includes(':')) return { namespace: parseCaip2(`${key}:0`).namespace };
+  const chainId = key;
+  return { namespace: parseCaip2(chainId).namespace, chainId };
+}
+
 export function assertProposalNamespaces(value: unknown): void {
   const namespaces = record(value, 'Proposal namespaces');
   for (const [key, raw] of Object.entries(namespaces)) {
     const scope = record(raw, `Proposal namespace ${key}`);
-    const namespace = parseCaip2(key.includes(':') ? key : `${key}:0`).namespace;
+    const { namespace, chainId } = namespaceKey(key);
     if (scope.chains !== undefined &&
         stringList(scope.chains, `Chains for ${key}`, 16, 41).some((chain) =>
-          parseCaip2(chain).namespace !== namespace)) {
+          parseCaip2(chain).namespace !== namespace ||
+          (chainId !== undefined && chain !== chainId))) {
       throw new Error(`Chain does not match namespace ${key}`);
     }
     stringList(scope.methods, `Methods for ${key}`);
@@ -109,17 +118,20 @@ export function assertSessionNamespaces(value: unknown): WcSessionNamespaces {
   const namespaces = record(value, 'Session namespaces');
   for (const [key, raw] of Object.entries(namespaces)) {
     const scope = record(raw, `Session namespace ${key}`);
-    const namespace = parseCaip2(key.includes(':') ? key : `${key}:0`).namespace;
+    const { namespace, chainId } = namespaceKey(key);
     const accounts = stringList(scope.accounts, `Accounts for ${key}`, 64, 160);
     if (!accounts.length) throw new Error('Session accounts must not be empty');
     for (const account of accounts) {
-      if (parseCaip10(account).chainId.split(':')[0] !== namespace) {
+      const parsedChain = parseCaip10(account).chainId;
+      if (parsedChain.split(':')[0] !== namespace ||
+          (chainId !== undefined && parsedChain !== chainId)) {
         throw new Error(`Account does not match namespace ${key}`);
       }
     }
     if (scope.chains !== undefined &&
         stringList(scope.chains, `Chains for ${key}`, 16, 41).some((chain) =>
-          parseCaip2(chain).namespace !== namespace)) {
+          parseCaip2(chain).namespace !== namespace ||
+          (chainId !== undefined && chain !== chainId))) {
       throw new Error(`Chain does not match namespace ${key}`);
     }
     stringList(scope.methods, `Methods for ${key}`);
@@ -203,7 +215,7 @@ export function assertSettlement(value: unknown): void {
 
 export function assertSessionRequest(value: unknown): WcSessionRequestParams {
   const params = record(value, 'Session request');
-  parseCaip2(text(params.chainId, 'Session request chain', 41));
+  parseEvmCaip2(text(params.chainId, 'Session request chain', 41));
   const rawRequest = record(params.request, 'Session request payload');
   const expiry = rawRequest.expiry;
   if (expiry !== undefined && !Number.isSafeInteger(expiry)) {
@@ -234,6 +246,10 @@ export function assertReason(value: unknown): WcReason {
 export function assertWcKeyPair(value: WcKeyPair): void {
   hex32(value.privateKey, 'WalletConnect private key');
   hex32(value.publicKey, 'WalletConnect public key');
+  const derived = x25519.getPublicKey(keyBytes(value.privateKey));
+  if (value.publicKey !== bytesToHex(derived)) {
+    throw new Error('WalletConnect public key does not match private key');
+  }
 }
 
 export function success<T>(id: number, result: T): WcJsonRpcSuccess<T> {

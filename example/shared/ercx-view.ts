@@ -52,7 +52,7 @@ export function ercXConfigItems(
     {
       label: 'ERC-X metadata',
       value: view.manifest
-        ? `${view.manifest} (unverified — not fetched; display context only)`
+        ? `${view.manifest} (unverified preview only; not authorization)`
         : 'none (nothing fetched or trusted)',
     },
     ...(mismatch ? [{ label: 'ERC-X warning', value: mismatch }] : []),

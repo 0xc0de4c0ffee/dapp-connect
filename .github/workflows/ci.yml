@@ -21,6 +21,7 @@ jobs:
       - run: bun run typecheck
       - run: bun run build
       - run: bun run build:examples
+      - run: bun run build:site
       - run: bun run test:pack
       - run: bun run test:relay
       - run: bun run test:relay:wc

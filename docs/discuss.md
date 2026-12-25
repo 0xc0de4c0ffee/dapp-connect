@@ -31,7 +31,8 @@ The companion metadata proposal is discussed in its own thread.
 ### Feedback requested
 
 1. Are the one-time-secret claim, ready-before-connect ordering, and
-   confirmation ping sufficient for independent pairing implementations?
+   bounded `session_capabilities` echo sufficient for independent pairing
+   implementations?
 2. Are directional method selection and wallet approval clearly separated?
 3. What hosted-relay combinations should be tested for NIP-40 retention,
    NIP-42 authenticated reads/writes, and recipient-only delivery?
@@ -48,30 +49,29 @@ remain. Please comment on wire rules and deployment constraints separately.
 
 ### Proposal
 
-This draft defines a CIDv1/DAG-CBOR application metadata root with links to
-ABIs, icons, and optional ERC-7730 clear-signing descriptors. An envelope
-can carry signatures over the root CID. Discovery selects one location;
-retrieval verifies addressed bytes; signature verification and binding to
-the application are separate steps. The root's asserted origin and a
-verified signature alone do not establish that the signer controls a
-particular application. The manifest supplies display and signing context,
-not RPC permission.
+This draft defines a CID-addressed application manifest. The envelope and root
+are canonical DAG-CBOR with `{ "/": cid }` schema links. The root carries an
+opaque `id`, text maintainers, contracts (ABI, ERC numbers, optional
+clear-signing), an icon, optional `agents` Markdown, and a size/media-type
+declaration for every linked block. An envelope can carry CAIP-10 signers
+(`eip155:<chainId>:<address>` or `nostr:1237:<hex64>`) over the root CID.
+
+Retrieval is by CID with a verified fetch: the returned bytes must hash to the
+CID before decode. The ERC resolves no names; DNS, ENS, and NIP-05 are
+application policy. The manifest supplies display and signing context, not RPC
+permission.
 
 **Draft:** [Decentralized Application Manifest](DAPP-MANIFEST.md).
 Replace this relative link with the public draft URL when posting.
 
 ### Feedback requested
 
-1. Does the separation between discovery principal, verified signer, and
-   independently established application identity make the trust boundary
-   clear enough for wallet UI?
-2. Are explicit CID, same-origin well-known path, and ENS discovery worth
-   retaining at the proposed priority without fallback?
-3. For ENS contenthash paths, which interoperable proof of inclusion should
-   a resolver expose before a gateway response can be trusted?
+1. Is CID-only addressing enough, with name resolution left to applications?
+2. Are opaque `id` and maintainer strings better than protocol-specific fields?
+3. Does the CAIP-10 signer form cover EVM and Nostr wallets without ambiguity?
 4. Are the leaf-role bounds and optional-leaf failure behavior suitable for
-   ABI/descriptor consumers?
+   ABI and descriptor consumers?
 
-This is a draft. The [implementation gaps](TASK.md), including fetch-limit
-overrides and ENS path proof enforcement, are recorded rather than treated as
-implemented conformance.
+This is a draft. Implementation gaps are recorded in [TASK.md](TASK.md)
+rather than treated as draft conformance; legacy manifest shapes are rejected
+and name resolution stays host-owned.

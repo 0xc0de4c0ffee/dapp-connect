@@ -28,10 +28,14 @@
     "build": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@ipld/dag-cbor": "11.0.0",
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "2.4.0",
+    "@scure/base": "1.2.6",
+    "cborg": "7.0.1",
     "dapp-connect": "0.0.0",
+    "multiformats": "14.0.8",
     "nostr-tools": "2.25.2",
     "qr": "0.7.2",
     "viem": "2.57.8"

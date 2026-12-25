@@ -1,0 +1,29 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 18,
+    "error": {
+      "code": 4200,
+      "message": "Unknown session method"
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AoGKsBJmKslmmKSK8VrdNnCOo+tv6jxc/sYF9/DzGShnGcb29y7nNF709R53bM77nhkO/xFRZQmLigdcZWPllpQdSTgAFnSqPkVA9hkWwhD5H9sP1/A04iW2Nh9ktSQNF0ckZQNXBdbiTwxgODBQEghYM86NKVhtnoM+dO+UAAsuNG9VZ1OtjTkCoaAvmwIE4KJn11DC9fYIN7mBhJmMhS4JqA==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "e1d47b3b87c8817eacc9b60d641d5e21a392da03860edd36294c023bfdab7ea1",
+    "sig": "10f0251ba5ab3c8dace5ee9c7411dd69c82f6be8399c59a4938c1cff2f7ecb03e9f78c938776364ae0070dc5850b6755cbd0d998f2bb4e6b70851b63478fb0af"
+  }
+}

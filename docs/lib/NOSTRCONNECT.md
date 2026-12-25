@@ -8,7 +8,9 @@ Status: alpha. Normative for standard NIP-46. ERC-X lives separately in
 Nostr Connect (NIP-46) client and remote-signer pairing, transport, and RPC. This
 module MUST NOT import domain libs; it uses only declared `dapp-connect/shared`,
 `dapp-connect/pool`, and `dapp-connect/relay-info` subpaths. It MUST NOT accept ERC-X
-connector links or add a compatibility fallback.
+connector links or add a compatibility fallback. See [protocol overview](../PROTOCOL.md)
+for the NIP-46 vs Dapp Connect comparison; Dapp Connect EVM facades over this
+module are documented in [EVM](EVM.md).
 
 Modules: `protocol.ts` (wire types/parsers/pointers), `endpoint.ts` (generic
 `Nip46Endpoint<TOptions>` with shared RPC lifecycle and handler registry),
@@ -20,7 +22,11 @@ client/signer role union).
 
 - Signed kind `24133`, one recipient `p` tag, NIP-44 v2 content.
 - `bunker://` and `nostrconnect://` use this direct form. There is no wrapped or
-  compressed mode.
+  compressed mode. Pointers MUST be credential-free and have no path (other
+  than `/`) or fragment; only known NIP-46 query parameters are consumed.
+  `relay` repeats 1..8 normalized distinct URLs; singleton fields reject
+  duplicates. Programmatic `ConnectionPointer` inputs are normalized with the
+  same rules before use.
 - Subscriptions are live-only (`limit:0`), verify signatures before decrypting,
   ignore NIP-40 expired events, dedupe event ids, and keep time-bounded
   `(sender, id)` request deduplication across relay overlap (900 s, 4,096-entry
@@ -62,9 +68,17 @@ metadata, and approval policy belong to the SDK/application layer.
 
 ## 4. Messages
 
-- Standard request: `{ id, method, params: string[] }`; response:
-  `{ id, result?, error? }`. NIP-46 requires a random string ID; this
-  implementation emits random 32-byte hex IDs and applies local bounds.
+- Standard request: closed `{ id, method, params: string[] }`; response: closed
+  `{ id, result?, error? }` with at least one of `result` or `error`.
+  `result:"auth_url"` may pair with `error:<URL>` for a challenge; the URL MUST
+  be credential-free HTTP(S), otherwise the pending request is rejected. NIP-46
+  requires a random string ID; this implementation emits random 32-byte hex
+  IDs and applies local bounds.
+- `bunker://` connects emit `[remote-signer-pubkey, secret]` plus requested
+  permissions and/or JSON metadata in their spec positions, omitting absent
+  trailing optionals. `nostrconnect://` responses must carry the secret result
+  without an `error`. Standard metadata fields (`name`, `url`, `image`) are
+  display hints only.
 - NIP-46 methods are `connect`, `sign_event`, `ping`, `get_public_key`,
   `nip04_encrypt/decrypt`, `nip44_encrypt/decrypt`, `switch_relays`, and
   `logout`. The standard assigns client/remote-signer roles and signer-controlled
@@ -72,7 +86,13 @@ metadata, and approval policy belong to the SDK/application layer.
 - Unknown methods MUST return an error. Transport/lifecycle methods (`connect`,
   `ping`, `switch_relays`, `logout`, and the local `capabilities` probe) cannot
   be overridden; account methods such as `get_public_key`, `sign_event`, and the
-  NIP-44 helpers are application handlers.
+  NIP-44 helpers are application handlers. `signEvent()` verifies the returned
+  event signature, template fields, and user pubkey. A bunker signer replies
+  only to connect-shaped payloads targeting its pubkey and ignores unrelated
+  malformed payloads.
+- The local non-standard `capabilities` probe takes `{}` and returns
+  `{"supported":[...]}`; `negotiate()` restricts later outgoing methods to the
+  returned set (the probe itself stays allowed).
 - Runtime/session failures use `Nip46Error` with a stable `code`; remote wire
   errors use `remote_error`. Transport dependency errors are not reclassified.
 
@@ -101,4 +121,4 @@ metadata, and approval policy belong to the SDK/application layer.
 
 ## 8. References
 
-- NIP-01/40/42/44/46; `docs/PROTOCOL.md`.
+- NIP-01/40/42/44/46; [protocol overview](../PROTOCOL.md).

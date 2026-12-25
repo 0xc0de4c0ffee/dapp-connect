@@ -1,3 +1,5 @@
+import { isLoopback } from './manifest/loopback.ts';
+
 /**
  * Curated open relays. Presence is not a health or trust claim; verify
  * current availability and policy before publishing.
@@ -95,6 +97,5 @@ function normalize(value: string): string {
 }
 
 function isLocal(relay: string): boolean {
-  const host = new URL(relay).hostname;
-  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  return isLoopback(new URL(relay).hostname);
 }

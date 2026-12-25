@@ -1,13 +1,13 @@
 import {
   parseConnectionPointer, type ConnectionPointer, type NostrConnectPeer,
 } from '@dapp-connect/sdk/nostrconnect';
-import { isErcXConnectorUri } from 'dapp-connect/ercx';
+import { isConnectorUri } from 'dapp-connect/ercx';
 import type { Wallet } from '../contracts.ts';
 import { getPeer, type PeerSource, type WalletOption } from './base.ts';
 
 /** Standard NIP-46 links only; ERC-X links belong to the ERC-X connectors. */
 function standardPointer(uri: string): ConnectionPointer {
-  if (isErcXConnectorUri(uri)) {
+  if (isConnectorUri(uri)) {
     throw new Error('ERC-X links require an ERC-X connector; no implicit conversion');
   }
   return parseConnectionPointer(uri);

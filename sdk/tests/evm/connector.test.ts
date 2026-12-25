@@ -25,11 +25,14 @@ test('announces the dapp-provided manifest and validates the ack', async () => {
       return { cid: manifestCid(manifest), accepted: true };
     },
   }, '0x1');
+  expect(connector.acknowledged).toBeUndefined();
   expect(await connector.announce(manifest)).toEqual({ cid: manifestCid(manifest), accepted: true });
+  expect(connector.acknowledged).toEqual({ cid: manifestCid(manifest), accepted: true });
   expect(calls[0]).toMatchObject({ method: EVM_METHODS.manifest, params: { manifest } });
 
   const rejected = new EvmConnector({ request: async () => ({ cid: manifestCid(manifest), accepted: false }) });
   await expect(rejected.announce(manifest)).rejects.toThrow('not accepted');
+  expect(rejected.acknowledged).toBeUndefined();
 });
 
 test('computes calldata and the EIP-712 binding locally', () => {
@@ -62,10 +65,12 @@ test('signTypedData keeps the eth_signTypedData_v4 command and validates inputs'
 
 test('accepts bigint ABI arguments and passes chain context on the envelope', async () => {
   const requests: Array<Record<string, unknown>> = [];
+  const contexts: unknown[] = [];
   const { Rpc } = await import('@dapp-connect/sdk');
   const rpc = new Rpc({
-    request: async (request) => {
-      requests.push(request as Record<string, unknown>);
+    request: async (request, context) => {
+      requests.push(request as unknown as Record<string, unknown>);
+      contexts.push(context);
       return '0x1';
     },
   }, '0x1');
@@ -75,7 +80,8 @@ test('accepts bigint ABI arguments and passes chain context on the envelope', as
     args: ['0x0000000000000000000000000000000000000001', 1000n],
     chainId: '0x1',
   });
-  expect(requests[0]!.chainId).toBe('0x1');
+  expect(contexts[0]).toEqual({ chainId: '0x1' });
+  expect(requests[0]!.chainId).toBeUndefined();
   const tx = (requests[0]!.params as Array<Record<string, unknown>>)[0]!;
   expect(tx.chainId).toBeUndefined();
 });

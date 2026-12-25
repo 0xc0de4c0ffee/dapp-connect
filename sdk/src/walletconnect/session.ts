@@ -69,6 +69,7 @@ export class WalletConnectSession {
   #state: WalletConnectSessionState;
   #proposal: { id: number; params: WcProposalParams } | undefined;
   readonly #pending = new Map<number, WalletConnectSessionState>();
+  #deleteEnvelope = false;
 
   constructor(role: 'dapp' | 'wallet', options: WalletConnectSessionOptions) {
     assertMetadata(options.metadata);
@@ -101,6 +102,7 @@ export class WalletConnectSession {
     if (this.#state.expiry !== undefined && this.#state.expiry <= nowSeconds()) {
       this.#state.status = 'closed';
       this.#pending.clear();
+      this.#deleteEnvelope = false;
       throw new Error('Session has expired');
     }
   }
@@ -120,7 +122,9 @@ export class WalletConnectSession {
 
   /** Commit a staged state transition after the peer acknowledges it. */
   acknowledge(id: number): void {
+    if (!this.#pending.has(id)) return;
     this.#pending.delete(id);
+    if (this.#state.status === 'closed') this.#deleteEnvelope = false;
   }
 
   /** Roll back a staged state transition rejected or not delivered. */
@@ -129,6 +133,7 @@ export class WalletConnectSession {
     if (!previous) return;
     this.#pending.delete(id);
     this.#state = previous;
+    this.#deleteEnvelope = false;
   }
 
   propose(
@@ -163,6 +168,9 @@ export class WalletConnectSession {
     assertProposal(proposal.params);
     const namespaces = assertApproved(proposal.params.requiredNamespaces, options.namespaces);
     assertRelay(options.relay);
+    if (!proposal.params.relays.some((relay) => sameRelay(relay, options.relay))) {
+      throw new Error('Settlement relay does not match the proposal');
+    }
     assertMetadata(options.metadata);
     const expiry = assertExpiry(options.expiry);
     rpcId(id);
@@ -289,6 +297,7 @@ export class WalletConnectSession {
     const validated = assertReason(reason);
     rpcId(id);
     this.#stage(id, { ...structuredClone(this.#state), status: 'closed' });
+    this.#deleteEnvelope = true;
     return this.#request(id, 'delete', validated);
   }
 
@@ -296,6 +305,7 @@ export class WalletConnectSession {
     this.#state.status = 'closed';
     this.#proposal = undefined;
     this.#pending.clear();
+    this.#deleteEnvelope = false;
     emitDebug(this.#debug, 'walletconnect.session', 'closed', undefined, 'info');
   }
 
@@ -371,6 +381,7 @@ export class WalletConnectSession {
           assertReason(message.params);
           this.#state.status = 'closed';
           this.#pending.clear();
+          this.#deleteEnvelope = true;
           return success(id, true);
         default:
           return failure(id, -32601, 'Method not found');
@@ -383,17 +394,31 @@ export class WalletConnectSession {
     }
   }
 
+  #envelopeActive(): void {
+    if (this.#state.expiry !== undefined && this.#state.expiry <= nowSeconds()) {
+      this.#state.status = 'closed';
+      this.#pending.clear();
+      this.#deleteEnvelope = false;
+      throw new Error('Session has expired');
+    }
+    if (this.#state.status === 'active') return;
+    if (this.#state.status === 'closed' && this.#deleteEnvelope) return;
+    throw new Error('Session is not active');
+  }
+
   /** Encrypt a WC JSON-RPC message with the established session key. */
   seal(message: WcJsonRpcRequest<unknown> | WcJsonRpcResponse<unknown>): string {
-    this.#active();
+    this.#envelopeActive();
     const symKey = this.#state.symKey;
     if (!symKey) throw new Error('Session key is not established');
-    return encodeWcEnvelope(JSON.stringify(message), symKey);
+    const encoded = encodeWcEnvelope(JSON.stringify(message), symKey);
+    if (this.#state.status === 'closed' && !this.#pending.size) this.#deleteEnvelope = false;
+    return encoded;
   }
 
   /** Decrypt a WC session envelope and return its JSON payload. */
   open(encoded: string): unknown {
-    this.#active();
+    this.#envelopeActive();
     const symKey = this.#state.symKey;
     if (!symKey) throw new Error('Session key is not established');
     return JSON.parse(decodeWcEnvelopeWithKey(

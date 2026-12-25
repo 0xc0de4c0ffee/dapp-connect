@@ -78,6 +78,43 @@ export function parseCatalog(value: unknown): DappCatalog {
   return { version: 1, dapps };
 }
 
+async function readCatalogText(response: Response): Promise<string> {
+  const declared = response.headers.get('content-length');
+  if (declared !== null) {
+    const length = Number(declared);
+    if (!Number.isSafeInteger(length) || length < 0) {
+      throw new Error('Dapp catalog content length is invalid');
+    }
+    if (length > MAX_CATALOG_BYTES) throw new Error('Dapp catalog is too large');
+  }
+  if (!response.body) throw new Error('Dapp catalog response body is missing');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!(value instanceof Uint8Array)) throw new Error('Dapp catalog response body is invalid');
+    total += value.length;
+    if (total > MAX_CATALOG_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error('Dapp catalog is too large');
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('Dapp catalog is not valid UTF-8');
+  }
+}
+
 /** Load a curated catalog maintained outside the application bundle. */
 export async function loadCatalog(
   source: string | URL,
@@ -85,10 +122,7 @@ export async function loadCatalog(
 ): Promise<DappCatalog> {
   const response = await fetcher(source, { redirect: 'error' });
   if (!response.ok) throw new Error(`Dapp catalog request failed: ${response.status}`);
-  const text = await response.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_CATALOG_BYTES) {
-    throw new Error('Dapp catalog is too large');
-  }
+  const text = await readCatalogText(response);
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

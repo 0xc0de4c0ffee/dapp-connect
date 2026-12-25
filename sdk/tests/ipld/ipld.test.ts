@@ -10,6 +10,7 @@ import {
   parseCid,
   parseDescriptor,
   parseRef,
+  base36,
   readVarint,
   serveBlocks,
   varint,
@@ -37,6 +38,11 @@ test('CIDv1 matches known vectors and round-trips', () => {
   for (const value of [0, 1, 127, 128, 255, 300, 16_384, 4_294_967_295]) {
     expect(readVarint(varint(value))).toEqual({ value, offset: varint(value).length });
   }
+  expect(() => readVarint(Uint8Array.from([0x81, 0x00]))).toThrow('canonical');
+  const noncanonical = Uint8Array.from([
+    0x81, 0x00, 0x55, 0x12, 0x20, ...new Array(32).fill(0),
+  ]);
+  expect(() => parseCid(`k${base36(noncanonical)}`)).toThrow('canonical');
 });
 
 test('block store, chunking, references and descriptors are bounded', () => {
@@ -128,4 +134,20 @@ test('block exchange diagnostics expose sizes but not block contents', async () 
   expect(events.some((event) => event.action === 'block_verified')).toBe(true);
   expect(events.some((event) => event.action === 'cache_hit')).toBe(true);
   expect(JSON.stringify(events)).not.toContain('private block contents');
+});
+
+test('block store and exchange resolve the same CID in base32 or base36 form', async () => {
+  const exchange = new BlockExchange();
+  const bytes = new TextEncoder().encode('hello');
+  const cid = exchange.put(bytes);
+  const base32Text = `bafkreibm6jg3ux5qumhcn2b3flc3tyu6dmlb4xa7u5bf44yegnrjhc4yeq`;
+  expect(parseCid(cid.text).digest).toEqual(parseCid(base32Text).digest);
+  expect(exchange.has(base32Text)).toBe(true);
+  expect(exchange.serve(base32Text).cid).toBe(base32Text);
+  const client = new BlockExchange(new BlockStore(), {
+    request: async () => ({ cid: base32Text, size: bytes.length, data: 'aGVsbG8=' }),
+  });
+  await client.requestBlock(base32Text);
+  expect(client.has(base32Text)).toBe(true);
+  expect(client.has(cid.text)).toBe(true);
 });

@@ -1,0 +1,29 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 16,
+    "error": {
+      "code": -32602,
+      "message": "Conflicting method chain ID"
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AlhbWmh0fNVD+usmQ2E8RHZPo6mpkDCTWOBlwHNXnqBURCnTKZWV9UN9VQF21XxHXaIgNR6TTwfX+RJbA35t8cUvX7RpGkCYsCZTLex37l5oDWXLYbXqEaSCYjgi5i7weoJRbPTAyJMftGE68A38M59Haweq4XWJvSkVwcNTVzHkmj2IYhneUEKuP2e/aiMWROGYRor0HnrLIY9tSWozql5Qrg==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "4666a6ee819316ef7a135ed7d21eb3437f5239c31c62df54ecacd1df06c9b203",
+    "sig": "470b276aeb705b30c930fa2cc4a9f4c6427e9061fc7f163f30abeea3ef380ada24968fab2dccc981c5423e9e041df9b5882d3c60e78200358bb16546644ad317"
+  }
+}

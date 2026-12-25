@@ -1,42 +1,30 @@
 import { expect, test } from 'bun:test';
 import {
-  createDemoConfig, DEMO_EVM_METHODS, DEMO_PERMISSIONS,
+  createDemoConfig, DEMO_EVM_METHODS, DEMO_PERMISSIONS, PUBLIC_DEMO_RELAYS,
 } from '../../../example/shared/config.ts';
 
 test('demo config defaults to bounded localhost endpoints', () => {
   const config = createDemoConfig();
   expect(config).toMatchObject({
     nostrRelayUrl: 'ws://127.0.0.1:4444/relay',
-    walletConnectRelayUrl: 'ws://127.0.0.1:4445/',
-    walletConnectMode: 'local',
+    nostrRelays: ['ws://127.0.0.1:4444/relay'],
     chainId: '0x1',
     caipChainId: 'eip155:1',
     authority: 'app.wei',
     walletAuthority: 'wallet.gwei',
     ercxEnvelope: 'nip59',
     ercxRetention: 0,
+    ercxConnectTimeoutMs: 120_000,
+    ercxRequestTimeoutMs: 120_000,
     ercxIdleTimeoutMs: 0,
   });
-  expect(DEMO_PERMISSIONS).toContain('sign_event:1');
+  expect(DEMO_PERMISSIONS).toEqual(DEMO_EVM_METHODS);
   expect(DEMO_EVM_METHODS).toContain('eth_sendTransaction');
-});
-
-test('demo config selects authenticated hosted IRN explicitly', () => {
-  const config = createDemoConfig({ VITE_WC_PROJECT_ID: 'project_12345678' });
-  expect(config.walletConnectMode).toBe('irn');
-  expect(config.walletConnectRelayUrl).toBe('wss://relay.walletconnect.org/');
-  expect(config.walletConnectProjectId).toBe('project_12345678');
-  expect(() => createDemoConfig({
-    VITE_WC_PROJECT_ID: 'project_12345678',
-    VITE_WC_RELAY_URL: 'ws://relay.example',
-  })).toThrow('wss://');
 });
 
 test('demo config rejects unsafe endpoints and malformed chain/application values', () => {
   expect(() => createDemoConfig({ VITE_NOSTR_RELAY_URL: 'https://relay.example' })).toThrow('ws://');
   expect(() => createDemoConfig({ VITE_NOSTR_RELAY_URL: 'ws://user:pass@localhost' })).toThrow('credential-free');
-  expect(() => createDemoConfig({ VITE_WC_RELAY_URL: 'ws://localhost:4445?token=secret' }))
-    .toThrow('credential-free');
   expect(() => createDemoConfig({ VITE_CHAIN_ID: '0x01' })).toThrow('chain ID');
   expect(() => createDemoConfig({ VITE_DEMO_CONTRACT: '0x1234' })).toThrow('contract');
   expect(() => createDemoConfig({ VITE_DEMO_AUTHORITY: 'app.eth' })).toThrow('.wei or .gwei');
@@ -46,6 +34,12 @@ test('demo config rejects unsafe endpoints and malformed chain/application value
   expect(() => createDemoConfig({ VITE_ERCX_RETENTION: 'forever' })).toThrow('seconds');
   expect(() => createDemoConfig({ VITE_ERCX_RETENTION: '301' })).toThrow('0..300');
   expect(() => createDemoConfig({ VITE_ERCX_IDLE_TIMEOUT_MS: '-1' })).toThrow('milliseconds');
+  expect(() => createDemoConfig({ VITE_ERCX_CONNECT_TIMEOUT_MS: '999' })).toThrow('1000..600000');
+  expect(() => createDemoConfig({ VITE_ERCX_REQUEST_TIMEOUT_MS: '600001' })).toThrow('1000..600000');
+  expect(() => createDemoConfig({ VITE_NOSTR_RELAYS: 'wss://relay.example,wss://relay.example' }))
+    .toThrow('distinct');
+  expect(() => createDemoConfig({ VITE_NOSTR_RELAYS: 'wss://relay.example,' })).toThrow('1..8');
+  expect(() => createDemoConfig({ VITE_NOSTR_RELAYS: 'https://relay.example' })).toThrow('ws://');
   expect(() => createDemoConfig({
     VITE_ERCX_ENVELOPE: 'nip44', VITE_ERCX_RETENTION: '300',
   })).toThrow('requires retention=0');
@@ -77,4 +71,15 @@ test('demo config exposes ENSv2 naming context without resolving it', () => {
   expect(config.authority).toBe('app.wei');
   expect(config.walletAuthority).toBe('wallet.gwei');
   expect(config.ercxEnvelope).toBe('nip44');
+});
+
+test('production demo config defaults to public relays with overrides', () => {
+  const production = createDemoConfig({ PROD: true });
+  expect(production.nostrRelays).toEqual([...PUBLIC_DEMO_RELAYS]);
+  expect(production.nostrRelayUrl).toBe(PUBLIC_DEMO_RELAYS[0]!);
+  expect(createDemoConfig({ PROD: true, VITE_USE_LOCAL_RELAY: '1' }).nostrRelays)
+    .toEqual(['ws://127.0.0.1:4444/relay']);
+  expect(createDemoConfig({
+    VITE_NOSTR_RELAYS: 'wss://relay.example,ws://127.0.0.1:4444/relay',
+  }).nostrRelays).toEqual(['wss://relay.example/', 'ws://127.0.0.1:4444/relay']);
 });

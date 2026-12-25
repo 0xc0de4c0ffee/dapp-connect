@@ -68,6 +68,8 @@ export function parseConnectionPointer(uri: string): ConnectionPointer {
   }
   if (!HEX_32.test(url.hostname) ||
       !['bunker:', 'nostrconnect:'].includes(url.protocol) ||
+      url.username || url.password || url.hash ||
+      (url.pathname !== '' && url.pathname !== '/') ||
       (url.protocol === 'bunker:' && !BUNKER_REGEX.test(uri))) {
     throw new Error('Connection URI is invalid');
   }
@@ -96,4 +98,34 @@ export function parseConnectionPointer(uri: string): ConnectionPointer {
     permissions: permissionList(single(url, 'perms') ?? undefined),
     ...(meta ? { metadata: meta } : {}),
   };
+}
+
+/** Validate a programmatically supplied pointer before applying it. */
+export function normalizeConnectionPointer(pointer: ConnectionPointer): ConnectionPointer {
+  if (!pointer || typeof pointer !== 'object') throw new Error('Connection pointer is invalid');
+  const relays = relayList(pointer.relays);
+  if (pointer.kind === 'bunker') {
+    if (pointer.scheme !== 'bunker' || !HEX_32.test(pointer.remoteSignerPubkey)) {
+      throw new Error('Connection pointer is invalid');
+    }
+    const secret = parseSecret(pointer.secret, false);
+    return {
+      kind: 'bunker', scheme: 'bunker', remoteSignerPubkey: pointer.remoteSignerPubkey, relays,
+      ...(secret ? { secret } : {}),
+    };
+  }
+  if (pointer.kind === 'nostrconnect') {
+    if (pointer.scheme !== 'nostrconnect' || !HEX_32.test(pointer.clientPubkey)) {
+      throw new Error('Connection pointer is invalid');
+    }
+    const secret = parseSecret(pointer.secret, true)!;
+    const permissions = permissionList(pointer.permissions);
+    const metadata = parseMetadata(pointer.metadata);
+    return {
+      kind: 'nostrconnect', scheme: 'nostrconnect', clientPubkey: pointer.clientPubkey,
+      relays, secret, permissions,
+      ...(metadata ? { metadata } : {}),
+    };
+  }
+  throw new Error('Connection pointer is invalid');
 }

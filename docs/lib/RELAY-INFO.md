@@ -24,7 +24,8 @@ be re-exported as shared protocol state.
 ## 3. Rules
 
 - Invalid documents, limitations, or `supported_nips` arrays MUST throw.
-- Protocol modules merge advertised limits; missing fields impose no limit.
+- Core ERC-X merges advertised limits onto local defaults; NIP-46 treats
+  unadvertised relays as imposing no client-side limit.
 - Relay metadata is policy input, never authorization.
 
 ## 4. References

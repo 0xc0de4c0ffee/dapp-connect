@@ -44,4 +44,36 @@ describe('SDK dapp catalog', () => {
     const catalog = await loadCatalog('https://catalog.example/dapps.json', fetcher);
     expect(catalog.dapps[0]?.id).toBe('example');
   });
+
+  test('rejects a catalog without a readable body before buffering', async () => {
+    let buffered = 0;
+    const noBody = (async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: null,
+      arrayBuffer: async () => { buffered++; return new ArrayBuffer(10); },
+    })) as unknown as typeof fetch;
+    await expect(loadCatalog('https://catalog.example/dapps.json', noBody))
+      .rejects.toThrow('body is missing');
+    expect(buffered).toBe(0);
+  });
+
+  test('rejects catalogs by declared or streamed size before parsing', async () => {
+    const declared = (async () => new Response('{}', {
+      headers: { 'content-length': String(1_048_577) },
+    })) as unknown as typeof fetch;
+    await expect(loadCatalog('https://catalog.example/dapps.json', declared))
+      .rejects.toThrow('too large');
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1_048_577));
+        controller.close();
+      },
+    });
+    const streamed = (async () => new Response(stream)) as unknown as typeof fetch;
+    await expect(loadCatalog('https://catalog.example/dapps.json', streamed))
+      .rejects.toThrow('too large');
+  });
 });

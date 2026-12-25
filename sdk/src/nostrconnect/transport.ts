@@ -80,6 +80,7 @@ export class NostrConnection implements ConnectionChannel {
   maxJsonBytes: number;
   readonly #scope: RelayScope;
   readonly #pendingReady = new Set<Promise<void>>();
+  readonly #subscriptions = new Set<() => void>();
   readonly #relayCleanup = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #diagnostics = new Map<string, RelayDiagnostic>();
   readonly #debug: DebugHandler | undefined;
@@ -202,6 +203,8 @@ export class NostrConnection implements ConnectionChannel {
     }
     for (const relay of this.#scope.retained()) {
       if (this.relays.includes(relay)) continue;
+      const previous = this.#relayCleanup.get(relay);
+      if (previous !== undefined) clearTimeout(previous);
       const timer = setTimeout(() => {
         this.#relayCleanup.delete(relay);
         if (!this.relays.includes(relay)) this.#release(relay);
@@ -320,10 +323,17 @@ export class NostrConnection implements ConnectionChannel {
         } catch { /* Ignore invalid ciphertext. */ }
       },
     });
-    return () => { done(); subscription.close(); };
+    const unsubscribe = () => {
+      if (!this.#subscriptions.delete(unsubscribe)) return;
+      done();
+      subscription.close();
+    };
+    this.#subscriptions.add(unsubscribe);
+    return unsubscribe;
   }
 
   close(): void {
+    for (const unsubscribe of this.#subscriptions) unsubscribe();
     for (const timer of this.#relayCleanup.values()) clearTimeout(timer);
     this.#relayCleanup.clear();
     this.#scope.close();

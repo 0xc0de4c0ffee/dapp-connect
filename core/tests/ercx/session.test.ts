@@ -2,8 +2,9 @@ import { expect, test } from 'bun:test';
 import { generateSecretKey, getPublicKey } from 'nostr-tools';
 import type { ConnectionChannel } from 'dapp-connect/shared';
 import {
-  ERC_X_MAX_PADDING_BYTES, ErcXSession, createErcXConnectorUri, encodeBase64Url,
+  MAX_PADDING_BYTES, Session, createConnectorUri, encodeBase64Url,
 } from 'dapp-connect/ercx';
+import type { PreparedEvent, ReceiveMetadata } from '../../src/transport/channel.ts';
 
 class Channel implements ConnectionChannel {
   publicKey: string;
@@ -36,6 +37,21 @@ class Channel implements ConnectionChannel {
     return this.subscribe(handler);
   }
   setRelays(relays: string[]): void { this.relays = relays; }
+  async ready(): Promise<void> {}
+  async canSend(): Promise<boolean> { return true; }
+  async prepareEvent(): Promise<PreparedEvent> { return { id: '00'.repeat(32) }; }
+  async publishPrepared(): Promise<void> {}
+  subscribeWithMetadata(handler: (sender: string, payload: string, metadata: ReceiveMetadata) => void): () => void {
+    return this.subscribe((sender, payload) =>
+      handler(sender, payload, { eventId: '00'.repeat(32), outerPubkey: sender }));
+  }
+  subscribeOnWithMetadata(
+    relays: string[],
+    handler: (sender: string, payload: string, metadata: ReceiveMetadata) => void,
+  ): () => void {
+    this.relays = relays;
+    return this.subscribeWithMetadata(handler);
+  }
   createRotation(): { publicKey: string; apply(): void } {
     const secret = generateSecretKey();
     const publicKey = getPublicKey(secret);
@@ -54,6 +70,17 @@ function pair(relayA = 'wss://a.example', relayB = 'wss://b.example') {
   return { a, b };
 }
 
+test('every profile requires a chunk-capable channel', () => {
+  const { a } = pair();
+  const channel = Object.assign(Object.create(a) as Channel, { prepareEvent: undefined });
+  const options = { channel, publicKey: a.publicKey, role: 'dapp', relays: a.relays };
+  expect(() => new Session({ ...options, profile: 'dapp' }))
+    .toThrow('chunk-capable channel');
+  expect(() => new Session({ ...options, profile: 'whisper' }))
+    .toThrow('chunk-capable channel');
+  expect(() => new Session(options)).toThrow('chunk-capable channel');
+});
+
 test('first connect uses the invite envelope before subscription and send', async () => {
   for (const [envelope, retention] of [['nip44', 0], ['nip59', 60]] as const) {
     const { a, b } = pair();
@@ -64,14 +91,14 @@ test('first connect uses the invite envelope before subscription and send', asyn
         },
       });
     }
-    const inviter = new ErcXSession({
+    const inviter = new Session({
       channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
       envelope, retention,
     });
-    const consumer = new ErcXSession({
+    const consumer = new Session({
       channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays,
     });
-    const invite = await inviter.createInvite({ scheme: 'web3', authority: 'app.eth' });
+    const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
     const connecting = consumer.accept(invite);
     await connecting;
     expect(a.steps.slice(0, 2)).toEqual([`envelope:${envelope}:${retention}`, 'subscribe']);
@@ -83,39 +110,39 @@ test('first connect uses the invite envelope before subscription and send', asyn
   }
 });
 
-test('rejects invalid ERC-X timeout bounds', async () => {
+test('rejects invalid timeout bounds', async () => {
   const { a } = pair();
   const base = {
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
   };
-  expect(() => new ErcXSession({ ...base, connectTimeoutMs: 0 }))
+  expect(() => new Session({ ...base, connectTimeoutMs: 0 }))
     .toThrow('connect timeout');
-  expect(() => new ErcXSession({ ...base, connectTimeoutMs: 1.5 }))
+  expect(() => new Session({ ...base, connectTimeoutMs: 1.5 }))
     .toThrow('connect timeout');
-  expect(() => new ErcXSession({ ...base, requestTimeoutMs: -1 }))
+  expect(() => new Session({ ...base, requestTimeoutMs: -1 }))
     .toThrow('request timeout');
-  expect(() => new ErcXSession({ ...base, requestTimeoutMs: Number.NaN }))
+  expect(() => new Session({ ...base, requestTimeoutMs: Number.NaN }))
     .toThrow('request timeout');
-  const session = new ErcXSession(base);
+  const session = new Session(base);
   await expect(session.waitForSession(0)).rejects.toThrow('session timeout');
 });
 
 async function connected() {
   const { a, b } = pair();
-  const initiator = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const initiator = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const responder = new ErcXSession({
-    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'web3',
+  const responder = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
   return { a, b, initiator, responder };
 }
 
-test('ERC-X session connects through the relay intersection', async () => {
+test('session connects through the relay intersection', async () => {
   const { initiator, responder } = await connected();
   expect(initiator.state.status).toBe('active');
   expect(responder.state.status).toBe('active');
@@ -127,22 +154,24 @@ test('ERC-X session connects through the relay intersection', async () => {
   await responder.close();
 });
 
-test('ERC-X rejects NIP-46 payloads on the shared direct kind', async () => {
+test('rejects NIP-46 payloads on the shared direct kind', async () => {
   const { a, b, initiator, responder } = await connected();
   await responder.close();
-  // A standard NIP-46 request uses a string id; ERC-X requires a safe integer.
+  // A standard NIP-46 request uses a string id; requires a safe integer.
   a.handler?.(b.publicKey, JSON.stringify({ id: 'nip46-1', method: 'connect', params: [] }));
   await Bun.sleep(0);
   expect(initiator.state.status).toBe('closed');
   await initiator.close();
 });
 
-test('ERC-X selection is directional and application requests stay correlated', async () => {
+test('selection is directional and application requests stay correlated', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => '0x1');
   responder.handle('eth_blockNumber', () => '0x10');
   const selected = await initiator.select(['eth_chainId', 'eth_blockNumber', 'session_batch']);
-  expect(selected).toEqual(['eth_blockNumber', 'eth_chainId', 'session_batch']);
+  expect(selected).toEqual([
+    'eth_blockNumber', 'eth_chainId', 'session_batch', 'session_chunk', 'session_chunk_ready',
+  ]);
   await expect(initiator.request('eth_accounts')).rejects.toThrow('not selected');
   expect(await initiator.request('eth_chainId')).toBe('0x1');
 
@@ -159,7 +188,7 @@ test('ERC-X selection is directional and application requests stay correlated', 
   await responder.close();
 });
 
-test('ERC-X batch rejects control, wallet batch, and state-changing items', async () => {
+test('batch rejects control, wallet batch, and state-changing items', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => '0x1');
   responder.handle('wallet_sendCalls', () => ({ id: '0x1' }));
@@ -177,15 +206,15 @@ test('ERC-X batch rejects control, wallet batch, and state-changing items', asyn
   await responder.close();
 });
 
-test('ERC-X ignores responses from an unbound sender', async () => {
+test('ignores responses from an unbound sender', async () => {
   const { a, b } = pair();
-  const initiator = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const initiator = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const responder = new ErcXSession({
-    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'web3',
+  const responder = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
@@ -203,15 +232,15 @@ test('ERC-X ignores responses from an unbound sender', async () => {
   await responder.close();
 });
 
-test('ERC-X closes on malformed envelope from the bound peer', async () => {
+test('closes on malformed envelope from the bound peer', async () => {
   const { a, b } = pair();
-  const initiator = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const initiator = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const responder = new ErcXSession({
-    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'web3',
+  const responder = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
@@ -221,7 +250,7 @@ test('ERC-X closes on malformed envelope from the bound peer', async () => {
   void responder.close();
 });
 
-test('ERC-X reconnect rotates the transport key and preserves selection', async () => {
+test('reconnect rotates the transport key and preserves selection', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => '0x1');
   await initiator.select(['eth_chainId', 'session_reconnect']);
@@ -229,26 +258,28 @@ test('ERC-X reconnect rotates the transport key and preserves selection', async 
   const state = await initiator.reconnect();
   expect(state.status).toBe('active');
   expect(state.localPubkey).not.toBe(oldKey);
-  expect(initiator.selectedOutbound).toEqual(['eth_chainId', 'session_reconnect']);
+  expect(initiator.selectedOutbound).toEqual([
+    'eth_chainId', 'session_chunk', 'session_chunk_ready', 'session_reconnect',
+  ]);
   expect(await initiator.request('eth_chainId')).toBe('0x1');
   await initiator.close();
   await responder.close();
 });
 
-test('ERC-X reconnect can move the session to a different relay set', async () => {
+test('reconnect can move the session to a different relay set', async () => {
   const relays = ['wss://a.example', 'wss://b.example'];
   const a = new Channel(generateSecretKey(), relays);
   const b = new Channel(generateSecretKey(), relays);
   a.peer = b;
   b.peer = a;
-  const initiator = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const initiator = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const responder = new ErcXSession({
-    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'web3',
+  const responder = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
   responder.handle('eth_chainId', () => '0x1');
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
@@ -278,16 +309,16 @@ test('simultaneous reconnects converge without closing the session', async () =>
   await responder.close();
 });
 
-test('ERC-X closes an idle active session after the configured timeout', async () => {
+test('closes an idle active session after the configured timeout', async () => {
   const { a, b } = pair();
-  const initiator = new ErcXSession({
+  const initiator = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     idleTimeoutMs: 30,
   });
-  const responder = new ErcXSession({
+  const responder = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays,
   });
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
@@ -296,33 +327,33 @@ test('ERC-X closes an idle active session after the configured timeout', async (
   await responder.close();
 });
 
-test('ERC-X session profile must match the URI scheme', async () => {
+test('session profile must match the URI scheme', async () => {
   const { a, b } = pair();
-  const web3 = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const dapp = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  await expect(web3.createInvite({ scheme: 'whisper', authority: 'app.eth' }))
+  await expect(dapp.createInvite({ scheme: 'whisper', authority: 'app.eth' }))
     .rejects.toThrow('scheme');
 
-  const whisper = new ErcXSession({
+  const whisper = new Session({
     channel: b, publicKey: b.publicKey, role: 'dapp', relays: b.relays, profile: 'whisper',
   });
   const invite = await whisper.createInvite({ scheme: 'whisper', authority: 'app.eth' });
-  await expect(web3.accept(invite)).rejects.toThrow('scheme');
+  await expect(dapp.accept(invite)).rejects.toThrow('scheme');
   await whisper.close();
-  await web3.close();
+  await dapp.close();
 });
 
-test('dapp invites pair under their own profile without reinterpreting legacy web3', async () => {
+test('dapp invites pair under their own profile', async () => {
   const { a, b } = pair();
   for (const channel of [a, b]) {
     Object.assign(channel, { setEnvelope() {} });
   }
-  const inviter = new ErcXSession({
+  const inviter = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     profile: 'dapp', envelope: 'nip44',
   });
-  const consumer = new ErcXSession({
+  const consumer = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays,
     profile: 'dapp',
   });
@@ -337,36 +368,67 @@ test('dapp invites pair under their own profile without reinterpreting legacy we
   expect(consumer.state.envelope).toBe('nip44');
   await inviter.close();
   await consumer.close();
-
-  const { a: old } = pair();
-  const legacy = new ErcXSession({
-    channel: old, publicKey: old.publicKey, role: 'dapp', relays: old.relays,
-  });
-  await expect(legacy.accept(invite)).rejects.toThrow('scheme');
-  await legacy.close();
 });
 
-test('dapp pairing does not activate without the invite-envelope ping reply', async () => {
+test('draft selection rejects a peer response omitting required chunk controls', async () => {
   const { a, b } = pair();
-  const inviter = new ErcXSession({
+  const inviter = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
+  });
+  const consumer = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
+  });
+  const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
+  const accepting = consumer.accept(invite);
+  await inviter.waitForSession();
+  await accepting;
+  const send = b.send.bind(b);
+  b.send = async (recipient, payload) => {
+    const response = JSON.parse(payload) as { result?: { methods?: string[] } };
+    if (response.result?.methods?.includes('session_chunk')) {
+      response.result.methods = [];
+      payload = JSON.stringify(response);
+    }
+    await send(recipient, payload);
+  };
+  await expect(inviter.select([])).rejects.toThrow('missing chunk controls');
+  expect(inviter.selectedOutbound).toEqual([]);
+  await inviter.close();
+  await consumer.close();
+});
+
+test('dapp pairing does not activate without the confirmation reply', async () => {
+  const { a, b } = pair();
+  const inviter = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     profile: 'dapp', connectTimeoutMs: 100,
   });
-  const consumer = new ErcXSession({
+  const consumer = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays,
     profile: 'dapp', connectTimeoutMs: 100,
   });
   const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const originalSend = b.send.bind(b);
   b.send = async (recipient, payload) => {
-    if ((JSON.parse(payload) as { method?: string }).method === 'session_ping') return;
+    if ((JSON.parse(payload) as { method?: string }).method === 'session_capabilities') {
+      return;
+    }
     await originalSend(recipient, payload);
   };
   const waiting = inviter.waitForSession(150);
-  const waitFailure = expect(waiting).rejects.toThrow(/connect failed|timed out/);
+  // accept() must run while the invitation is still live, and both rejections
+  // need handlers attached synchronously: an expect().rejects chain suspends
+  // the test until its promise settles, and a rejection observed while no
+  // handler is attached is reported as unhandled.
   const accepting = consumer.accept(invite);
-  await expect(accepting).rejects.toThrow('timed out');
-  await waitFailure;
+  const acceptFailure = accepting.catch((error: unknown) => error);
+  const waitFailure = waiting.catch((error: unknown) => error);
+  const acceptedError = await acceptFailure;
+  const waitedError = await waitFailure;
+  expect(acceptedError).toBeInstanceOf(Error);
+  expect((acceptedError as Error).message).toContain('timed out');
+  expect(waitedError).toBeInstanceOf(Error);
+  expect((waitedError as Error).message).toMatch(/connect failed|timed out/);
   expect(inviter.state.status).toBe('idle');
   expect(consumer.state.status).toBe('idle');
   await inviter.close();
@@ -375,17 +437,17 @@ test('dapp pairing does not activate without the invite-envelope ping reply', as
 
 test('unconfirmed draft invitation expires without a waitForSession caller', async () => {
   const { a, b } = pair();
-  const inviter = new ErcXSession({
+  const inviter = new Session({
     channel: a, publicKey: a.publicKey, role: 'signer', relays: a.relays,
     profile: 'whisper', connectTimeoutMs: 60,
   });
-  const consumer = new ErcXSession({
+  const consumer = new Session({
     channel: b, publicKey: b.publicKey, role: 'dapp', relays: b.relays,
     profile: 'whisper', connectTimeoutMs: 60,
   });
   const send = b.send.bind(b);
   b.send = async (recipient, payload) => {
-    if ((JSON.parse(payload) as { method?: string }).method !== 'session_ping') {
+    if ((JSON.parse(payload) as { method?: string }).method !== 'session_capabilities') {
       await send(recipient, payload);
     }
   };
@@ -402,11 +464,11 @@ test('unconfirmed draft invitation expires without a waitForSession caller', asy
 
 test('wallet-created whisper invitation admits peer-defined RPC in both directions', async () => {
   const { a, b } = pair();
-  const wallet = new ErcXSession({
+  const wallet = new Session({
     channel: a, publicKey: a.publicKey, role: 'signer', relays: a.relays,
     profile: 'whisper',
   });
-  const dapp = new ErcXSession({
+  const dapp = new Session({
     channel: b, publicKey: b.publicKey, role: 'dapp', relays: b.relays,
     profile: 'whisper',
   });
@@ -427,31 +489,33 @@ test('wallet-created whisper invitation admits peer-defined RPC in both directio
 
 test('early confirmation waits for connect reply publication', async () => {
   const { a, b } = pair();
-  const inviter = new ErcXSession({
+  const inviter = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const consumer = new ErcXSession({
+  const consumer = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
   let releasePublish!: () => void;
   const publishAck = new Promise<void>((resolve) => { releasePublish = resolve; });
-  let pingSent!: () => void;
-  const earlyPing = new Promise<void>((resolve) => { pingSent = resolve; });
+  let confirmSent!: () => void;
+  const earlyConfirm = new Promise<void>((resolve) => { confirmSent = resolve; });
   const sendAccept = a.send.bind(a);
   a.send = async (recipient, payload) => {
     await sendAccept(recipient, payload);
     if (!Object.hasOwn(JSON.parse(payload), 'method')) await publishAck;
   };
-  const sendPing = b.send.bind(b);
+  const sendConfirm = b.send.bind(b);
   b.send = async (recipient, payload) => {
-    if ((JSON.parse(payload) as { method?: string }).method === 'session_ping') pingSent();
-    await sendPing(recipient, payload);
+    if ((JSON.parse(payload) as { method?: string }).method === 'session_capabilities') {
+      confirmSent();
+    }
+    await sendConfirm(recipient, payload);
   };
   const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = consumer.accept(invite);
   const active = inviter.waitForSession();
   try {
-    await earlyPing;
+    await earlyConfirm;
     expect(inviter.state.status).toBe('connecting');
     releasePublish();
     await accepting;
@@ -466,10 +530,10 @@ test('early confirmation waits for connect reply publication', async () => {
 
 test('one pairing waiter timing out does not cancel another waiter', async () => {
   const { a, b } = pair();
-  const inviter = new ErcXSession({
+  const inviter = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const consumer = new ErcXSession({
+  const consumer = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
   let release!: () => void;
@@ -496,11 +560,11 @@ test('one pairing waiter timing out does not cancel another waiter', async () =>
   }
 });
 
-test('dapp pairing rejects an Accept relay outside the invitation before ping', async () => {  const { a, b } = pair();
-  const inviter = new ErcXSession({
+test('dapp pairing rejects an Accept relay outside the invitation before confirmation', async () => {  const { a, b } = pair();
+  const inviter = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const consumer = new ErcXSession({
+  const consumer = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
   const originalSend = a.send.bind(a);
@@ -512,46 +576,131 @@ test('dapp pairing rejects an Accept relay outside the invitation before ping', 
   const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   await expect(consumer.accept(invite)).rejects.toThrow('outside the invitation');
   expect(b.sent.some((payload) =>
-    (JSON.parse(payload) as { method?: string }).method === 'session_ping')).toBe(false);
+    (JSON.parse(payload) as { method?: string }).method === 'session_capabilities')).toBe(false);
   expect(consumer.state.status).toBe('idle');
   await inviter.close();
   await consumer.close();
 });
 
-test('ERC-X rotates the transport key after a failed attempt', async () => {
+test('dapp pairing advertises methods without selecting and freezes the Accept snapshot', async () => {
+  const { a, b } = pair();
+  const inviter = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
+  });
+  const consumer = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
+  });
+  inviter.handle('inviter_method', () => 'inviter');
+  consumer.handle('consumer_method', () => 'consumer');
+  const sendConfirm = b.send.bind(b);
+  b.send = async (recipient, payload) => {
+    // Registered after the Accept snapshot: the confirmation must not see it.
+    if ((JSON.parse(payload) as { method?: string }).method === 'session_capabilities') {
+      inviter.handle('late_method', () => 'late');
+    }
+    await sendConfirm(recipient, payload);
+  };
+  const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
+  const accepting = consumer.accept(invite);
+  await inviter.waitForSession();
+  await accepting;
+  const connect = JSON.parse(b.sent[0]!) as { params: { methods: string[] } };
+  expect(connect.params.methods).toContain('consumer_method');
+  const replies = a.sent
+    .map((payload) => JSON.parse(payload) as { result?: { methods?: string[] } })
+    .filter((payload) => payload.result?.methods !== undefined);
+  const [accepted, confirmed] = replies.map((reply) => reply.result!.methods!);
+  expect(accepted).toContain('inviter_method');
+  expect(confirmed).toEqual(accepted);
+  expect(confirmed).not.toContain('late_method');
+  // Advertisement is not selection: nothing is callable until session_select.
+  expect(inviter.selectedInbound).toEqual([]);
+  expect(consumer.selectedOutbound).toEqual([]);
+  // After activation, capabilities report the dynamic list and ping still works.
+  expect(await consumer.remoteCapabilities()).toContain('late_method');
+  await consumer.ping();
+  await inviter.close();
+  await consumer.close();
+});
+
+test('dapp pairing fails when the confirmation does not echo the Accept methods', async () => {
+  const { a, b } = pair();
+  const inviter = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
+  });
+  const consumer = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
+  });
+  let replies = 0;
+  const send = a.send.bind(a);
+  a.send = async (recipient, payload) => {
+    const response = JSON.parse(payload) as { result?: { methods?: string[] } };
+    if (response.result?.methods !== undefined && ++replies === 2) {
+      response.result.methods = ['eth_chainId'];
+    }
+    await send(recipient, JSON.stringify(response));
+  };
+  const invite = await inviter.createInvite({ scheme: 'dapp', authority: 'app.eth' });
+  const active = inviter.waitForSession(1_000);
+  await expect(consumer.accept(invite)).rejects.toThrow('confirmation failed');
+  expect(consumer.state.status).toBe('idle');
+  // The inviter activated on publication of its reply even though the
+  // consumer rejected the rewritten copy it received.
+  expect((await active).status).toBe('active');
+  void inviter.close();
+  await consumer.close();
+});
+
+test('dapp refuses handler registration beyond the advertised method bound', () => {
   const { a } = pair();
-  const session = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const session = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
+    profile: 'dapp', optionalControls: [],
+  });
+  for (let index = 0; index < 62; index++) {
+    session.handle(`m${index.toString().padStart(2, '0')}`, () => true);
+  }
+  expect(session.capabilities()).toHaveLength(64);
+  expect(() => session.handle('m62', () => true)).toThrow('method limit');
+  expect(session.capabilities()).toHaveLength(64);
+  // Replacing an existing handler does not count toward the bound.
+  expect(() => session.handle('m00', () => false)).not.toThrow();
+});
+
+test('rotates the transport key after a failed attempt', async () => {
+  const { a } = pair();
+  const session = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
   const key = session.publicKey;
   await expect(session.createInvite({
-    scheme: 'web3', authority: 'app.eth', envelope: 'nip44',
+    scheme: 'dapp', authority: 'app.eth', envelope: 'nip44',
   })).rejects.toThrow('not supported');
   expect(session.publicKey).not.toBe(key);
   expect(session.state.localPubkey).toBe(session.publicKey);
 });
 
-test('ERC-X validates application origins at the session boundary', () => {
+test('validates application origins at the session boundary', () => {
   const { a } = pair();
-  expect(() => new ErcXSession({
+  expect(() => new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     origin: 'http://app.example',
   })).toThrow('origin');
-  expect(() => new ErcXSession({
+  expect(() => new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     origin: 'https://app.example/path',
   })).toThrow('origin');
 });
 
-test('ERC-X createInvite derives the connection chain from the authority suffix', async () => {
+test('createInvite derives the connection chain from the authority suffix', async () => {
   const { a, b } = pair();
-  const initiator = new ErcXSession({
-    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'web3',
+  const initiator = new Session({
+    channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays, profile: 'dapp',
   });
-  const responder = new ErcXSession({
-    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'web3',
+  const responder = new Session({
+    channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays, profile: 'dapp',
   });
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth:137' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth:137' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
@@ -561,30 +710,30 @@ test('ERC-X createInvite derives the connection chain from the authority suffix'
   await responder.close();
 });
 
-test('ERC-X padding byte count stays within the encoded field limit', () => {
+test('padding byte count stays within the encoded field limit', () => {
   const { a } = pair();
-  expect(encodeBase64Url(new Uint8Array(ERC_X_MAX_PADDING_BYTES))).toHaveLength(4_096);
-  expect(() => new ErcXSession({
+  expect(encodeBase64Url(new Uint8Array(MAX_PADDING_BYTES))).toHaveLength(4_096);
+  expect(() => new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     paddingBytes: 3_072,
   })).not.toThrow();
-  expect(() => new ErcXSession({
+  expect(() => new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
     paddingBytes: 3_073,
   })).toThrow('padding');
 });
 
-test('ERC-X optional padding is ignored but present on the wire', async () => {
+test('optional padding is ignored but present on the wire', async () => {
   const { a, b } = pair();
-  const initiator = new ErcXSession({
+  const initiator = new Session({
     channel: a, publicKey: a.publicKey, role: 'dapp', relays: a.relays,
-    profile: 'web3', paddingBytes: 16,
+    profile: 'dapp', paddingBytes: 16,
   });
-  const responder = new ErcXSession({
+  const responder = new Session({
     channel: b, publicKey: b.publicKey, role: 'wallet', relays: b.relays,
-    profile: 'web3', paddingBytes: 16,
+    profile: 'dapp', paddingBytes: 16,
   });
-  const invite = await initiator.createInvite({ scheme: 'web3', authority: 'app.eth' });
+  const invite = await initiator.createInvite({ scheme: 'dapp', authority: 'app.eth' });
   const accepting = responder.accept(invite);
   await initiator.waitForSession();
   await accepting;
@@ -600,37 +749,41 @@ test('ERC-X optional padding is ignored but present on the wire', async () => {
   await responder.close();
 });
 
-test('ERC-X requests are symmetric in both directions', async () => {
+test('requests are symmetric in both directions', async () => {
   const { initiator, responder } = await connected();
   initiator.handle('eth_chainId', () => '0x1');
   responder.handle('eth_chainId', () => '0x89');
-  expect(await initiator.select(['eth_chainId'])).toEqual(['eth_chainId']);
-  expect(await responder.select(['eth_chainId'])).toEqual(['eth_chainId']);
+  expect(await initiator.select(['eth_chainId'])).toEqual([
+    'eth_chainId', 'session_chunk', 'session_chunk_ready',
+  ]);
+  expect(await responder.select(['eth_chainId'])).toEqual([
+    'eth_chainId', 'session_chunk', 'session_chunk_ready',
+  ]);
   expect(await initiator.request('eth_chainId')).toBe('0x89');
   expect(await responder.request('eth_chainId')).toBe('0x1');
   await initiator.close();
   await responder.close();
 });
 
-test('ERC-X supports an empty provider set and a signing-only peer', async () => {
+test('supports an empty provider set and a signing-only peer', async () => {
   const { initiator, responder } = await connected();
-  expect(await initiator.select([])).toEqual([]);
+  expect(await initiator.select([])).toEqual(['session_chunk', 'session_chunk_ready']);
   await expect(initiator.request('eth_call')).rejects.toThrow('not selected');
 
   responder.handle('personal_sign', () => '0xsigned');
-  expect(await initiator.select(['personal_sign'])).toEqual(['personal_sign']);
+  expect(await initiator.select(['personal_sign'])).toEqual([
+    'personal_sign', 'session_chunk', 'session_chunk_ready',
+  ]);
   expect(await initiator.request('personal_sign', ['0x00', '0x00'])).toBe('0xsigned');
   await expect(initiator.request('eth_call', [])).rejects.toThrow('not selected');
   await initiator.close();
   await responder.close();
 });
 
-test('ERC-X unselected optional controls reply 4100 without closing the receiver', async () => {
+test('unselected optional controls reply 4100 without closing the receiver', async () => {
   const { a, b, initiator, responder } = await connected();
   a.handler?.(b.publicKey, JSON.stringify({
-    id: 9, method: 'session_payload_part', params: {
-      transfer: 'f'.repeat(64), index: 0, count: 1, sha256: 'f'.repeat(64), data: 'YQ',
-    },
+    id: 9, method: 'session_chunk', params: {},
   }));
   await Bun.sleep(5);
   expect(initiator.state.status).toBe('active');
@@ -641,17 +794,7 @@ test('ERC-X unselected optional controls reply 4100 without closing the receiver
   void responder.close();
 });
 
-test('ERC-X payload parts reassemble an oversized request after selection', async () => {
-  const { initiator, responder } = await connected();
-  responder.handle('eth_call', (params) => ({ echo: (params as unknown[])[0] }));
-  await initiator.select(['eth_call', 'session_payload_part', 'session_payload_commit']);
-  const big = `0x${'ab'.repeat(4_000)}`;
-  expect(await initiator.requestLarge('eth_call', [big])).toEqual({ echo: big });
-  await initiator.close();
-  await responder.close();
-});
-
-test('ERC-X rejects unselected methods and delivers provider events', async () => {
+test('rejects unselected methods and delivers provider events', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => '0x1');
   initiator.handle('eth_chainId', () => '0x1');
@@ -667,30 +810,30 @@ test('ERC-X rejects unselected methods and delivers provider events', async () =
   await responder.emit({ name: 'chainChanged', value: '0x2' });
   expect(event).toEqual({ name: 'chainChanged', value: '0x2' });
   await expect(responder.emit({
-    name: 'accountsChanged', value: ['not-an-address'],
+    name: 'accountsChanged', value: ['not-an-address'] as unknown as `0x${string}`[],
   })).rejects.toThrow('event is invalid');
 
   await initiator.close();
   await responder.close();
 });
 
-test('a handler returning undefined replies null and keeps the session active', async () => {
+test('a handler returning undefined returns an internal error', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => undefined);
   await initiator.select(['eth_chainId']);
-  expect(await initiator.request('eth_chainId')).toBeNull();
+  await expect(initiator.request('eth_chainId')).rejects.toMatchObject({ code: -32603 });
   expect(initiator.state.status).toBe('active');
   expect(responder.state.status).toBe('active');
   await initiator.close();
   await responder.close();
 });
 
-test('a handler returning undefined inside a batch replies null', async () => {
+test('a handler returning undefined inside a batch returns an item error', async () => {
   const { initiator, responder } = await connected();
   responder.handle('eth_chainId', () => undefined);
   await initiator.select(['eth_chainId', 'session_batch']);
-  expect(await initiator.batch([{ id: 1, method: 'eth_chainId' }]))
-    .toEqual([{ id: 1, result: null }]);
+  const results = await initiator.batch([{ id: 1, method: 'eth_chainId' }]);
+  expect(results[0]).toMatchObject({ id: 1, error: { code: -32603 } });
   expect(initiator.state.status).toBe('active');
   expect(responder.state.status).toBe('active');
   await initiator.close();
@@ -707,13 +850,24 @@ test('a non-serializable handler result returns an internal error', async () => 
   await responder.close();
 });
 
+test('a non-serializable batch result returns an item error', async () => {
+  const { initiator, responder } = await connected();
+  responder.handle('eth_chainId', () => ({ big: 1n }));
+  await initiator.select(['eth_chainId', 'session_batch']);
+  const results = await initiator.batch([{ id: 1, method: 'eth_chainId' }]);
+  expect(results[0]).toMatchObject({ id: 1, error: { code: -32603 } });
+  expect(initiator.state.status).toBe('active');
+  await initiator.close();
+  await responder.close();
+});
+
 test('session_event rejects extra nested members and a message without data', async () => {
   const { initiator, responder } = await connected();
   await responder.select(['session_event']);
   expect(() => responder.emit({ name: 'connect', value: { chainId: '0x1', extra: true } } as never))
-    .toThrow('ERC-X event is invalid');
+    .toThrow('event is invalid');
   expect(() => responder.emit({ name: 'message', value: { type: 't' } } as never))
-    .toThrow('ERC-X event is invalid');
+    .toThrow('event is invalid');
   expect(responder.state.status).toBe('active');
   await responder.close();
 });

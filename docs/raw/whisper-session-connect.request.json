@@ -1,0 +1,39 @@
+{
+  "type": "ercx-event",
+  "profile": "whisper",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 12,
+    "method": "session_connect",
+    "params": {
+      "version": "1",
+      "role": "wallet",
+      "secret": "8888888888888888888888888888888888888888888888888888888888888888",
+      "envelope": "nip44",
+      "retention": 0,
+      "relays": [
+        "wss://relay.example/"
+      ],
+      "methods": [
+        "app.echo"
+      ]
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "Ap1qjMDVBhyOpJdp123AU0TYBFdR06L1pt2QqUZYuKI/c4jxuqk9KTZNbvdskSe+v9PnfFREIMa+HR4SzL5yBdpJjYrZAjGOcSlJXxnhDvrlVFGuk+IG1YOhHBkf7WFEGpEf4+iXibhvMaR1B23ZHVSdPz15rvtFn5Und9nuQpLdVvepgcTjDQR5vjXszTtyS7paxpEH36qVnkUarVXpd/e5vRRCs+c6FNB7QjFKhYONyExiL1m4gCTvh5bK5To6/ijgEJCKLzMEx7pZvVoImTuzx7CctzXM0Qa/bbyJ/lNi3qStCL4WkGTjVvZJ8QHR8MyDpW7MpWZufeuH3icj+t8Tr1S4OFJM4yBMB4r8goUfxu1lr5cln1N6ad3H5tvOH9Hf6WEvVmWtmqMLCjIF3vu1j18eZYjJwqqBQlqFfC/Lfsc=",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "9f5943419812f6dd6624197cec4ae45c44dfe7aa0c73d71a6c4587dc148ec5e4",
+    "sig": "95c87e9ff4891dedf8c1e7bcf66f04cdfae928a502d94f8f0c89afdd2e90e689d50c2c5461779511e3ee37af001d3a9dfddb54e030df39bdb02c5ecd95e8644f"
+  }
+}

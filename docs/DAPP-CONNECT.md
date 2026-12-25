@@ -1,6 +1,6 @@
 ---
 title: "Pairwise Sessions over Nostr Relays"
-description: An encrypted bidirectional provider session between independent applications and wallets over Nostr relays.
+description: Connects Ethereum applications and wallets through pairwise relay sessions.
 author: contributors
 discussions-to: https://ethereum-magicians.org/
 status: Draft
@@ -12,171 +12,457 @@ requires: 155, 695, 747, 1193, 1474, 5792
 
 ## Abstract
 
-This ERC defines a bidirectional encrypted JSON-RPC session between independent peers over Nostr relays. An invitation fixes an envelope and relay candidates; a one-time secret and confirmation bind the peers. The `dapp` profile carries Ethereum provider requests and events. The `whisper` profile carries application-defined methods. A session grants neither account access nor request approval.
+This ERC defines how an application and wallet establish a pairwise,
+encrypted provider session over Nostr relays. An invitation identifies the
+recipient and candidate relays; both peers agree on a relay set and select
+methods independently. The same session carries large requests and responses;
+the `whisper` profile carries application-defined methods without a provider.
+Pairing grants no account access or signing approval.
 
 ## Motivation
 
-[EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) defines the provider interface, while [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) discovers providers in a page. Neither establishes a cross-device provider session between independent implementations. Such a session needs interoperable peer admission, directional method admission, and an account-approval boundary independent of transport selection.
+[EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) defines the provider
+interface, not how an application on another device reaches a wallet.
+Neither peer should have to accept the other's relay list or method
+permissions. This ERC defines their shared route and directional method
+admission while leaving account custody and approvals with the wallet.
 
 ## Specification
 
-The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" are interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) when they appear in all capitals.
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD",
+"SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" are
+interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119)
+and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174).
 
-Nostr events and filters use [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md); relay information uses [NIP-11](https://github.com/nostr-protocol/nips/blob/master/11.md); expiration uses [NIP-40](https://github.com/nostr-protocol/nips/blob/master/40.md); relay authentication uses [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md); encryption uses [NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md) v2; wrapping uses [NIP-59](https://github.com/nostr-protocol/nips/blob/master/59.md). Percent encoding follows [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986), and origins follow [RFC 6454](https://www.rfc-editor.org/rfc/rfc6454). Lengths are UTF-8 bytes unless stated otherwise; timestamps are Unix seconds.
+Lengths are UTF-8 bytes; timestamps are Unix seconds. `Hex64` is exactly 64
+lowercase hex digits and `Address` is a 20-byte `0x` address.
 
-- **transport key** — ephemeral signing key pair for a peer.
-- **secret** — one-time invitation admission value.
-- **peer** — either endpoint of a session.
-- **inviter** — peer issuing an invitation.
-- **consumer** — peer accepting an invitation.
-- **envelope** — invitation-fixed event shape.
-- **retention** — stored-wrap lifetime in seconds.
-- **relay intersection** — normalized relays shared by both peers.
-- **`Hex64`** — 64 lowercase hexadecimal characters without a prefix.
-- **`Address`** — 20-byte `0x`-prefixed Ethereum address.
+A *transport key* is an ephemeral pairwise public key, never an account key.
+A *closed* object rejects unknown members and mismatched fixed values. A
+*bound sender* is authenticated by the direct event or NIP-59 seal signature,
+not the gift-wrap signature. Relay URLs use WHATWG serialization with
+collapsed path slashes and no non-root trailing slash.
 
 ### Invitation
 
-An invitation has the form `dapp://<authority>[:<chain>][/]?<query>` or `whisper://<authority>[:<chain>][/]?<query>` with `connect=v1`. The scheme selects the profile, not a client/server role. The authority is a `Hex64` transport key, an `Address`, or a DNS or ENS name. Names are lowercase. The chain suffix is canonical decimal without leading zeroes and is omitted for chain `1`. Query pairs have no prescribed order.
+An invitation is `<scheme>://<authority>[:<chain>][/]?<query>`. `scheme` is
+`dapp` for an Ethereum provider or `whisper` for application-defined RPC.
+`authority` is a transport `Hex64` key, an `Address`, or a lowercase DNS/ENS
+name; `chain` is a positive canonical decimal ID, omitted for chain 1. The query
+MUST contain exactly one `connect`. Its value is `v1` or `v1:<cid>`, where
+`<cid>` is a canonical `b`-prefixed CIDv1 `dag-cbor` `sha2-256` envelope CID.
+The inline form is optional; an emitter MAY instead use `connect=v1` with
+`manifest=<cid>`. The two forms are equivalent and MUST NOT both appear.
 
-| Field | Invitation rule |
-|---|---|
-| `connect` | Required singleton, exactly `v1`. |
-| `role` | Required singleton label, 1..128 bytes. |
-| `secret` | Required singleton `Hex64`. |
-| `relays` | Required repeated field, 1..8 normalized distinct relay URLs. |
-| `pubkey` | Required `Hex64` unless authority is a transport key; absent for key authority. |
-| `origin` | Optional RFC 6454 origin; absent for key authority. Defaults to `https://<authority>` for non-ENS DNS authority. |
-| `methods` | At most 64 distinct advisory method names, 1..128 bytes each. |
-| `manifest` | Canonical `b`-prefixed CIDv1 dag-cbor sha2-256 or relative `./` path without `%`, `..`, `?`, `#`, backslash, leading `/`, or empty or `.` segments. |
-| `expiry` | Optional canonical decimal timestamp strictly later than receipt time. |
-| `envelope` | `nip59` or `nip44`; defaults to `nip59`. |
-| `retention` | Canonical decimal `0..300`; defaults to `0` and is `0` for `nip44`. |
+The scheme fixes the profile, including reverse invitations. `whisper` is
+unrelated to EIP-627.
 
-Relays MUST use `wss`, except loopback relays MAY use `ws`. Relay URLs MUST exclude credentials, query, and fragment. Relays MUST be normalized, sorted, and distinct; duplicates after normalization invalidate the invitation. An `origin` outside loopback MUST use `https`; loopback MAY use `http`. Origins MUST exclude credentials, query, fragment, and paths other than `/`.
+```typescript
+type InviteQuery = {
+  connect: 'v1' | `v1:${string}`;
+  role: string;
+  secret: Hex64;
+  relays: string[];          // repeated pairs
+  pubkey?: Hex64;
+  origin?: string;
+  methods?: string[];        // repeated pairs
+  manifest?: string;         // absent with an inline connect CID
+  expiry?: number;
+  envelope?: 'nip59' | 'nip44';
+  retention?: number;
+};
+```
 
-A receiver MUST reject unknown or duplicate query names other than the repeated `relays` and `methods` fields, duplicate singleton fields, duplicate method hints, empty names or values, malformed percent encoding, fragments, paths other than `/`, non-`v1` `connect`, and URIs exceeding 4,096 bytes. An expired invitation MUST be rejected.
+Only `relays` and `methods` repeat. Query order is arbitrary; values decode
+once per RFC 3986. Comma- and semicolon-separated text is not split into a list.
 
-Each invitation MUST use a fresh transport key and secret. A claimed, abandoned, or superseded secret MUST NOT be reused. An inviter SHOULD set `expiry` within 600 seconds.
+`role` is an application label of 1..128 bytes, not transport authority.
+`secret` MUST be fresh per invitation; a claimed, abandoned, or superseded value
+MUST NOT be reused. `relays` holds 1..8 normalized, sorted, distinct URLs:
+`wss`, loopback `ws`, or a v3 `.onion` host; clearnet `ws` and URLs with
+credentials, query, or fragment are invalid. Unreachable relays do not
+trigger fallback.
+`pubkey` is REQUIRED unless the authority is a key, and both `pubkey` and
+`origin` MUST be absent for a key authority.
 
-Authority, `origin`, `role`, `methods`, and `manifest` are peer claims, not identity or permission. A presentation MUST NOT show these claims as verified without a local binding. `methods` MUST NOT gate admission. The session MUST NOT fetch or verify `manifest` or use it for authorization.
+`origin` is an RFC 6454 origin using HTTPS, or HTTP on loopback, with no
+credentials, query, fragment, or path other than `/`; it defaults to
+`https://<authority>` for a non-ENS DNS authority. `manifest` is a canonical
+`b`-prefixed CIDv1 `dag-cbor` `sha2-256` CID, or a `./` path resolved against
+`origin` and invalid when `origin` is absent. It MUST be absent with an
+inline CID. The session MUST NOT fetch, verify, or authorize on `manifest`.
+
+`methods` holds at most 64 distinct advisory names of 1..128 bytes; it is a hint,
+not admission. `expiry` is a canonical decimal timestamp later than receipt.
+`envelope` defaults to `nip59`. `retention` is a canonical decimal 0..300,
+defaults to `0`, and MUST be `0` for `nip44`.
+
+The parser MUST reject a fragment, a path other than `/`, a non-`v1` connect, an
+expired invitation, a URI over 4,096 bytes, malformed escapes, unknown fields,
+duplicate singletons, and empty names or values.
 
 ### Envelope
 
-`nip59` with retention `0` uses wrap kind `21059`; `nip59` with retention `1..300` uses wrap kind `1059`; `nip44` with retention `0` uses signed kind `24133`. Each peer MUST subscribe to exactly the selected kind filtered on its own `p` tag and MUST NOT send or accept another kind. Positive retention MUST be used only if every session relay advertises NIP-40 support; otherwise the attempt fails. NIP-44 is only the encryption layer: it defines no event kind, expiration, storage, or relay authorization. Stored delivery uses a NIP-59 `1059` wrap with NIP-40 expiration; NIP-42 governs authenticated relay access. The direct mode reuses NIP-46 kind `24133` and is real-time only (retention `0`).
+The *envelope* is the selected wrap-kind and retention profile. The invitation
+selects exactly one row, and peers MUST subscribe, send, and accept only
+that kind, using `#p` for their own transport key (NIP-01). Positive retention
+requires every relay to advertise NIP-40 via NIP-11.
 
-The rumor inside the seal MUST be unsigned kind `24133`, have `pubkey` equal to the seal signer, and contain exactly one `expiration` tag with `created_at < expiration <= created_at + 600`. The sender transport key MUST sign the seal. The wrap MUST contain exactly one `p` tag. A stored wrap MUST contain exactly one `expiration` equal to rumor `created_at` plus retention and greater than wrap `created_at`; an ephemeral wrap MUST contain none. Send time is rumor `created_at`. Seal and wrap timestamps MUST fall in `[now - 173100, now + 300]`.
+| Envelope | Retention | Event kind |
+|---|---:|---|
+| `nip59` | `0` | ephemeral wrap `21059` |
+| `nip59` | `1..300` | stored wrap `1059` |
+| `nip44` | `0` | direct signed event `24133` |
 
-A direct kind `24133` event MUST be signed by the sender transport key, contain exactly one `p` tag and no `expiration`, and have `created_at` in `[now - 600, now + 300]`. Outer tags MUST contain at most 32 two-element entries and only the tags permitted for the selected shape.
+Encryption is [NIP-44 v2](https://github.com/nostr-protocol/nips/blob/master/44.md)
+(secp256k1 ECDH/HKDF-SHA-256, ChaCha20, HMAC-SHA-256). Direct `24133`
+authenticates the sender in its event signature; for
+[NIP-59](https://github.com/nostr-protocol/nips/blob/master/59.md), the
+seal signer authenticates the sender and the outer wrap signer is disposable.
+No fallback or compression exists.
 
-A receiver MUST verify each signed layer before decrypting it. Before RPC handling it MUST discard without reply unexpected kinds, invalid or unknown outer tags, wrong recipients, expired rumors or wraps, invalid stored-wrap expiration relative to rumor `created_at`, and events outside the applicable timestamp window. Peer identity is the seal signer under `nip59` and event signer under `nip44`. After parse, subscription, or publication failure a peer MUST NOT retry, downgrade, or renegotiate with another envelope or retention.
+For `nip59`, the rumor is kind `24133` with the seal signer's `pubkey`, exactly
+one `expiration` tag where `created_at < expiration <= created_at + 600`, and
+the sender's transport key signs the seal. Each wrap has exactly one recipient
+`p` tag. A stored wrap has exactly one `expiration` equal to
+`rumor.created_at + retention` and later than `wrap.created_at`; an ephemeral
+wrap has none. Seal and wrap `created_at` MUST lie in `[now - 173100, now + 300]`.
 
-### Establishment
+For `nip44`, the transport key signs a kind `24133` event with exactly one `p`
+tag and no `expiration`, and `created_at` MUST lie in `[now - 600, now + 300]`.
 
-The inviter MUST subscribe on invitation relays and await readiness before exposing the URI. The consumer MUST subscribe on the relay intersection and await readiness before sending `session_connect`. An empty consumer intersection MUST fail locally without sending. If an otherwise valid connect produces an empty inviter intersection, the inviter MUST consume the secret, return to `idle`, and send no reply.
+Verify signed layers before decrypting; silently discard wrong kind, sender,
+recipient, tag shape, expiry, or timestamp. Failure MUST NOT change envelope,
+retention, or profile.
 
-`session_connect` parameters are the closed object `{version:"1", role, secret, envelope, retention, relays, origin?}`. `role` is the consumer's label. The inviter MUST silently discard a connect without changing state or consuming the secret if its sender is wrong, its members are invalid or unknown, or its version, secret, envelope, retention, role constraints, or invitation expiry fail validation. The first valid connect MUST atomically claim the secret. Every subsequent connect for that invitation, including an identical retry, MUST receive no reply and cause no state change.
+### Handshake
 
-The `Accept` result is the closed object `{version:"1", role, envelope, retention, relays}`. Its `role`, `envelope`, and `retention` MUST equal the invitation values; its relays MUST be a nonempty subset of the relay intersection. The consumer MUST reject a reply with a mismatched request id or sender, a differing field, or relays outside that intersection.
+An *inviter* issues the URI; a *consumer* accepts it. Both have equal
+request rights. The *intersection* is their shared normalized relay set;
+*readiness* is initial subscription replay on every agreed relay without
+failure; a NIP-67 `auth` EOSE hint or a NIP-42 `auth-required:`/`restricted:`
+CLOSED read failure is not admission. An initial `auth-required:` close MAY be
+retried after a successful NIP-42 AUTH.
 
-Only `session_ping` returning `true` from the bound peer activates the session. Before activation a peer MAY buffer up to 32 bound-key requests; it MUST replay buffered requests in receipt order and discard excess requests. No application request may be dispatched before activation. After activation the peers MUST retain only the intersection. Failure, rejection, timeout, or release at any establishment step MUST return the peer to `idle`, discard attempt state and buffered requests, rotate its transport key, and dispatch no application request.
+The inviter MUST reach readiness before exposing the URI. The consumer MUST
+reach readiness on the intersection before sending `session_connect`. An empty
+consumer intersection fails locally without sending. An otherwise valid connect
+with an empty inviter intersection consumes the secret, returns the inviter to
+`idle` (the initial state), and receives no reply.
+
+```typescript
+type Connect = {
+  version: '1';
+  role: string;
+  secret: Hex64;
+  envelope: 'nip59' | 'nip44';
+  retention: number;
+  relays: string[];
+  methods: string[];
+  origin?: string;
+};
+
+type Accept = {
+  version: '1';
+  role: string;
+  envelope: 'nip59' | 'nip44';
+  retention: number;
+  relays: string[];
+  methods: string[];
+};
+```
+
+`Connect` and `Accept` are closed objects. `methods` is each peer's sorted,
+distinct support, including the required chunk controls and supported optional
+`session_*` controls; it may contain no application methods.
+
+The inviter MUST silently discard a connect with a wrong sender, an unknown or
+invalid member, or a failing version, secret, envelope, retention, role, or
+methods check; that claims no secret and changes no state. The first valid
+connect atomically claims the secret; every later connect, including an
+identical retry, gets no reply and changes no state.
+
+`Accept.role`, `Accept.envelope`, and `Accept.retention` MUST match the
+invitation, and `Accept.relays` MUST be a nonempty subset of the intersection.
+The consumer MUST reject a mismatched sender or id, any other mismatched field, a
+malformed `methods` list, or relays outside the intersection.
+
+A peer moves `idle → connecting → active`. The consumer then sends
+`session_capabilities` with empty params, and the inviter MUST reply with a
+closed `{ methods }` equal to the published `Accept.methods` snapshot even if its
+support changed. The inviter activates only after publishing that reply; the
+consumer only after a matching closed reply. A mismatched, malformed, or missing
+confirmation fails the attempt.
+
+Before activation a peer MAY buffer at most 32 requests from the bound key,
+discard the rest, and replay survivors in receipt order on activation. No
+application request may dispatch earlier.
+
+Unless the session was closed, a failure, rejection, timeout, or release during
+pairing returns the peer to `idle`, discards attempt state and buffers, rotates
+its transport key, and dispatches nothing. A locally closed session stays
+closed.
+
+After activation the state is `active ⇄ reconnecting → closed`, and `closed` is
+terminal. Events from an earlier attempt, including before a key rotation, MUST
+NOT create or resume a session, and messages from unbound senders MUST be
+ignored. A malformed control from the bound peer MUST close the session,
+except `session_batch`, `session_chunk`, and `session_chunk_ready` validation
+failures and malformed request `chainId`, which return `-32602` without
+executing or closing.
+An invalid chunked response fails its pending call locally without closing
+the session. Application and transient publication failures also leave it open.
+
+`session_reconnect` MUST return a nonempty set equal to the responder's
+intersection with the proposed or current relays, and MUST rotate the transport
+key: the proposal's `pubkey` becomes the new key once the new-key ping
+succeeds. A peer without rotation support MUST NOT offer it. The proposer keeps old
+and new subscriptions until a ping signed by the new key returns `true`; the
+envelope, retention, invitation data, and selections survive, while state staged
+under the old key is discarded. Reconnect MUST be refused while work is pending.
+With simultaneous proposals, the peer with the lower previous key proceeds.
+
+`session_close` MUST return `true` before releasing subscriptions and rejecting
+pending work. A local close releases and rejects on acknowledgement or after a
+bounded local timeout.
 
 ### Requests and controls
 
-A request has `{id, method, params?, chainId?, padding?}`; `params` is an array or object and `chainId` is a number or `0x`-prefixed hexadecimal value. A response has `{id, result, padding?}` or `{id, error:{code, message, data?}, padding?}`. IDs MUST be positive safe integers unique per direction. A response MUST contain exactly one of `result` and `error`. `padding` MUST contain at most 4,096 UTF-8 bytes and MUST be ignored for parsing, correlation, admission, and authorization.
+```typescript
+type Request = {
+  id: number;
+  method: string;
+  params?: unknown[] | Record<string, unknown>;
+  chainId?: number | `0x${string}`;
+  padding?: string;
+};
 
-Inbound requests MUST be deduplicated by `(sender, id)` for at least 900 seconds in a bounded table; duplicate delivery MUST NOT execute twice. A response with no pending request from the bound peer MUST close the session, except a duplicate response for an already completed request id, which MUST be ignored.
+type Response =
+  | { id: number; result: unknown; padding?: string }
+  | { id: number; error: { code: number; message: string; data?: unknown }; padding?: string }
+  | { id: number; chunks: ChunkRef; padding?: string };
 
-`session_connect`, `session_capabilities`, `session_select`, `session_ping`, and `session_close` require no prior selection. All other `session_*` controls are optional, MUST be listed by `session_capabilities` when supported, and MUST be selected by the receiver for that direction before use. Application methods start unselected. Unknown members MUST reject a control.
+// Params of base controls are closed; every control has a correlated response.
+type EmptyParams = Record<string, never>;
+type ProviderEvent = {
+  name: 'connect' | 'disconnect' | 'chainChanged' | 'accountsChanged' | 'message';
+  value: unknown; // corresponding EIP-1193 event argument
+};
 
-| Control | Closed parameters → result |
-|---|---|
-| `session_connect` | `{version, role, secret, envelope, retention, relays, origin?}` → `Accept` |
-| `session_capabilities` | `{}` → `{methods}` |
-| `session_select` | `{methods}` → `{methods}` |
-| `session_ping` | `{}` → `true` |
-| `session_close` | `{}` → `true` |
-| `session_batch` | `{requests}` → `{results}` |
-| `session_reconnect` | `{pubkey, relays?}` → `{relays}` |
-| `session_event` | `{name, value}` → `true` |
+type Controls = {
+  session_connect: [Connect, Accept];
+  session_capabilities: [EmptyParams, { methods: string[] }];
+  session_select: [{ methods: string[] }, { methods: string[] }];
+  session_ping: [EmptyParams, true];
+  session_close: [EmptyParams, true];
+  session_batch: [{ requests: Request[] }, { results: Response[] }];
+  session_reconnect: [{ pubkey: Hex64; relays?: string[] }, { relays: string[] }];
+  session_event: [ProviderEvent, true];
+  session_chunk: [ChunkRef, unknown]; // enclosed application call's result
+  session_chunk_ready: [{ direction: 'request' | 'response'; id: number; sha256: Hex64 }, true];
+};
+```
 
-`session_select` MUST replace the receiver's inbound method set with the sorted supported subset and return that subset. The requester MUST adopt exactly the returned list. Repeated selection MUST replace rather than union sets. Selection is directional transport admission and MUST NOT be treated as account access, permission, or approval.
+`id` values are positive safe integers, unique per direction. A response carries
+exactly one of `result`, `error`, or `chunks`; the `chunks` variant is valid
+only when the peer selected `session_chunk` in that sending direction.
+`padding` is an opaque string of at most
+4,096 UTF-8 bytes and MUST be ignored for parsing, correlation, admission, and
+authorization.
 
-`session_batch` MUST contain 1..32 items, execute them in order without atomicity, and return exactly one `{id, result}` or `{id, error}` per item. The entire batch MUST be rejected if any item is malformed, duplicated, unselected, a control, `wallet_sendCalls`, or an account-access, subscription, permission, or chain-change method. An item without `chainId` inherits the batch request's `chainId`.
+Inbound requests MUST be deduplicated by `(sender, id)` for at least 900 seconds
+in a bounded table, and no request may execute twice. A response with no pending
+request from the bound peer MUST close the session, except a duplicate for a
+completed id or an unmatched chunk response descriptor, which are ignored.
 
-Each ordinary request and response MUST occupy one event. The protocol MUST NOT implicitly split, compress, or reassemble ordinary payloads. The `session_` prefix is reserved to this ERC.
+`session_connect`, `session_capabilities`, `session_select`, `session_ping`, and
+`session_close` need no selection. `session_chunk` and
+`session_chunk_ready` are required session capabilities: advertise both and
+select them together with application methods. Other `session_*` controls
+are optional and require advertisement and directional selection. Application
+methods start unselected. Unknown members reject a control; the `session_`
+prefix is reserved to this ERC.
 
-### State changes
+`session_select` MUST replace the receiver's inbound set with the sorted
+supported subset of the offer, and the requester adopts the reply exactly.
+Selection replaces, never unions, and an unsupported method MUST NOT enter. It
+is directional transport admission, independent in each direction, never account
+access or approval; a peer MUST NOT infer its inbound selection from an outbound
+result. A `session_capabilities` result lists support, not grants.
 
-States are `idle → connecting → active ⇄ reconnecting → closed`. `closed` is terminal. An event from an earlier attempt or epoch MUST NOT create or resume a session. In `active` and `reconnecting`, messages from unbound senders MUST be ignored. A malformed control from the bound peer MUST close the session; application errors and transient publication failures MUST NOT.
+`session_ping` confirms liveness or reconnect, not initial pairing.
+Active `session_capabilities` reflects current support.
 
-`session_reconnect {pubkey, relays?}` MUST return a nonempty `{relays}` equal to the responder's intersection with the proposed or current relay set. A reconnect MUST rotate the transport key; peers without rotation support MUST NOT offer this optional control. The proposer MUST retain old and new subscriptions until a ping signed by the new key returns `true`. Envelope, retention, invitation data, and selections MUST survive. State staged under the previous key MUST be discarded.
+`session_batch` holds 1..32 items, runs them in order without atomicity, and
+returns exactly one result or error per item. It is wholly rejected with
+`-32602`, dispatching nothing and closing nothing, when any item is malformed,
+duplicated, unselected, a control, `wallet_sendCalls`, or an account-access
+(`eth_requestAccounts`), subscription (`eth_subscribe`/`eth_unsubscribe`),
+permission (`wallet_*Permissions`), or chain-change
+(`wallet_addEthereumChain`/`wallet_switchEthereumChain`) method. An item without
+`chainId` inherits the batch's. `session_batch` and its item responses occupy
+one event; the batch cannot contain or return a chunk descriptor. Requests
+never fragment implicitly. A response that cannot fit one event is chunked
+even for a non-chunked request.
+Nothing is compressed.
 
-Reconnect MUST be refused while work is pending. With simultaneous proposals, the lower previous transport key proceeds and the other proposal is refused. `session_close` MUST return `true` before subscriptions are released and pending work rejected. Local closure MUST complete when no acknowledgement arrives within 5 seconds.
+### Chunked requests and responses
 
-### Errors and limits
+`session_chunk` and `session_chunk_ready` are required `connect=v1`
+capabilities, selected together with application methods; neither grants
+application permission. A peer lacking event preparation, authenticated
+outer IDs, relay sizing, or subscription readiness MUST NOT pair.
 
-No new error code is assigned. [EIP-1474](https://eips.ethereum.org/EIPS/eip-1474) defines `-32002` as resource unavailable; this ERC uses it for reconnect refusal. This ERC assigns `4901` to a valid chain-target mismatch; EIP-1193 otherwise defines it for chain disconnection.
+```typescript
+type ChunkRef = {
+  events: Hex64[]; // ordered signed outer Nostr event IDs
+  totalBytes: number;
+  sha256: Hex64;
+  timeoutMs: number; // 1..120000
+};
+```
+
+The header is either a `session_chunk` request with `ChunkRef` params or a
+`{id, chunks: ChunkRef}` response; `id` remains the original application
+request ID. The body is UTF-8 JSON: closed `{method, params?, chainId?}` for
+a request, closed `{result}` or `{error}` for a response, without `id`.
+Split the body into nonempty byte parts. Each part is plaintext
+`chunk:v1:<index>:<base64url>` in a separately encrypted event using the
+session envelope. `events` lists those pre-signed outer IDs in order; no
+transfer metadata appears in public tags.
+
+After accepting the header, the receiver readies its agreed-relay watch and
+sends `session_chunk_ready` with `{direction, id, sha256}` in the opposite
+direction (`direction` names the header). Only a matching ready control
+receives `true` and permits publication of the prepared events. Otherwise
+it receives `-32602`; the sender publishes no chunks. Ready is not an
+acknowledgement of receipt or execution.
+
+`events` has 1..256 distinct lowercase 64-hex IDs, `totalBytes` is
+1..4 MiB, `sha256` is lowercase 64-hex, and `timeoutMs` is 1..120000 from
+header send/receipt. Readiness waits at most 20 seconds. Size the header
+and each encrypted chunk for the strictest NIP-11 limits in the agreed
+intersection; reduce chunk size for mid-range relays. If either cannot fit,
+fail locally without publishing chunks or silently changing the relay set.
+
+Verify each event against the accepted outer ID, session peer, envelope,
+recipient, kind, and expiry; reassemble in index order, check exact length
+and SHA-256, then parse strict UTF-8 JSON. `session_*` methods cannot be
+enclosed. Recheck selection before executing a request. A response
+descriptor MUST match a pending call from the bound sender and reserves
+that ID; competing or late responses cannot complete it.
+
+Do not cache unlisted events or parse chunk plaintext as JSON-RPC.
+Stored `1059` receivers SHOULD make one bounded `ids` lookup at deadline;
+`21059` and `24133` wait live only. Invalid reassembled request JSON returns
+`-32602`; a missing or invalid chunk returns `-32603` for a request or
+rejects a pending response locally,
+without partial execution. A late reply cannot complete the released ID;
+uncertain results MUST NOT be retried under a new ID.
+
+At most four transfers and 4 MiB of chunk bytes are pending per session.
+Reject over-capacity headers before ready; clear staging on failure, close,
+or reconnect. The session key epoch and original `(sender, id)` deduplication
+apply to the entire transfer.
+
+### EVM provider profile
+
+Under `dapp`, the effective chain is request `chainId`, else
+[`eth_chainId`](https://eips.ethereum.org/EIPS/eip-695), else the invitation
+chain, normalized to minimal lowercase hex. An override does not change
+provider state. A missing, malformed, or conflicting
+`wallet_sendCalls.chainId`, or a malformed or conflicting
+`wallet_watchAsset.options.chainId`, returns `-32602`. Otherwise their
+semantics remain
+[EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) and
+[EIP-747](https://eips.ethereum.org/EIPS/eip-747).
+
+`session_event` carries a closed `{name, value}` object with `name` one of
+`connect`, `disconnect`, `chainChanged`, `accountsChanged`, or `message`.
+`value` has the corresponding [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193#events)
+event argument shape; chain IDs are normalized, `accountsChanged` has at
+most 64 addresses, and `disconnect.message` and `message.type` are nonempty.
+It returns `true`. `whisper` has no provider events and returns `4200`.
+
+### Errors
+
+Other errors follow [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193#rpc-errors)
+and [EIP-1474](https://eips.ethereum.org/EIPS/eip-1474#error-codes);
+`4901` applies only when connected to another chain.
 
 | Condition | Code |
-|---|---|
-| Wallet denial | `4001` |
+|---|---:|
 | Unselected application method or optional control | `4100` |
-| Unknown `session_*` control; `session_event` in `whisper` | `4200` |
-| Disconnection | `4900` |
-| Valid chain-target mismatch | `4901` |
-| Malformed parameters or wholly rejected batch | `-32602` |
-| Internal error | `-32603` |
-| Reconnect refused for pending work, empty relay intersection, or simultaneous-proposal tie-break | `-32002` |
+| Unknown `session_*`; `session_event` under `whisper` | `4200` |
+| Conflicting method-chain parameters | `-32602` |
+| Effective chain unavailable, connected elsewhere | `4901` |
+| Wholly rejected `session_batch` | `-32602` |
+| Invalid chunk header or reassembled JSON | `-32602` |
+| Chunk transfer timeout, capacity, or chunk validation failure | `-32603` |
+| Reconnect refusal or empty relay intersection | `-32002` |
 
-A peer SHOULD use default limits of 65,536 bytes per signed `EVENT` frame, 32,768 content characters, 32 outer tags, 256 pending requests per direction, 32 buffered early requests, 32 batch items, 4,096 invitation bytes, eight relays, and 64 method hints. A peer MAY apply smaller local resource limits and MUST apply stricter advertised relay limits. Connect and ordinary request timeouts default to 30 seconds. The pairing attempt defaults to 30 seconds including `Accept` publication and confirmation ping; consumer confirmation defaults to 5 seconds. Reconnect and close handshakes default to 5 seconds.
+## Relationship to Nostr Connect
 
-Peers MUST bound unconsumed invitations, retries, and overlapping subscriptions and MUST release overlap on success, close, or expiry. A stored-retention subscription SHOULD request no more than 100 stored events. Relay authentication is per connection: a peer MUST NOT forward NIP-42 credentials or reuse one session's authentication identity for another session's relay set.
+Dapp Connect is conceptually based on [Nostr Connect (NIP-46)](https://github.com/nostr-protocol/nips/blob/master/46.md):
+both are pairwise Nostr sessions using NIP-44 v2 over signed events and one
+recipient `p` tag. Direct mode deliberately reuses NIP-46 kind `24133` as the
+carrier, while the `dapp` profile carries Ethereum provider requests and
+events and `whisper` carries application-defined methods.
 
-### EVM profile
-
-The `dapp` profile implementation resolves the effective chain from the request's `chainId`, then its provider's [EIP-695](https://eips.ethereum.org/EIPS/eip-695) `eth_chainId`, then the invitation chain. It MUST normalize the result to minimal lowercase hexadecimal. A request override MUST NOT change provider state. A malformed chain id MUST return `-32602`.
-
-For [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) `wallet_sendCalls`, `chainId` MUST equal the effective chain; missing or malformed values return `-32602`, and different valid values return `4901`. For [EIP-747](https://eips.ethereum.org/EIPS/eip-747) `wallet_watchAsset`, `options.chainId` MUST equal the effective chain when present. Chain-changing methods retain their own target semantics.
-
-`session_event` is available only under `dapp` after selection. Parameters MUST be exactly `{name, value}`. The permitted `name` and `value` pairs are `connect` with `{chainId}`, `disconnect` with `{code, message, data?}`, `chainChanged` with a chain id, `accountsChanged` with an array of up to 64 `Address` values, and `message` with `{type, data}`. The `connect.chainId` and `chainChanged` values MUST be normalized hexadecimal. `disconnect.code` MUST be an integer and `disconnect.message` nonempty. `message.type` MUST be nonempty. Unknown names, members, or invalid shapes are malformed controls. `whisper` carries no implicit Ethereum methods and rejects `session_event` with `4200`.
+It is a distinct wire profile, not a NIP-46 extension or translation:
+invitations use `dapp://`/`whisper://`, requests use positive integer IDs and
+`session_*` controls, pairing performs readiness and capabilities confirmation,
+methods are directionally selected, and NIP-59 `21059`/`1059` retention,
+chunking, and key-rotating reconnect are defined here. Standard
+`bunker://`/`nostrconnect://` remain NIP-46 and are never interpreted as
+Dapp Connect invitations. The SDK's `DappConnect`/`DappConnectWallet` classes
+are the standard NIP-46 + EVM method profile; `ErcXDappConnect` /
+`ErcXDappConnectWallet` compose this `connect=v1` profile. [Protocol
+overview](PROTOCOL.md) records the full specification and code comparison.
 
 ## Rationale
 
-Negotiating the envelope after invitation was rejected because the recipient must select a subscription before receiving the first event. Unilateral relay selection was rejected in favor of intersection so neither peer can impose an unnamed relay. A symmetric method set was rejected because each peer controls admission in its receiving direction. Using the secret as the transport key was rejected because event signing would expose the admission value to relays. Retaining a transport key across reconnects was rejected because rotation separates epochs. Silent envelope fallback was rejected because peers must agree on the subscribed kind.
+Relay intersection prevents unilateral relay additions. Signed outer IDs
+avoid per-chunk control messages.
 
 ## Backwards Compatibility
 
-This ERC adds `dapp://` and `whisper://` invitations with `connect=v1`; existing provider and relay APIs remain unchanged. Later invitation versions use another `connect` value.
+This protocol does not interpret NIP-46 invitations or any other scheme. There
+is no legacy profile or fallback.
 
 ## Test Cases
 
-- Given a valid `session_connect` with a relay intersection of zero, the inviter consumes the secret and emits no `Accept`; given invalid connect parameters, it leaves the secret unclaimed and emits no reply.
-- Given a stored wrap whose `expiration` does not equal rumor `created_at + retention`, the receiver discards it before RPC dispatch, even if the wrap has not expired.
-- Given selection of `eth_call` followed by selection of only `personal_sign`, the receiver admits `personal_sign` and returns `4100` for `eth_call`.
-- Given an application request before the bound-peer confirmation ping returns `true`, the receiver dispatches no application handler; it dispatches buffered requests in receipt order only after activation.
+The [signed wire specimens](raw/README.md) cover each envelope and chunk
+kind. Conformance tests MUST also reject duplicate URI fields, mixed
+envelope/retention combinations, replayed secrets, empty relay
+intersections, unselected methods, invalid chunk digests, missing
+chunks, per-relay NIP-67 auth hints, and NIP-42 read failures without falling
+back or partially executing a request. Local
+specimens do not prove peer delivery.
 
 ## Security Considerations
 
-### Invitation disclosure
+### Invitation interception
 
-An attacker holding an invitation can claim its secret before the intended consumer. Expiry and atomic one-time claim limit the attack window; neither makes a published URI confidential. A relay receiving the URI learns its secret and relay set.
+An invitation is a bearer capability: disclosure lets another peer claim its
+secret. Expiry and the atomic claim limit replay, not interception. Unbound URI
+metadata can impersonate an application; a verified identity requires a
+trusted local binding.
 
-### Peer claims
+### Relay observation and key compromise
 
-An attacker with an invitation and transport key can establish a session without proving the advertised application identity. Local bindings, not URI fields or method selection, protect the identity presented to the wallet.
+Relays observe recipient, kind, size, timing, and connection; direct `24133`
+also reveals the sender key, and padding does not hide the session. A
+compromised transport key requires abandoning the session and pairing again with
+fresh keys; in-session rotation does not restore trust.
 
-### Relay visibility
+### Chunk replay and resource exhaustion
 
-A relay observes the recipient, event kind, size, timing, and connection. The direct kind `24133` mode additionally exposes the sender key. NIP-42 authentication can identify the relay connection; padding does not conceal session existence.
-
-### Replay and resources
-
-An attacker can replay stored events or consume pairing and reconnect resources. Sender-bound deduplication and bounded state limit repeated execution and exhaustion. Unexpected response IDs other than completed duplicates, and malformed bound-peer controls, close an inconsistent session.
-
-### Authorization
-
-A selected method permits transport dispatch, not account authorization. A wallet independently determines account access and approvals. A compromised transport key does not grant the peer authority to widen the receiver's selection.
+Unsolicited wraps can consume verification and decryption work before their
+contents are known. Header-first readiness limits staging, not network-level
+denial of service; clients SHOULD bound inbound size and processing rate.
+NIP-59's public recipient tag and NIP-40 expiry do not provide anonymity
+or secure deletion.
 
 ## Copyright
 

@@ -17,3 +17,14 @@ export function parseCaip10(accountId: string): { chainId: string; address: stri
   if (!CAIP10_ADDRESS.test(address)) throw new Error('CAIP-10 account ID is invalid');
   return { chainId, address };
 }
+
+/** CAIP-2 EVM chain to minimal EIP-155 hex chain ID. */
+export function parseEvmCaip2(chainId: string): `0x${string}` {
+  const { namespace, reference } = parseCaip2(chainId);
+  if (namespace !== 'eip155' || !/^(0|[1-9][0-9]*)$/.test(reference)) {
+    throw new Error('WalletConnect chain is not EVM');
+  }
+  const value = Number(reference);
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error('WalletConnect chain is not EVM');
+  return `0x${value.toString(16)}`;
+}

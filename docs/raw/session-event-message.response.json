@@ -1,0 +1,26 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 11,
+    "result": true
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AvqGCTeNab243oCq3ZI5bGMjdcPaPZ2W9uOBeI05qHFxHJ3Eivs3nOioGFV0g/Va3+qik18smENlHdUIPLdrE/SUrOUbuCo5dHuTZRDccJeBBkXqy+OQ4lK71lZx+XRRlTjY",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "e3e43f9f7cfc73cbee9009d19a1ef5cd8da4fdee09db512e1cbbb98629000f2e",
+    "sig": "a75f8f80698a01f7a8ff8b4464585cb308dc496f9fbc84cf273ee4d541cfc58de0127bcf0578720b3b89c5d3a9c041a15a431ab6685dc41d16817e5a267f954a"
+  }
+}

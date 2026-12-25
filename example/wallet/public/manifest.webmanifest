@@ -1,0 +1,16 @@
+{
+  "name": "Dapp Connect — Example wallet",
+  "short_name": "DC Wallet",
+  "description": "Self-custody Dapp Connect demo wallet over Nostr relays",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#15130E",
+  "theme_color": "#1F1C15",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

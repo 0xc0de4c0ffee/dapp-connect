@@ -1,0 +1,29 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 17,
+    "error": {
+      "code": 4100,
+      "message": "Method is not selected"
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AsmuVBnTvc+K0j/LdIN10Ig2WVrD7ObW0BVuRAxqqTVG9k/GD1r31TTBU+8BIv+mdiOK22gnfE8/ir9y4x5xgz7p5KXtT3wqLJxrTb2tmlbZAMdbiiRBJS1Ss2BUkcUNiQ0u9RHrXNeuHxlLVkg5UfxOuBHILSXftD1YTcFsmJE8qTi/vfBf9KKQ7bOMxez6rs54zeIqa3+p8l0QvI8JVCy1ZQ==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "8c061ac0d9284bfb1fecf81a357a5f6e0d006b3786d59da03078401f6543a473",
+    "sig": "449a53c171038f6e70097517d14740b36c76907fac1a094849c5c9cc8655185ff4b12ad9b901ced219ee3a4be7bc3468d67cc8126717085db0ba5893a877e6f1"
+  }
+}

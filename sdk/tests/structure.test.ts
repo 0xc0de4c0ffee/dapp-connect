@@ -45,8 +45,9 @@ test('SDK public entry is the only barrel', () => {
 test('SDK source is package-contained', () => {
   const pkg = JSON.parse(read('package.json'));
   expect(Object.keys(pkg.dependencies).sort()).toEqual([
-    '@noble/ciphers', '@noble/curves', '@noble/hashes', 'dapp-connect',
-    'nostr-tools', 'qr', 'viem',
+    '@ipld/dag-cbor', '@noble/ciphers', '@noble/curves', '@noble/hashes',
+    '@scure/base', 'cborg', 'dapp-connect', 'multiformats', 'nostr-tools',
+    'qr', 'viem',
   ]);
   expect(pkg.files).toEqual(['src']);
   expect(Object.keys(pkg.exports).sort()).toEqual([

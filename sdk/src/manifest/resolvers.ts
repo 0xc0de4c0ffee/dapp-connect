@@ -1,5 +1,5 @@
 import { MANIFEST_LIMITS } from './model.ts';
-import { canonicalCid } from './codec.ts';
+import { canonicalCid } from './value.ts';
 import { isLoopback } from './loopback.ts';
 import {
   verifyCidBytes,
@@ -27,7 +27,8 @@ function fail(message: string): never {
 function positiveLimit(value: number | undefined, fallback: number, label: string): number {
   if (value === undefined) return fallback;
   if (!Number.isSafeInteger(value) || value <= 0) fail(label);
-  return value;
+  // A caller may tighten the response bound but never exceed the manifest ceiling.
+  return Math.min(value, fallback);
 }
 
 function normalizeTimeout(value: number | undefined): number {
@@ -71,32 +72,28 @@ function checkContentLength(response: ManifestFetchResponse, maxBytes: number): 
 
 async function readBounded(response: ManifestFetchResponse, maxBytes: number): Promise<Uint8Array> {
   checkContentLength(response, maxBytes);
-  if (response.body) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!(value instanceof Uint8Array)) fail('Manifest gateway response body is invalid');
-      total += value.length;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined);
-        fail('Manifest gateway response is too large');
-      }
-      chunks.push(value);
+  if (!response.body) fail('Manifest gateway response body is missing');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!(value instanceof Uint8Array)) fail('Manifest gateway response body is invalid');
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      fail('Manifest gateway response is too large');
     }
-    const out = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      out.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return out;
+    chunks.push(value);
   }
-  const buffer = new Uint8Array(await response.arrayBuffer());
-  if (buffer.length > maxBytes) fail('Manifest gateway response is too large');
-  return buffer;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
 }
 
 async function withTimeout<T>(

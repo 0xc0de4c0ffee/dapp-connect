@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseErcXConnectorUri } from 'dapp-connect/ercx';
+import { parseConnectorUri } from 'dapp-connect/ercx';
 import type { SimplePool } from 'nostr-tools/pool';
 import { ErcXDappConnect, ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 
@@ -22,7 +22,7 @@ test('SDK signer creates a whisper invitation and dapp cannot impersonate its di
   });
   try {
     const walletInvite = await wallet.createInvite({ authority: 'wallet.eth' });
-    expect(parseErcXConnectorUri(walletInvite).scheme).toBe('whisper');
+    expect(parseConnectorUri(walletInvite).scheme).toBe('whisper');
     expect(dapp.session.profile).toBe('whisper');
     expect(wallet.session.profile).toBe('whisper');
     await expect(dapp.createInvite({ authority: 'app.eth' })).rejects.toThrow('direction');
@@ -42,7 +42,7 @@ test('SDK exposes dapp profile without converting a whisper endpoint to EVM', as
   });
   try {
     const invite = await dapp.createInvite({ authority: 'app.eth' });
-    expect(parseErcXConnectorUri(invite).scheme).toBe('dapp');
+    expect(parseConnectorUri(invite).scheme).toBe('dapp');
     expect(wallet.session.profile).toBe('dapp');
     expect(dapp.capabilities()).toContain('session_event');
     await expect(wallet.createInvite({ authority: 'wallet.eth' })).rejects.toThrow('direction');
@@ -68,8 +68,8 @@ test('ERC-X SDK endpoints reject a per-invite profile mismatch', async () => {
     relays: ['wss://relay.example'], pool: readyPool(),
   });
   try {
-    await expect(endpoint.createInvite({ authority: 'app.eth', scheme: 'dapp' }))
-      .rejects.toThrow('scheme');
+    await expect(endpoint.createInvite({ authority: 'app.eth', scheme: 'whisper' }))
+      .rejects.toThrow('direction');
   } finally {
     await endpoint.close();
   }
@@ -91,7 +91,7 @@ test('ERC-X SDK endpoints forward session options, invite expiry, and state gett
       authority: 'app.eth',
       expiry: 1_900_000_000,
     });
-    expect(parseErcXConnectorUri(invite).expiry).toBe(1_900_000_000);
+    expect(parseConnectorUri(invite).expiry).toBe(1_900_000_000);
   } finally {
     await endpoint.close();
   }

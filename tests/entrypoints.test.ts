@@ -25,7 +25,7 @@ test('SDK package entrypoints import independently', async () => {
 
 test('core root exposes only Dapp Connect and shared transport', async () => {
   const core = await import('dapp-connect');
-  for (const name of ['DebugRecorder', 'RelayPool', 'ErcXSession']) {
+  for (const name of ['DebugRecorder', 'RelayPool', 'Session']) {
     expect(core[name as keyof typeof core], name).toBeDefined();
   }
   for (const name of ['NostrConnection', 'NostrConnectPeer', 'WalletConnectSession', 'parseWcUri']) {

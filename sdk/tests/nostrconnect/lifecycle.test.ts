@@ -193,6 +193,7 @@ test('rejects a signer that changes the requested event', async () => {
   const bus = new Bus();
   const { clientKey, signer, pointer } = bunkerSetup(bus);
   const userKey = generateSecretKey();
+  signer.handle('get_public_key', () => getPublicKey(userKey));
   signer.handle('sign_event', ([template]) => {
     const event = JSON.parse(template!);
     return JSON.stringify(finalizeEvent({ ...event, content: 'changed' }, userKey));
@@ -225,6 +226,83 @@ test('accepts switch_relays null as a successful no-op', async () => {
   await signer.accept(pointer);
   const client = new NostrConnectClient({ secretKey: clientKey, channel: bus.endpoint(getPublicKey(clientKey)) });
   await expect(client.connect(pointer)).resolves.toMatchObject({ status: 'active' });
+  client.close();
+  signer.close();
+});
+
+test('invalid client metadata rejects before opening a transport subscription', async () => {
+  const signerKey = generateSecretKey();
+  const clientKey = generateSecretKey();
+  const pointer = parseConnectionPointer(createBunkerUri({
+    remoteSignerSecretKey: signerKey, relays, secret: 'pair-secret',
+  }));
+  let subscriptions = 0;
+  const channel: ConnectionChannel = {
+    send: async () => {},
+    subscribe: () => { subscriptions++; return () => {}; },
+    ready: async () => {},
+  };
+  const client = new NostrConnectClient({
+    secretKey: clientKey,
+    channel,
+    metadata: { name: 'Bad', url: 'javascript:alert(1)' } as never,
+  });
+  await expect(client.connect(pointer)).rejects.toThrow('http(s)');
+  expect(subscriptions).toBe(0);
+  expect(client.rpc).toBeUndefined();
+  client.close();
+});
+
+test('rejects a concurrent reverse acceptance before it can supersede the first', async () => {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  const channel: ConnectionChannel = {
+    ready: () => ready,
+    send: async () => {},
+    subscribe: () => () => {},
+  };
+  const signerKey = generateSecretKey();
+  const signer = new RemoteSigner({ secretKey: signerKey, channel, relays });
+  const pointer = parseConnectionPointer(createNostrConnectUri({
+    clientSecretKey: generateSecretKey(), relays, secret: 'first-secret',
+  }));
+  const first = signer.accept(pointer);
+  await expect(signer.accept(pointer)).rejects.toThrow('already connecting or connected');
+  release();
+  await first;
+  expect(signer.state).toMatchObject({ status: 'active' });
+  signer.close();
+});
+
+test('rejects a signed event from a different user key', async () => {
+  const bus = new Bus();
+  const { clientKey, signer, pointer } = bunkerSetup(bus);
+  const userKey = generateSecretKey();
+  const attackerKey = generateSecretKey();
+  signer.handle('get_public_key', () => getPublicKey(userKey));
+  signer.handle('sign_event', ([template]) =>
+    JSON.stringify(finalizeEvent(JSON.parse(template!), attackerKey)));
+  await signer.accept(pointer);
+  const client = new NostrConnectClient({
+    secretKey: clientKey, channel: bus.endpoint(getPublicKey(clientKey)),
+  });
+  await client.connect(pointer);
+  await expect(client.signEvent({ kind: 1, content: 'hi', tags: [], created_at: 1 }))
+    .rejects.toThrow('another user');
+  client.close();
+  signer.close();
+});
+
+test('turns non-string handler results into an error response', async () => {
+  const bus = new Bus();
+  const { clientKey, signer, pointer } = bunkerSetup(bus);
+  signer.handle('bad', () => 42 as unknown as string);
+  await signer.accept(pointer);
+  const client = new NostrConnectClient({
+    secretKey: clientKey, channel: bus.endpoint(getPublicKey(clientKey)),
+  });
+  await client.connect(pointer);
+  await expect(client.request('bad')).rejects.toThrow('handler result is invalid');
   client.close();
   signer.close();
 });

@@ -134,3 +134,39 @@ test('a late durable claim is released after pairing timeout', async () => {
   expect(released).toEqual(['pair-secret']);
   signer.close();
 });
+
+test('superseded reverse acceptance cannot close a newer signer acceptance', async () => {
+  const bus = new Bus();
+  const signerKey = generateSecretKey();
+  const signerPubkey = getPublicKey(signerKey);
+  let finishClaim!: (value: boolean) => void;
+  const claim = new Promise<boolean>((resolve) => { finishClaim = resolve; });
+  let started!: () => void;
+  const claiming = new Promise<void>((resolve) => { started = resolve; });
+  const released: string[] = [];
+  const signer = new RemoteSigner({
+    secretKey: signerKey, channel: bus.endpoint(signerPubkey), relays,
+    secretStore: {
+      claim: (secret) => {
+        if (secret === 'old-secret') { started(); return claim; }
+        return true;
+      },
+      release: (secret) => { released.push(secret); },
+    },
+  });
+  const oldPointer = parseConnectionPointer(createNostrConnectUri({
+    clientSecretKey: generateSecretKey(), relays, secret: 'old-secret',
+  }));
+  const old = signer.accept(oldPointer);
+  await claiming;
+  signer.close();
+  const nextPointer = parseConnectionPointer(createBunkerUri({
+    remoteSignerSecretKey: signerKey, relays, secret: 'new-secret',
+  }));
+  await signer.accept(nextPointer);
+  finishClaim(true);
+  await expect(old).rejects.toThrow('closed');
+  expect(released).toContain('old-secret');
+  await expect(signer.accept(nextPointer)).rejects.toThrow('already connecting or connected');
+  signer.close();
+});

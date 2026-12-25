@@ -1,251 +1,237 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nebula Vault · Dapp Connect demo</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dapp Connect — Example dapp</title>
+    <meta name="description" content="Pairwise Dapp Connect demo application over Nostr relays." />
+    <meta name="theme-color" content="#E8E0CC" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      try {
+        var saved = JSON.parse(localStorage.getItem('pairwise-example-dapp:theme') || 'null');
+        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      } catch {}
+    </script>
     <style>
-      :root {
-        color-scheme: light;
-        --bg: #f4f7fb;
-        --panel: rgba(255, 255, 255, .92);
-        --panel-solid: #ffffff;
-        --text: #0b1220;
-        --muted: #64748b;
-        --line: #dfe7f1;
-        --accent: #2563eb;
-        --accent-2: #1d4ed8;
-        --soft: #eef5ff;
-        --code: #07111f;
-        --success: #15803d;
-        --shadow: 0 20px 50px rgba(26, 49, 86, .10);
-      }
-      [data-theme="dark"] {
-        color-scheme: dark;
-        --bg: #060d18;
-        --panel: rgba(13, 26, 43, .9);
-        --panel-solid: #0d1a2b;
-        --text: #f3f7fc;
-        --muted: #94a3b8;
-        --line: #1e3148;
-        --accent: #60a5fa;
-        --accent-2: #93c5fd;
-        --soft: #0f2844;
-        --code: #030913;
-        --success: #4ade80;
-        --shadow: 0 26px 70px rgba(0, 0, 0, .34);
-      }
-      * { box-sizing: border-box; }
-      html { scroll-behavior: smooth; }
-      body {
-        margin: 0; min-height: 100vh; color: var(--text);
-        background:
-          radial-gradient(52rem 26rem at 4% -8%, rgba(37, 99, 235, .16), transparent 70%),
-          radial-gradient(44rem 24rem at 96% 0%, rgba(14, 165, 233, .12), transparent 70%),
-          var(--bg);
-        font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
-      button, input { font: inherit; }
-      button {
-        appearance: none; border: 1px solid var(--line); border-radius: 12px;
-        background: var(--panel-solid); color: var(--text); padding: 10px 14px;
-        font-weight: 650; cursor: pointer; transition: border-color .15s, transform .15s, background .15s;
-      }
-      button:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
-      button:disabled { opacity: .42; cursor: not-allowed; }
-      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-      [data-theme="dark"] button.primary { color: #06101d; }
-      button.ghost { background: transparent; }
-      .appbar {
-        position: sticky; top: 0; z-index: 10;
-        display: flex; align-items: center; justify-content: space-between; gap: 18px;
-        padding: 14px clamp(16px, 4vw, 44px); border-bottom: 1px solid var(--line);
-        background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(16px);
-      }
-      .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; letter-spacing: -.03em; }
-      .brand-mark {
-        width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
-        background: linear-gradient(145deg, var(--accent), #0ea5e9); color: #fff; font-size: 17px;
-      }
-      .brand small { display: block; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-      .nav-actions { display: flex; align-items: center; gap: 8px; }
-      .pill {
-        display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
-        border-radius: 999px; background: var(--soft); color: var(--accent-2);
-        font-size: 12px; font-weight: 700; white-space: nowrap;
-      }
-      .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .75; }
-      .account-chip {
-        display: inline-flex; align-items: center; gap: 7px; padding: 7px 10px;
-        border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
-        font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted);
-      }
-      .account-chip[hidden], #connect[hidden] { display: none; }
-      main { width: min(1160px, calc(100% - 32px)); margin: 0 auto; padding: 30px 0 64px; }
-      .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); gap: 20px; align-items: stretch; margin-bottom: 20px; }
-      .hero-copy { padding: 12px 4px 0; }
-      .eyebrow { color: var(--accent-2); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
-      h1 { margin: 0 0 12px; font-size: clamp(34px, 5.2vw, 58px); line-height: .98; letter-spacing: -.055em; }
-      .lede { margin: 0; color: var(--muted); max-width: 56ch; font-size: 16px; }
-      .trust { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-      .trust span { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; }
-      .panel {
-        background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
-        padding: 22px; box-shadow: var(--shadow); backdrop-filter: blur(10px);
-      }
-      .balance-card {
-        position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
-        background: linear-gradient(155deg, color-mix(in srgb, var(--panel-solid) 74%, var(--soft)), var(--panel-solid));
-      }
-      .balance-card::after {
-        content: ""; position: absolute; width: 220px; height: 220px; border-radius: 50%;
-        right: -90px; top: -110px; background: radial-gradient(circle, rgba(37, 99, 235, .2), transparent 70%);
-      }
-      .balance-label { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-      .balance { font-size: clamp(38px, 6vw, 56px); font-weight: 850; letter-spacing: -.06em; margin: 10px 0 2px; }
-      .balance small { font-size: 16px; letter-spacing: 0; color: var(--muted); font-weight: 700; }
-      .account-line { color: var(--muted); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-      .balance-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
-      .balance-meta div { padding: 11px 12px; border: 1px solid var(--line); border-radius: 13px; background: color-mix(in srgb, var(--panel-solid) 82%, transparent); }
-      .balance-meta span, .balance-meta strong { display: block; font-size: 11px; }
-      .balance-meta span { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-      .balance-meta strong { margin-top: 3px; font-size: 12px; word-break: break-all; }
-      .workspace { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(300px, .82fr); gap: 20px; margin-bottom: 20px; }
-      .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-      h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
-      .subhead { color: var(--muted); font-size: 12px; margin-top: 2px; }
-      .actions { display: grid; gap: 10px; }
-      .action {
-        display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 12px;
-        padding: 13px; border: 1px solid var(--line); border-radius: 15px; background: color-mix(in srgb, var(--panel-solid) 66%, transparent);
-      }
-      .action:hover { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
-      .action-icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--accent-2); font-weight: 800; }
-      .action strong { display: block; font-size: 14px; }
-      .action span { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
-      .action button { padding: 8px 11px; border-radius: 10px; font-size: 12px; }
-      .session-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-      .session-grid div { padding: 11px; border: 1px solid var(--line); border-radius: 13px; }
-      .session-grid span, .session-grid strong { display: block; font-size: 11px; }
-      .session-grid span { color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-      .session-grid strong { margin-top: 4px; word-break: break-all; }
-      .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; margin: 4px 0 14px; }
-      .chip { padding: 4px 8px; border-radius: 999px; background: var(--soft); color: var(--accent-2); font-size: 11px; }
-      .status-card { margin-top: 14px; }
-      .status-label { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 7px; }
-      pre {
-        margin: 0; padding: 14px; border-radius: 13px; background: var(--code); color: #dbeafe;
-        font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow: auto;
-      }
-      #status { min-height: 132px; max-height: 250px; }
-      .activity-panel { margin-bottom: 20px; }
-      .dev { margin-top: 4px; }
-      .dev > summary { cursor: pointer; font-weight: 700; color: var(--muted); }
-      .dev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-      .dev-grid pre { min-height: 140px; max-height: 260px; }
-      .dev-grid .wide { grid-column: 1 / -1; }
-      @media (max-width: 900px) {
-        .hero, .workspace, .dev-grid, .session-grid { grid-template-columns: 1fr; }
-        .dev-grid .wide { grid-column: auto; }
-        .nav-actions .pill { display: none; }
-        .hero-copy { padding-top: 0; }
-      }
-      @media (max-width: 600px) {
-        .appbar { align-items: flex-start; flex-direction: column; }
-        .nav-actions { width: 100%; flex-wrap: wrap; }
-        .action { grid-template-columns: 38px minmax(0, 1fr); }
-        .action button { grid-column: 1 / -1; width: 100%; }
-      }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: swap; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
     </style>
   </head>
   <body>
-    <header class="appbar">
-      <div class="brand">
-        <span class="brand-mark">N</span>
-        <span>Nebula Vault<small>Dapp Connect demo dapp</small></span>
-      </div>
-      <div class="nav-actions">
-        <span class="pill" id="network">Not connected</span>
-        <span class="account-chip" id="wallet-chip" hidden>—</span>
-        <button id="theme" class="ghost" type="button">Dark mode</button>
-        <button id="connect" class="primary" type="button">Connect wallet</button>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img class="brand-logo" src="/icon.svg" alt="" width="30" height="30" />
+          <span class="brand-title">Dapp Connect</span>
+          <span class="pill">dapp</span>
+        </div>
+        <div class="top-controls">
+          <span class="pill quiet" id="network">Not connected</span>
+          <span class="badge-chip" id="wallet-chip" hidden>—</span>
+          <button id="install" class="icon-btn icon-only" type="button" aria-label="Install app" title="Install app" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+          </button>
+          <button id="theme" class="icon-btn icon-only" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4 8.5 8.5 0 1020 14.5z"/></svg></button>
+          <button id="disconnect" class="icon-btn danger-text" type="button" hidden>Disconnect</button>
+          <button id="connect" class="icon-btn primary" type="button">Connect wallet</button>
+        </div>
       </div>
     </header>
 
-    <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <div class="eyebrow">Direct wallet connection</div>
-          <h1>Your vault, without the middle layer.</h1>
-          <p class="lede">Connect over ERC-X, WalletConnect, or Nostr Connect. The wallet keeps the keys and approves every action; the dapp only asks.</p>
-          <div class="trust">
-            <span>No account custody</span>
-            <span>Local approvals</span>
-            <span>NIP-46 transport</span>
+    <main class="container">
+      <nav class="spa-nav" aria-label="Example views">
+        <a href="#overview" data-spa-link>Overview</a>
+        <a href="#protocol" data-spa-link>Protocol</a>
+        <a href="#activity" data-spa-link>Activity</a>
+        <a href="#settings" data-spa-link>Settings</a>
+      </nav>
+
+      <section class="spa-view" data-spa-view="overview">
+        <div class="warning warning-hero" role="note">
+          <strong>Research demo. No real funds or accounts.</strong> Pairing connects a wallet over Nostr; it does not grant account access or approve requests.
+        </div>
+
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">ERC-X connect=v1 · EVM profile</div>
+            <h1>Dapp session</h1>
+            <p class="lede">Pair a wallet over Nostr; each request requires local approval.</p>
           </div>
         </div>
-        <aside class="panel balance-card">
-          <div>
-            <div class="balance-label"><span>Vault balance</span><span>ETH</span></div>
-            <div class="balance" id="balance">—</div>
-            <div class="account-line" id="account">Connect a wallet to load the account.</div>
+
+        <div class="workspace">
+          <div class="stack">
+            <section class="panel">
+              <div class="panel-head">
+                <div><h2>Session</h2></div>
+                <span class="pill quiet" id="session-state">Idle</span>
+              </div>
+              <div class="session-grid">
+                <div><span>Account</span><strong id="account">Not connected</strong></div>
+                <div><span>Balance</span><strong id="balance">—</strong></div>
+                <div><span>Network</span><strong id="network-label">Not connected</strong></div>
+                <div><span>Method</span><strong id="session-source">—</strong></div>
+                <div><span>Chain</span><strong id="hero-chain">Not connected</strong></div>
+                <div><span>Contract</span><strong>0xab16…fcdb</strong></div>
+              </div>
+              <div class="chips" id="permissions"></div>
+              <div class="status-card">
+                <div class="status-label"><span>Last result</span><span id="request-state">Ready</span></div>
+                <pre id="status">Ready.</pre>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div><h2>Application requests</h2></div>
+                <span class="pill quiet">EVM</span>
+              </div>
+              <div class="actions">
+                <div class="action">
+                  <span class="action-icon">✎</span>
+                  <div><strong>Personal sign</strong><span>EIP-191 message signature</span></div>
+                  <button id="personal-sign" type="button" disabled>Sign message</button>
+                </div>
+                <div class="action">
+                  <span class="action-icon">◎</span>
+                  <div><strong>Typed data</strong><span>EIP-712 message with chain and contract binding</span></div>
+                  <button id="typed-data" type="button" disabled>Sign typed data</button>
+                </div>
+                <div class="action">
+                  <span class="action-icon">↗</span>
+                  <div><strong>Send 0.01 ETH</strong><span>Local transaction simulation</span></div>
+                  <button id="send-tx" type="button" disabled>Send</button>
+                </div>
+              </div>
+            </section>
           </div>
-          <div class="balance-meta">
-            <div><span>Network</span><strong id="hero-chain">Not connected</strong></div>
-            <div><span>Contract</span><strong>0xab16…fcdb</strong></div>
+
+          <div class="stack">
+            <section class="panel" id="peer-panel">
+              <div class="panel-head">
+                <div><h2>Peer &amp; metadata</h2></div>
+                <span class="pill quiet" id="ercx-state">Idle</span>
+              </div>
+              <p class="panel-sub">Untrusted display context, not authorization.</p>
+              <div class="session-grid">
+                <div><span>Authority</span><strong id="ercx-authority">—</strong></div>
+                <div><span>Origin</span><strong id="ercx-origin">—</strong></div>
+              </div>
+              <div class="chips" style="margin-top:10px">
+                <span class="chip" id="ercx-metadata">No external metadata.</span>
+                <span class="chip" id="ercx-mismatch" hidden></span>
+              </div>
+              <div class="subhead" id="ercx-manifest-preview" hidden></div>
+              <div class="info" id="ercx-note">No session.</div>
+              <div class="btn-row" style="margin-top:10px">
+                <button id="ercx-reconnect" class="small" type="button" disabled>Reconnect</button>
+              </div>
+            </section>
           </div>
-        </aside>
+        </div>
       </section>
 
-      <div class="workspace">
+      <section class="spa-view" data-spa-view="protocol" hidden>
         <section class="panel">
-          <div class="card-head">
-            <div><h2>Vault actions</h2><div class="subhead">Each request is signed and approved inside the wallet.</div></div>
-            <button id="sign" disabled type="button">Sign event</button>
-          </div>
-          <div class="actions">
-            <div class="action">
-              <span class="action-icon">✎</span>
-              <div><strong>Personal sign</strong><span>Request an EIP-191 message signature.</span></div>
-              <button id="personal-sign" disabled type="button">Sign message</button>
-            </div>
-            <div class="action">
-              <span class="action-icon">◎</span>
-              <div><strong>Typed data</strong><span>Approve an EIP-712 vault message.</span></div>
-              <button id="typed-data" disabled type="button">Sign typed data</button>
-            </div>
-            <div class="action">
-              <span class="action-icon">↗</span>
-              <div><strong>Send 0.01 ETH</strong><span>Estimate gas, sign locally, return a real hash.</span></div>
-              <button id="send-tx" disabled type="button">Send</button>
-            </div>
-          </div>
+          <div class="panel-head"><h2>Definitions</h2></div>
+          <dl class="defs">
+            <dt>Profile</dt><dd><b>dapp</b> carries EIP-1193 methods and events; <b>whisper</b> carries application RPC. The URI scheme fixes the profile.</dd>
+            <dt>Invitation</dt><dd><code>dapp://authority[:chain]/?connect=v1&amp;secret=…</code>: one 32-byte secret, 1–8 relays, optional origin, expiry, manifest, and method hints.</dd>
+            <dt>Envelope</dt><dd><code>nip59</code> retention <code>0</code> → ephemeral wrap <code>21059</code>; retention <code>1..300</code> → stored wrap <code>1059</code> with NIP-40 expiration; <code>nip44</code> → direct kind <code>24133</code>.</dd>
+            <dt>Selection</dt><dd><code>session_select</code> replaces directional inbound method admission. Base controls need no selection; chunk controls are required; application methods start unselected.</dd>
+            <dt>EVM chain</dt><dd>Effective chain is request <code>chainId</code>, else provider <code>eth_chainId</code>, else the invitation chain. Conflicting <code>wallet_sendCalls</code>/<code>wallet_watchAsset</code> chain values fail with <code>-32602</code>.</dd>
+            <dt>Errors</dt><dd>Unselected method/control <code>4100</code>, unknown session control <code>4200</code>, malformed chain <code>-32602</code>, reconnect busy <code>-32002</code>, EIP-1193/EIP-1474 codes otherwise.</dd>
+            <dt>Privacy</dt><dd>Relays see recipients, kinds, sizes, and timing. A compromised transport key requires fresh pairing; metadata is untrusted until locally bound.</dd>
+          </dl>
         </section>
+        <section class="panel">
+          <div class="panel-head"><h2>Session flow</h2></div>
+          <ol class="steps">
+            <li><strong>Ready</strong>The inviter subscribes and reaches readiness on every relay before exposing the URI.</li>
+            <li><strong>Connect</strong>The consumer intersects relays, sends <code>session_connect</code>, and the inviter replies <code>Accept</code>.</li>
+            <li><strong>Confirm</strong>The consumer echoes capabilities; the inviter activates only after publishing a matching reply.</li>
+            <li><strong>Select</strong>Both sides choose methods directionally; chunk controls travel with every selection.</li>
+            <li><strong>Work</strong>Requests correlate by positive integer ID and dedupe by <code>(sender, id)</code> for 900 seconds.</li>
+            <li><strong>Recover</strong>Reconnect rotates the transport key and confirms with a new-key ping.</li>
+          </ol>
+          <div class="info spec-note" style="margin-top:12px">This demo speaks Dapp Connect <code>connect=v1</code>, not NIP-46. Links never fall back or reinterpret each other.</div>
+        </section>
+      </section>
 
-        <aside class="panel">
-          <div class="card-head"><div><h2>Session</h2><div class="subhead">Wallet connection and granted permissions.</div></div><span class="pill" id="session-state">Idle</span></div>
-          <div class="session-grid">
-            <div><span>Method</span><strong id="session-source">—</strong></div>
-            <div><span>Account</span><strong id="session-account">—</strong></div>
+      <section class="spa-view" data-spa-view="activity" hidden>
+        <section class="panel log-panel">
+          <div class="panel-head">
+            <div><h2>Activity log</h2></div>
+            <div class="log-toolbar">
+              <span class="log-count" id="log-count">0 entries</span>
+              <button id="clear-logs" class="small" type="button">Clear</button>
+            </div>
           </div>
-          <div class="chips" id="permissions"></div>
-          <button id="disconnect" class="ghost" disabled type="button">Disconnect</button>
-          <div class="status-card">
-            <div class="status-label"><span>Last result</span><span id="request-state">Ready</span></div>
-            <pre id="status">Ready.</pre>
-          </div>
-        </aside>
-      </div>
+          <div id="logs" class="log-list" aria-live="polite"></div>
+        </section>
+      </section>
 
-      <details class="panel dev">
-        <summary>Developer config, relays & raw logs</summary>
-        <div class="dev-grid">
-          <pre id="config">Loading…</pre>
-          <pre id="relay-status">Loading…</pre>
-          <pre id="logs" class="wide"></pre>
+      <section class="spa-view" data-spa-view="settings" hidden>
+        <div class="settings-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>Relays</h2></div>
+              <span class="pill quiet">Nostr · NIP-01/11/42</span>
+            </div>
+            <pre id="relay-status" class="code-block">Loading…</pre>
+            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Allowed relays are policy choices, not identity or approval authorities.</div>
+            <div class="relay-list" id="relay-allowlist" style="margin-top:10px"></div>
+          </section>
+
+          <div class="settings-stack">
+            <section class="panel">
+              <div class="panel-head"><h2>Appearance &amp; storage</h2></div>
+              <div class="kv-list">
+                <div class="kv-row"><span>Theme</span><strong id="theme-value">Light (stored locally)</strong></div>
+                <div class="kv-row"><span>Persisted</span><strong>Theme only</strong></div>
+                <div class="kv-row"><span>Session</span><strong>In-memory; explicit reconnect after reload</strong></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>Offline app</h2></div>
+              <div class="info" style="margin-top:0"><strong>Installable SPA.</strong> Production builds use relative paths and a cache-versioned service worker. Updates require approval.</div>
+            </section>
+          </div>
+
+          <section class="panel span-2">
+            <div class="panel-head"><h2>Runtime configuration</h2></div>
+            <div class="kv-list" id="config-summary"></div>
+            <details class="raw-config">
+              <summary>Raw config</summary>
+              <pre id="config" class="code-block">Loading…</pre>
+            </details>
+          </section>
         </div>
-      </details>
+      </section>
+
+      <footer class="site-footer">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a href="https://github.com/0xc0de4c0ffee/dapp-connect">github.com/0xc0de4c0ffee/dapp-connect</a>
+            <p class="footer-note">Research demo. Pairing grants no account access or approval.</p>
+          </div>
+          <div class="footer-col"><h3>Specs</h3><ul><li><a href="#protocol" data-spa-link>Dapp Connect (connect=v1)</a></li><li><a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/dapp-connect/docs/DAPP-MANIFEST.md">Dapp Manifest</a></li><li><a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/dapp-connect/docs/PROTOCOL.md">Protocol &amp; NIP-46</a></li></ul></div>
+          <div class="footer-col"><h3>Standards</h3><ul><li><a href="https://github.com/nostr-protocol/nips/blob/master/46.md">NIP-46</a></li><li><a href="https://github.com/nostr-protocol/nips/blob/master/44.md">NIP-44</a></li><li><a href="https://github.com/nostr-protocol/nips/blob/master/59.md">NIP-59</a></li></ul></div>
+          <div class="footer-col"><h3>EVM</h3><ul><li><a href="https://eips.ethereum.org/EIPS/eip-1193">EIP-1193</a></li><li><a href="https://eips.ethereum.org/EIPS/eip-712">EIP-712</a></li><li><a href="https://eips.ethereum.org/EIPS/eip-5792">EIP-5792</a></li></ul></div>
+        </div>
+      </footer>
     </main>
+
+    <div id="update-bar" class="update-bar" hidden>
+      <span>A new version is available.</span>
+      <button id="apply-update" type="button">Update now</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

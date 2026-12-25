@@ -1,4 +1,5 @@
-export { ConnectModal, type ConnectModalOptions, type ModalConfig, type ModalConfigItem } from './modal.ts';
+export { ConnectModal } from './modal.ts';
+export type { ConnectModalOptions, ModalConfig, ModalConfigItem } from './modal-types.ts';
 export { group } from './wallet-list.ts';
 export {
   createTheme, cssVariables, darkTheme, lightTheme, mergeTheme,

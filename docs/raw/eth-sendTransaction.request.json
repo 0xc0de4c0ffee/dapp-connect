@@ -1,0 +1,34 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 8,
+    "method": "eth_sendTransaction",
+    "params": [
+      {
+        "from": "0x1eff47bc3a10a45d4b230b5d10e37751fe6aa718",
+        "to": "0x2222222222222222222222222222222222222222",
+        "value": "0x0",
+        "data": "0x"
+      }
+    ]
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "Ajr2ENdFmo/SqvhCGBRUdH92sT7p4cLX/9w5ME1x1dzbXocN0myxKiSkELJVCYD2RFF+Dx0fuxBq1S3qMgbtYGR+zS8pNdxh8HHKbCazkI0HWpnzPp/zpXO3SLMw4nFqbnBxi8mwExC4vExQs+X7p1xQe4ovg8eGKHid2Ipm/mZkEL4O3vH5VnULcpTH6C0Omi46JrHoHt/rw/ObcAngEqvTMQglhjhIi1PuC2GxMgG52e0+ExWiVgQgmO6agXBm4bsOCCv0/fTGp4iTQ0THzJPy8Vq+DQ+onIL7sMiuAePixnqRrAtTjpDQ41m+v2PqFUF7AceEgeha7HXpgzPhUwWFCQ==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "2591a9fa5ebac94e0c6f164d74c5ce0f94d45f10ac3c87950f5087ed8c206063",
+    "sig": "15ab5e7dff4b2459df06c997a9969c417a60b385f0ff977954c3eff5d2c13d6967c354ae5133ba16aa35984c762cde77294f28536809437d26f2114398ac2b79"
+  }
+}

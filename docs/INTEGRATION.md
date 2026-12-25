@@ -1,44 +1,32 @@
-# Integration Specification
+# Integration guide
 
-Status: application integration for the current `dapp-connect` and `@dapp-connect/sdk`
-entrypoints. The target [Dapp Connect `connect=v1`](DAPP-CONNECT.md) draft is
-not fully implemented: `dapp-connect/ercx` now accepts `dapp://` and `whisper://` as
-explicit profiles with invite-fixed envelopes and pairing confirmation.
-`web3://` remains the separate SDK default for legacy applications and does
-not become a draft URI by reinterpretation. Standard NIP-46, ERC-X core, and
-WalletConnect remain separate.
+Status: application composition for `dapp-connect` and `@dapp-connect/sdk`.
+The [Dapp Connect draft](DAPP-CONNECT.md) is a target, not a conformance claim.
+There is no legacy scheme, profile fallback, or reinterpretation between
+standard NIP-46, ERC-X, and WalletConnect.
 
-For the draft profile, set `profile: 'dapp'` on both the dapp inviter and
-wallet consumer; set `profile: 'whisper'` on a wallet/signer inviter and dapp
-consumer. The SDK EVM facades reject invitations created or accepted in the
-opposite direction. This is local API policy, not authentication of the peer's
-claimed `role`. An inviter times out an unanswered pairing confirmation even
-without a `waitForSession()` caller; do not reuse the claimed invitation secret.
+## 1. URI routing
 
-## 1. Profile Selection and URI Routing
-
-| URI | Parser | Transport / Session | Wire |
+| URI | Parser | Session | Wire |
 |---|---|---|---|
 | `bunker://…`, `nostrconnect://…` | `parseConnectionPointer` (`@dapp-connect/sdk/nostrconnect`) | `NostrConnection` + `DappConnect` / `DappConnectWallet` | Direct kind `24133` |
-| `dapp://…?connect=v1`, `whisper://…?connect=v1`; legacy `web3://…?connect=v1` | `parseErcXConnectorUri` (`dapp-connect/ercx`) | `ErcXTransport` + `ErcXDappConnect` / `ErcXDappConnectWallet` | Invite-fixed NIP-59 (`21059`/`1059`) or direct `24133` |
+| `dapp://…?connect=v1`, `whisper://…?connect=v1` | `parseConnectorUri` (`dapp-connect/ercx`) | `Transport` + `ErcXDappConnect` / `ErcXDappConnectWallet` | Invite-fixed NIP-59 (`21059`/`1059`) or direct `24133` |
 | `wc:…@2?…` | `parseWcUri` (`@dapp-connect/sdk/walletconnect`) | `WalletConnectSession` | WC type 0/1 envelope |
 
-A failed parse or handshake MUST surface an error and MUST NOT retry with
-another parser or envelope mode.
+A failed parse or handshake surfaces an error; never retry with another parser
+or envelope mode.
 
-## 2. Standard NIP-46 (`@dapp-connect/sdk/nostrconnect`, `@dapp-connect/sdk/evm`)
+## 2. Standard NIP-46
 
-Use the same transport secret key for a side's `NostrConnection` and its
-`DappConnect` / `DappConnectWallet` instance. Keep account signing keys inside handlers.
+Use the same transport key for a side's `NostrConnection` and `DappConnect` /
+`DappConnectWallet`. Keep account signing keys inside handlers.
 
 ```ts
 import { NostrConnection, parseConnectionPointer } from '@dapp-connect/sdk/nostrconnect';
 import { DappConnect, DappConnectWallet } from '@dapp-connect/sdk/evm';
 
 const signerTransport = new NostrConnection({
-  secretKey: signerTransportKey,
-  relays,
-  relayInfo: true,
+  secretKey: signerTransportKey, relays, relayInfo: true,
 });
 const wallet = new DappConnectWallet({
   secretKey: signerTransportKey,
@@ -57,25 +45,24 @@ const clientTransport = new NostrConnection({ secretKey: clientTransportKey, rel
 const dapp = new DappConnect({
   secretKey: clientTransportKey,
   channel: clientTransport,
+  relays,
   permissions: ['eth_chainId', 'eth_accounts'],
   metadata: { name: 'Example' },
 });
 await dapp.connect(parseConnectionPointer(uri));
 ```
 
-- Throw `new Nip46AuthError(url)` inside a handler when out-of-band user
-  approval is required; finish with `wallet.respond(id, result)`.
-- Branch on `error instanceof Nip46Error` and `error.code` for protocol errors.
+- Throw `new Nip46AuthError(url)` inside a handler when user approval is
+  required; finish with `wallet.respond(id, result)`.
+- Branch on `error instanceof Nip46Error` and `error.code`.
+- `DappConnect.request(request, { chainId })` checks `eth_chainId` and throws
+  EIP-1193 `4901` on mismatch; `Rpc` forwards `EvmRequestContext` the same way.
 
-## 3. Current ERC-X core (`dapp-connect/ercx`, `@dapp-connect/sdk/evm`)
+## 3. ERC-X core and EVM facades
 
-This section composes the current implementation. The example explicitly uses
-legacy `web3`; the profile-specific differences below also cover `dapp` and
-`whisper`. It is not a second wire specification.
-
-`ErcXDappConnect` (default role `'dapp'`) and `ErcXDappConnectWallet` (default role
-`'wallet'`) expose an identical symmetric API over `ErcXTransport` and
-`ErcXSession`.
+`dapp-connect/ercx` exposes `Transport` and `Session`; the `wire/`, `transport/`,
+`session/`, and `methods/` folders are internal. The SDK facades default to role
+`dapp` for `ErcXDappConnect` and `wallet` for `ErcXDappConnectWallet`.
 
 ```ts
 import { ErcXDappConnect, ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
@@ -83,7 +70,7 @@ import { ErcXDappConnect, ErcXDappConnectWallet } from '@dapp-connect/sdk/evm';
 let activeChainId = 1;
 const dapp = new ErcXDappConnect({
   relays,
-  profile: 'web3',          // legacy default; use 'dapp' or 'whisper' for draft profiles
+  profile: 'dapp',          // default; 'whisper' for application RPC
   chainId: 1,
   origin: 'https://app.example',
   envelope: 'nip59',        // or 'nip44' (requires retention: 0)
@@ -97,6 +84,7 @@ const dapp = new ErcXDappConnect({
 
 const invite = await dapp.createInvite({
   authority: 'app.eth',
+  origin: 'https://app.example',
   manifest: './manifest.cbor',
   expiry: Math.floor(Date.now() / 1000) + 300,
 });
@@ -109,7 +97,7 @@ const wallet = new ErcXDappConnectWallet({
 });
 wallet.handleEvm('eth_chainId', (_params, context) => context.chainId);
 wallet.handleEvm('wallet_sendCalls', async ([bundle], context) => {
-  // context.chainId is already verified against bundle.chainId (4901 on mismatch)
+  // context.chainId is checked against bundle.chainId (-32602 on conflict)
   return executeBundle(bundle, context.chainId);
 });
 
@@ -118,95 +106,53 @@ await dapp.waitForSession();
 await dapp.select(['eth_chainId', 'wallet_sendCalls']);
 ```
 
-### Current ERC-X integration rules
+Integration rules (wire details stay in [DAPP-CONNECT](DAPP-CONNECT.md) and
+[lib/ERCX](lib/ERCX.md)):
 
-One-way [indexed request delivery](./research/SIMPLE-CHUNKS.md) and separate
-[recipient-routing research](./research/ROUTING.md) are **not implemented**; use
-`session.requestLarge(method, params?, options?)` and selected
-`session_payload_*` controls today. These wire identifiers and the `transfer`
-field are alpha names; they do not describe an ERC-X payment or manifest.
+- **Profiles:** `dapp` and `whisper` are fixed by the invitation scheme; SDK
+  facades reject opposite invitation directions. Pairing never authenticates a
+  claimed `role` or grants account access.
+- **Origin disclosure:** `session.state.remoteOrigin` is the peer's claimed
+  origin; wallet UI treats origin, authority, and manifest context as peer
+  claims unless locally bound.
+- **Effective chain (`dapp`):** `request.chainId ?? providerChainId?.() ??
+  session.state.chainId`, normalized to minimal hex. Conflicting
+  `wallet_sendCalls.chainId` or malformed/conflicting
+  `wallet_watchAsset.options.chainId` return `-32602`; `4901` means the
+  provider cannot service the chain while connected elsewhere.
+- **Method admission:** `select(methods)` sets directional transport
+  admission only. Base controls are always available; `session_batch`,
+  `session_event` (`dapp` only), and `session_reconnect` are optional and must
+  be selected per direction. Unselected calls return `4100`; malformed
+  bound-peer controls close the session.
+- **Handler results:** must be JSON-serializable; `undefined`/`BigInt` return
+  `-32603` (`session_batch` keeps per-item errors). Wholly rejected batches
+  return `-32602` without dispatch or close.
+- **Chunking:** `requestChunked()` fragments requests explicitly; oversized
+  responses chunk automatically when selected. Chunk controls cannot be
+  disabled via `optionalControls`; relay sizing uses the agreed intersection.
+- **Reconnect:** `await endpoint.reconnect({ relays? })` rotates the transport
+  key, updates the transport-key NIP-42 scope when no application `authSigner`
+  is configured, confirms with `session_ping`, and keeps selections. See [lib/ERCX](lib/ERCX.md) for bounds and failure behavior.
 
-- **Origin disclosure:** `session.state.remoteOrigin` holds the peer's claimed
-  origin (`session_connect.origin` from the peer that sends `session_connect`,
-  or the invite URI `origin` for the side that created it). Wallets MUST treat `remoteOrigin`, URI authority, and manifest
-  bindings as peer claims unless verified by a trusted local context.
-- **Effective chain (`dapp` and legacy `web3` profiles):** `handleEvm` resolves
-  `request.chainId ?? providerChainId?.() ?? session.state.chainId`, normalizes
-  it to minimal hex, and passes it as `context.chainId`. `wallet_sendCalls`
-  fails with `-32602` for a missing or malformed `chainId` and with `4901` for
-  a different chain; `wallet_watchAsset` uses the same distinction for its
-  optional `options.chainId`.
-- **Method admission:** `select(methods)` updates directional transport
-  admission (`selectedOutbound` / `selectedInbound`). It never grants wallet
-  permissions or signing approval. `remoteCapabilities()` lists peer-advertised
-  methods; a feature requiring multiple optional controls is usable only when
-  its full control set is selected in each sending direction. There is no
-  implicit session-wide optional-feature mode.
-- **Control versus application methods:** Base controls (`session_connect`,
-  `session_capabilities`, `session_select`, `session_ping`, `session_close`)
-  are always available. Legacy `web3` pairs on `session_connect` alone; `dapp`
-  and `whisper` also require the confirmation `session_ping` before either side
-  dispatches application requests. `session_batch`, `session_event` (`dapp` and
-  legacy `web3` only),
-  `session_reconnect`, and the `session_payload_*` pair are **optional
-  controls**: advertise them via `session_capabilities` and select them per
-  direction like application methods before calling `batch()`, `emit()`,
-  `reconnect()`, or `requestLarge()`. Unselected calls reply `4100`;
-  `optionalControls` in the endpoint/session options narrows what your side
-  supports. `capabilities()` lists local app methods + optional controls;
-  `remoteCapabilities()` probes the peer.
-- **Large requests:** `requestLarge(method, params?, options?)` splits an oversized
-  application request into hash-verified `session_payload_part` events and a
-  final `session_payload_commit`; the peer replies `missing` indices or
-  `{ response }` after reassembly. It is explicit — ordinary `request()` never
-  fragments, and the same EVM method/result schema applies. See the
-  [optional request-chunking wire](./lib/ERCX-CHUNKING.md) for bounds, caching,
-  and replay rules; it adds no private routing, compression, or chunked
-  responses.
-- **Key rotation:** `await endpoint.reconnect({ relays? })` rotates the
-  transport key, updates the `RelayScope` NIP-42 identity, confirms with
-  `session_ping` within 5 s, and preserves method selections.
+## 4. Manifest and ENS
 
-## 4. Decentralized Application Manifest and ENSv2 (`@dapp-connect/sdk/manifest`, `@dapp-connect/sdk/ens`)
+Manifest verification stays in `@dapp-connect/sdk/manifest`. Discovery accepts
+an explicit CID or relative path only; name resolution (ENS/DNS/NIP-05) is
+host-owned through `@dapp-connect/sdk/ens` or application code. The manifest
+format is independent of the SDK EVM [`EvmAccessManifest`](lib/EVM.md#41-access-manifest)
+overlay; neither grants session or wallet permission.
 
-Manifest discovery and verification run in the SDK outside transport. The
-DAG-CBOR dapp manifest is independent of the SDK EVM connector's
-[JSON access-manifest overlay](lib/EVM.md#41-access-manifest); neither is a
-session permission grant.
-
-The API stages have separate responsibilities:
-
-| Stage | API / owner | Result does not establish |
+| Stage | API | Result does not establish |
 |---|---|---|
-| Location | `discoverManifest` | Availability, integrity, peer ownership |
-| Structure and CID | `fetchManifest` | Signature validity or trusted origin context |
-| Signatures | `verifyManifestSignatures` | That the signer owns the claimed origin or contract |
-| Leaf content | `ManifestBlockLoader` | ABI correctness for deployed code or approval |
-| Presentation and use | Host + `buildManifestPresentation` | Authorization from metadata alone |
-
-Pass the already-decoded `parsedUri.manifest` value to `discoverManifest`.
-Inline invitation encoding and piggybacked setup selection remain
-[research](research/TRANSPORT.md#research-only), not current SDK/core parsing or session
-behavior. Do not feed an experimental form to the `v1` URI parser.
-An explicit relative path has no remaining percent escapes after the URI's
-single query decode; a present but empty ENS text record fails discovery
-instead of falling through to contenthash.
-The following is API composition, not a complete clear-signing policy; the
-host must treat signature-verification rejection as manifest failure and check
-the session-origin and trusted-context binding before presenting metadata as
-authenticated. An empty verified-signature list authenticates no signer;
-ERC-1271 verification requires an injected chain verifier.
-
-Contract `standards` (for example `erc20`) are bounded publisher claims in the
-manifest presentation; they do not prove interface compliance or grant wallet
-permissions. Bind the origin/ENS/signer, verify linked ABI/clear-signing bytes,
-and check chain, address, method, and approval before programmatic calls.
+| Location | `discoverManifest` | Availability, integrity, ownership |
+| Structure/CID | `fetchManifest` | Signature validity or trusted context |
+| Signatures | `verifyManifestSignatures` | Ownership of name/contract |
+| Leaf bytes | `ManifestBlockLoader` | ABI correctness or approval |
+| Display/use | `buildManifestPresentation` + host | Authorization |
 
 ```ts
-import { createPublicClient, http } from 'viem';
-import { mainnet } from 'viem/chains';
-import { parseErcXConnectorUri } from 'dapp-connect/ercx';
-import { EnsResolver, EnsResolverCache } from '@dapp-connect/sdk/ens';
+import { parseConnectorUri } from 'dapp-connect/ercx';
 import {
   ManifestBlockLoader,
   buildManifestPresentation,
@@ -217,18 +163,10 @@ import {
   manifestRootCid,
 } from '@dapp-connect/sdk/manifest';
 
-const parsed = parseErcXConnectorUri(invite);
-const ensClient = createPublicClient({ chain: mainnet, transport: http(rpcUrl) });
-const ens = new EnsResolver({
-  client: ensClient,
-  cache: new EnsResolverCache({ ttlMs: 300_000, maxEntries: 256 }),
-});
-
+const parsed = parseConnectorUri(invite);
 const location = await discoverManifest({
   connectorOrigin: parsed.origin,
   manifest: parsed.manifest,
-  authority: parsed.authority,
-  ens: { textRecord: (name, key) => ens.text(name, key) },
 });
 const cidResolver = createGatewayCidResolver({ gateway: gatewayUrl });
 const fetched = await fetchManifest(location, { cidResolver });
@@ -240,76 +178,85 @@ const loader = new ManifestBlockLoader(fetched.root, { cidResolver });
 const presentation = buildManifestPresentation(fetched.root, { loadedBlocks: [] });
 ```
 
-- `createGatewayCidResolver` verifies direct CID responses only. It rejects
-  ENSIP-7 content-root paths: a plain gateway path response cannot prove
-  inclusion under the ENS contenthash. Supply a custom trustless UnixFS
-  resolver for `ens-contenthash` locations or treat discovery as failed.
-- `discoverManifest` selects at most one location and never falls through on
-  retrieval or validation failure.
-- `ManifestBlockLoader` verifies each block's CID, media type, role limit,
-  exact `BlockInfo.size`, and the 8 MiB total fetch budget, coalescing concurrent
-  loads of the same CID.
-- `presentation.metadata` is always `'unverified'`; clear signing requires a
-  verified block, an established binding, and matching chain/address/selector.
+- `loadManifestPresentation` is display-only and performs no signature checks.
+- `loadSignedManifestPresentation` verifies every envelope signature against
+  the CID-linked root and requires at least one signature. Optional
+  `trustedOrigin` requires a matching origin binding; `trustedSigners` requires
+  one verified allowlisted signer; `erc1271` is the only chain-state hook.
+- Manifest contract `standards` are publisher claims, not compliance proofs.
+  Bind application origin/identity and signer, verify linked bytes, and check
+  chain, address, method, and approval before programmatic calls.
+- `createGatewayCidResolver` verifies direct CID responses only; no content-root
+  paths or contenthash proof. DAG-PB/UnixFS and gateway-decoded file bodies fail
+  closed.
 
-## 5. Relay Pool, NIP-42, NIP-11, and Diagnostics
+## 5. Relay pool and diagnostics
 
-- **Pooling:** `RelayPool` isolates `SimplePool` sockets by NIP-42 auth
-  identity. Pass a shared `RelayPool` (or rely on `sharedRelayPool()`) across
-  sessions; pass `authSigner` when authenticating with an application key
-  (which receives an isolated pool scope).
-- **Readiness:** Transports await NIP-11 discovery (when `relayInfo` is set) and
-  subscription `EOSE` before publishing handshakes or requests; never insert
-  fixed sleeps.
-- **Diagnostics:** Pass `debug: recorder.handler` (`DebugRecorder` from
-  `dapp-connect/shared`) only when troubleshooting or testing. Diagnostics never
-  include plaintext payloads, keys, secrets, addresses, or WC topics.
+- `RelayPool` isolates `SimplePool` sockets by NIP-42 auth identity; share one
+  pool across sessions or rely on `sharedRelayPool()`. An application
+  `authSigner` receives an isolated scope.
+- `subscribeRelays` is the per-relay admission seam: NIP-67 EOSE hints,
+  NIP-42 `auth-required:` retry, and CLOSED reasons. Transports await readiness
+  and NIP-11 evidence before publishing; never use fixed sleeps.
+- Pass `debug: recorder.handler` (`DebugRecorder` from `dapp-connect/shared`)
+  only for troubleshooting; diagnostics omit plaintext, keys, secrets,
+  addresses, and WC topics.
 
 ## 6. SDK UI and local operations
 
-`dapp-connect` exports Dapp Connect transport and relay primitives through `./ercx`,
-`./pool`, `./relay-info`, and `./shared`; it never imports the SDK.
-`@dapp-connect/sdk` exports application and
-optional protocol modules through `./evm`, `./manifest`, `./ipld`,
+Core package subpaths: `dapp-connect/ercx`, `/pool`, `/relay-info`,
+`/relay-subscription`, `/shared`. SDK subpaths: `./evm`, `./manifest`, `./ipld`,
 `./connectors`, `./ui`, `./capabilities`, `./ens`, `./identity`, `./catalog`,
-`./relays`, `./state`, `./nostrconnect`, and `./walletconnect`. See
-[module contracts](SPEC-INDEX.md) for ownership.
+`./relays`, `./state`, `./nostrconnect`, `./walletconnect`.
 
-`ConnectModal` hosts separate NIP-46 (`auto`, `invite`, `qr`, `link`), ERC-X
-(`ercx`, `ercxAccept`, `ercxWallet`, `ercxWalletInvite`) and WalletConnect
-entries. It owns display, QR, paste/scan, focus, and expiry—not accounts,
-approval, or WC runtime. Closing before connection cancels pairing; closing
-after connection leaves the active session with the host. Set
-`profile: 'dapp'` or `profile: 'whisper'` on an ERC-X endpoint before using
-the corresponding draft scheme. QR ERC-X connectors require `prepare()` before
-`connect()` and accept only their prepared invitation; paste connectors accept
-the peer's invitation. `web`/`memory`
-storage is for application state; plain localStorage MUST NOT hold keys or
-one-time secrets in production. Debug callbacks are opt-in and bounded; omit
-them in production.
+`ConnectModal` hosts separate NIP-46, ERC-X (`ercx`, `ercxAccept`, `ercxWallet`,
+`ercxWalletInvite`), and WalletConnect entries. It owns display/QR/paste/focus/
+expiry, not accounts or approval; flow labels (`qrHint`, `pasteHint`,
+`pasteStatus`, `waiting`) are host-overridable so each step has distinct copy. Browser examples expose only `dapp://` and
+`whisper://`; NIP-46 and WalletConnect remain separate SDK modules. `web`/
+`memory` state is for application data; plain localStorage MUST NOT hold keys
+or one-time secrets in production. Demo composition lives in
+`example/shared/ercx-demo.ts` (endpoint options with `relayInfo: true`,
+disclosure views, manifest preview input, selection wait, and reconnect
+helper, `settings-ui.ts` for structured config/relay allowlist display); both
+browser sides and shared demo modules import only declared
+`@dapp-connect/sdk/*` subpaths. The wallet example derives its EVM account and
+signing key in memory from a WebAuthn PRF passkey; localStorage stores only
+credential IDs, addresses, and the theme. Example settings separate runtime
+configuration, relay policy/allowlist, and persistence; development registers no
+service worker, while production uses per-app cache prefixes and user-approved
+updates.
 
-The local relays (`relay/nostr/`, `relay/walletconnect/`) are in-memory test
-fixtures, not production infrastructure. `bun run relay` serves Nostr on
-`ws://127.0.0.1:4444/relay`; `bun run relay:wc` serves WC on
-`ws://127.0.0.1:4445`. They discard state on shutdown; the Nostr fixture
-supports optional NIP-42 write authentication. Query current NIP-11 limits
-and read/write policies before relying on any public relay; historical
-measurements are not availability guarantees.
+`bun run build:site` emits `dist/index.html` (home with docs links),
+`dist/docs/`, `dist/dapp/`, and `dist/wallet/`; relative links fit a GitHub
+Pages user or project site, and `.github/workflows/pages.yml` deploys `dist`.
+Production/static builds default to public relays (`wss://relay.damus.io/`,
+`wss://relay.nostr.net/`, `wss://relay.primal.net/`); set `VITE_NOSTR_RELAYS` or
+`VITE_USE_LOCAL_RELAY=1` for a local build. Demo connect/request timeouts
+default to 120 s (`VITE_ERCX_CONNECT_TIMEOUT_MS`,
+`VITE_ERCX_REQUEST_TIMEOUT_MS`); the QR expiry matches the connect bound.
+
+Local relays (`relay/nostr/`, `relay/walletconnect/`) are in-memory development
+fixtures: `bun run relay` (`ws://127.0.0.1:4444/relay`) and `bun run relay:wc`
+(`ws://127.0.0.1:4445`). They discard state on shutdown. Browser smoke checks
+use Playwright MCP against `bun run relay`, `bun run dev:dapp`, and
+`bun run dev:wallet`; `ui-tests/` remains an optional CLI harness with port
+overrides `PW_DAPP_PORT`/`PW_WALLET_PORT`. Query live relay NIP-11 policy before
+relying on public relays.
 
 ```sh
-bun run test:core && bun run test:sdk && bun run test:boundary && bun run test:research && bun run check:docs
-bun run typecheck && bun run build && bun run build:examples && bun run test:pack
-bun run test:relay && bun run test:relay:wc && bun run test:ui
+bun run test:core && bun run test:sdk && bun run test:boundary
+bun run test:research && bun run check:docs && bun run check:raw
+bun run typecheck && bun run build && bun run build:examples
+bun run build:site   # dist/: home + rendered docs + /dapp + /wallet
+bun run test:pack && bun run test:relay && bun run test:relay:wc
 bun run test:relay:go     # optional Go relay fixture
 bun run test:external     # opt-in configured independent peers/relays
 git diff --check
 ```
 
-Package tests live in `core/tests/` and `sdk/tests/`; cross-package tests in
-`tests/`, browser tests in `ui-tests/`. Playwright defaults to dapp/wallet
-ports `5173`/`5174` (`PW_DAPP_PORT`, `PW_WALLET_PORT` override; set
-`PW_REUSE_SERVER=1` only for servers you intend to test). External probes use
-`.env.example` inputs; unset checks skip, configured failures fail, and secrets
-are not logged. Only probe third-party relays with permission. For exact
-external coverage and outstanding interoperability gates see [status](STATUS.md)
-and [work plan](TASK.md).
+External probes run sequentially: `EXTERNAL_DELAY_MS` (default `2000`) between
+checks and `EXTERNAL_TIMEOUT_MS` (default `30000`) per operation. Unset checks
+skip; configured failures fail; secrets are not logged. Probe third-party
+relays only with permission. Inputs are in `.env.example`; outstanding gates
+are in [STATUS](STATUS.md) and [TASK](TASK.md).

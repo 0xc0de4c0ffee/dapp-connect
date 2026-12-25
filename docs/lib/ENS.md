@@ -4,9 +4,11 @@ Status: alpha. SDK/application-only. Not an ERC-X wire requirement.
 
 ## 1. Scope
 
-ENSv2 reads for application identity and manifest discovery through viem. The
-SDK does not implement namehash, DNS encoding, Universal Resolver ABI calls,
-ENSIP-21 batch gateways, or CCIP-Read. ERC-X core never imports this module.
+ENSv2 reads for application identity through viem. Manifest discovery never
+calls ENS; hosts may combine this module with explicit manifest references.
+The SDK adds no namehash, DNS encoding, Universal Resolver ABI, ENSIP-21
+batch-gateway, or CCIP-Read implementation of its own; viem supplies those.
+ERC-X core never imports this module.
 
 ## 2. API
 
@@ -60,4 +62,4 @@ process-memory only and is never authorization.
 ## 6. References
 
 ENSIP-9, ENSIP-10, ENSIP-11, ENSIP-15, ENSIP-19, ENSIP-21, ENSIP-23, EIP-3668;
-viem ENS actions; `docs/research/ECOSYSTEM.md#names-ens-and-manifests`.
+viem ENS actions; [names and identity](../research/ECOSYSTEM.md#names-and-identity).

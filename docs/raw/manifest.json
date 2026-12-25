@@ -1,0 +1,171 @@
+{
+  "type": "manifest",
+  "root": {
+    "version": 1,
+    "name": "Example application",
+    "updatedAt": 1800000000,
+    "description": "Content-addressed context, not a permission grant.",
+    "methods": [
+      "eth_call",
+      "eth_chainId"
+    ],
+    "icon": {
+      "/": "bafkreidrzaolrcziiqvwwldcawijleqgkrsj7wdppgvft2fc2jls5yfcly"
+    },
+    "maintainers": [
+      "Test publisher"
+    ],
+    "contracts": [
+      {
+        "chainId": 1,
+        "address": "0x2222222222222222222222222222222222222222",
+        "name": "Example token",
+        "standards": [
+          20
+        ],
+        "abi": {
+          "/": "bafkreid7lzaejbzy5xdtzwcnefhh3sxbv6zue2oh35ln62ir4hexc32x2u"
+        },
+        "clearSigning": {
+          "/": "bafkreihuu7cvmzna5qug6u7ve57mh7ojkisulzobj2cjpxq5aexv436k4m"
+        }
+      }
+    ],
+    "agents": {
+      "/": "bafkreie7t3y6ez2hc7jwj6bamfvgzcjsnrbsvhlxw72t25u2vs46njsnhq"
+    },
+    "blocks": {
+      "bafkreid7lzaejbzy5xdtzwcnefhh3sxbv6zue2oh35ln62ir4hexc32x2u": {
+        "size": 151,
+        "mediaType": "application/json"
+      },
+      "bafkreihuu7cvmzna5qug6u7ve57mh7ojkisulzobj2cjpxq5aexv436k4m": {
+        "size": 454,
+        "mediaType": "application/json"
+      },
+      "bafkreidrzaolrcziiqvwwldcawijleqgkrsj7wdppgvft2fc2jls5yfcly": {
+        "size": 92,
+        "mediaType": "image/svg+xml"
+      },
+      "bafkreie7t3y6ez2hc7jwj6bamfvgzcjsnrbsvhlxw72t25u2vs46njsnhq": {
+        "size": 73,
+        "mediaType": "text/markdown"
+      }
+    }
+  },
+  "leaves": [
+    {
+      "role": "abi",
+      "cid": "bafkreid7lzaejbzy5xdtzwcnefhh3sxbv6zue2oh35ln62ir4hexc32x2u",
+      "codec": "raw",
+      "mediaType": "application/json",
+      "bytesBase64": "W3sidHlwZSI6ImZ1bmN0aW9uIiwibmFtZSI6ImJhbGFuY2VPZiIsInN0YXRlTXV0YWJpbGl0eSI6InZpZXciLCJpbnB1dHMiOlt7Im5hbWUiOiJvd25lciIsInR5cGUiOiJhZGRyZXNzIn1dLCJvdXRwdXRzIjpbeyJuYW1lIjoiIiwidHlwZSI6InVpbnQyNTYifV19XQ==",
+      "raw": [
+        {
+          "type": "function",
+          "name": "balanceOf",
+          "stateMutability": "view",
+          "inputs": [
+            {
+              "name": "owner",
+              "type": "address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "",
+              "type": "uint256"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "clearSigning",
+      "cid": "bafkreihuu7cvmzna5qug6u7ve57mh7ojkisulzobj2cjpxq5aexv436k4m",
+      "codec": "raw",
+      "mediaType": "application/json",
+      "bytesBase64": "eyIkc2NoZW1hIjoiaHR0cHM6Ly9laXBzLmV0aGVyZXVtLm9yZy9hc3NldHMvZWlwLTc3MzAvZXJjNzczMC12Mi5zY2hlbWEuanNvbiIsImNvbnRleHQiOnsiJGlkIjoiRXhhbXBsZSB0b2tlbiIsImNvbnRyYWN0Ijp7ImRlcGxveW1lbnRzIjpbeyJjaGFpbklkIjoxLCJhZGRyZXNzIjoiMHgyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyIn1dfX0sIm1ldGFkYXRhIjp7Im93bmVyIjoiRXhhbXBsZSIsImNvbnRyYWN0TmFtZSI6IkV4YW1wbGUgdG9rZW4iLCJpbmZvIjp7InVybCI6Imh0dHBzOi8vZXhhbXBsZS5vcmcifX0sImRpc3BsYXkiOnsiZm9ybWF0cyI6eyJiYWxhbmNlT2YoYWRkcmVzcyBvd25lcikiOnsiaW50ZW50IjoiQ2hlY2sgYmFsYW5jZSIsImZpZWxkcyI6W3sicGF0aCI6Im93bmVyIiwibGFiZWwiOiJPd25lciIsImZvcm1hdCI6ImFkZHJlc3NOYW1lIn1dfX19fQ==",
+      "raw": {
+        "$schema": "https://eips.ethereum.org/assets/eip-7730/erc7730-v2.schema.json",
+        "context": {
+          "$id": "Example token",
+          "contract": {
+            "deployments": [
+              {
+                "chainId": 1,
+                "address": "0x2222222222222222222222222222222222222222"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "owner": "Example",
+          "contractName": "Example token",
+          "info": {
+            "url": "https://example.org"
+          }
+        },
+        "display": {
+          "formats": {
+            "balanceOf(address owner)": {
+              "intent": "Check balance",
+              "fields": [
+                {
+                  "path": "owner",
+                  "label": "Owner",
+                  "format": "addressName"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "role": "icon",
+      "cid": "bafkreidrzaolrcziiqvwwldcawijleqgkrsj7wdppgvft2fc2jls5yfcly",
+      "codec": "raw",
+      "mediaType": "image/svg+xml",
+      "bytesBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxyZWN0IHdpZHRoPSIxIiBoZWlnaHQ9IjEiLz48L3N2Zz4=",
+      "raw": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><rect width=\"1\" height=\"1\"/></svg>"
+    },
+    {
+      "role": "agents",
+      "cid": "bafkreie7t3y6ez2hc7jwj6bamfvgzcjsnrbsvhlxw72t25u2vs46njsnhq",
+      "codec": "raw",
+      "mediaType": "text/markdown",
+      "bytesBase64": "IyBFeGFtcGxlIGFwcGxpY2F0aW9uCgpVbnRydXN0ZWQgcHVibGlzaGVyIGNvbnRleHQ7IG5ldmVyIGF1dGhvcml6YXRpb24uCg==",
+      "raw": "# Example application\n\nUntrusted publisher context; never authorization.\n"
+    }
+  ],
+  "variants": [
+    {
+      "codec": "dag-cbor",
+      "root": {
+        "cid": "bafyreiem47liyzc3ozokgshsxwkcaknfblwwxjuqrxopin5zozwcb3igya",
+        "bytesBase64": "qmRpY29u2CpYJQABVRIgccgcuIsoRCtrLGIFkJWSBlRkn9hveapZ6KLSVy7gol5kbmFtZXNFeGFtcGxlIGFwcGxpY2F0aW9uZmFnZW50c9gqWCUAAVUSIJ+e8eJnRxfTZPggYWpsiTJsQyqdd7f1PXaarLnmpk08ZmJsb2Nrc6R4O2JhZmtyZWlkN2x6YWVqYnp5NXhkdHp3Y25lZmhoM3N4YnY2enVlMm9oMzVsbjYyaXI0aGV4YzMyeDJ1omRzaXplGJdpbWVkaWFUeXBlcGFwcGxpY2F0aW9uL2pzb254O2JhZmtyZWlkcnphb2xyY3ppaXF2d3dsZGNhd2lqbGVxZ2tyc2o3d2RwcGd2ZnQyZmMyamxzNXlmY2x5omRzaXplGFxpbWVkaWFUeXBlbWltYWdlL3N2Zyt4bWx4O2JhZmtyZWllN3QzeTZlejJoYzdqd2o2YmFtZnZnemNqc25yYnN2aGx4dzcydDI1dTJ2czQ2bmpzbmhxomRzaXplGElpbWVkaWFUeXBlbXRleHQvbWFya2Rvd254O2JhZmtyZWlodXU3Y3Ztem5hNXF1ZzZ1N3ZlNTdtaDdvamtpc3Vsem9iajJjanB4cTVhZXh2NDM2azRtomRzaXplGQHGaW1lZGlhVHlwZXBhcHBsaWNhdGlvbi9qc29uZ21ldGhvZHOCaGV0aF9jYWxsa2V0aF9jaGFpbklkZ3ZlcnNpb24BaWNvbnRyYWN0c4GmY2FiadgqWCUAAVUSIH9eQESHOO3HPNhNIU59yuGvs0Jpx99W32kR4clxb1fVZG5hbWVtRXhhbXBsZSB0b2tlbmdhZGRyZXNzeCoweDIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjJnY2hhaW5JZAFpc3RhbmRhcmRzgRRsY2xlYXJTaWduaW5n2CpYJQABVRIg9KfFVmWg7ChvU/UnfsP9yVIlReXBToSX3h0BL15vyuNpdXBkYXRlZEF0GmtJ0gBrZGVzY3JpcHRpb254MkNvbnRlbnQtYWRkcmVzc2VkIGNvbnRleHQsIG5vdCBhIHBlcm1pc3Npb24gZ3JhbnQua21haW50YWluZXJzgW5UZXN0IHB1Ymxpc2hlcg=="
+      },
+      "envelope": {
+        "cid": "bafyreiewfqddy4iyoa2v5mu26vpj7aeau6iks2exvqahc5dv2kj7vekccm",
+        "bytesBase64": "o2Ryb2902CpYJQABcRIgjOfWjGRbdlyjSPK9lCAppQrta6aQjdz0N7l2bCDtBsBndmVyc2lvbgFqc2lnbmF0dXJlc4KiZnNpZ25lcnhLbm9zdHI6MTIzNzplNDkzZGJmMWMxMGQ4MGYzNTgxZTQ5MDQ5MzBiMTQwNGNjNmMxMzkwMGVlMDc1ODQ3NGZhOTRhYmU4YzRjZDEzaXNpZ25hdHVyZXiANDNjZGU5MDYzNjA5MDFlNWU4ZDRmZTE5NzEzMjhkOTM1Y2JkMDU0YWEyMDcwOWRiOTk2ZDUzNWRiMzc1NmZlNTE0NThmODdkYTMyZDI3ZmE3Mzg4MzIwNzMxNTY0ZWJhZTExN2E4NzUyZTNkZjM3YWYzNWM5YzYxNjgyZWFmYzSiZnNpZ25lcngzZWlwMTU1OjE6MHgxZWZmNDdiYzNhMTBhNDVkNGIyMzBiNWQxMGUzNzc1MWZlNmFhNzE4aXNpZ25hdHVyZXiEMHhkMmUzMDE1YjE1YmQ1MzViNGVkOTU1ZTAyMDA2ODBjMmJmZWYyZmQ5OTNkZDFmYTEyY2RmMmU5MjIxMTdhMDEzMzA2NmRlYmUzYTU4MTYyYjEwYjIyNDFkZGEyYzNhZjEwYjZmYzI5MzA1YzkwNDI0NDdjMzZiYmRjZDA0YWI2NTFi",
+        "raw": {
+          "version": 1,
+          "root": {
+            "/": "bafyreiem47liyzc3ozokgshsxwkcaknfblwwxjuqrxopin5zozwcb3igya"
+          },
+          "signatures": [
+            {
+              "signer": "nostr:1237:e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+              "signature": "43cde906360901e5e8d4fe1971328d935cbd054aa20709db996d535db3756fe51458f87da32d27fa7388320731564ebae117a8752e3df37af35c9c61682eafc4"
+            },
+            {
+              "signer": "eip155:1:0x1eff47bc3a10a45d4b230b5d10e37751fe6aa718",
+              "signature": "0xd2e3015b15bd535b4ed955e0200680c2bfef2fd993dd1fa12cdf2e922117a0133066debe3a58162b10b2241dda2c3af10b6fc29305c9042447c36bbdcd04ab651b"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

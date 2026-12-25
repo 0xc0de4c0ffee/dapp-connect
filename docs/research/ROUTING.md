@@ -1,37 +1,7 @@
-# Per-message recipient routing (research, separate from chunking)
+# Per-message inbox (deferred research)
 
-No new recipient keys, ECDH scheme, HKDF, or private inbox exist in current core
-or the draft. The selected envelope encrypts to the peer's ephemeral pairwise
-key with the standard `p` tag. A relay can still observe `p`, timing, size,
-relay choice, and possibly NIP-42 identity; changing `p` is not anonymity.
+The [session draft](../DAPP-CONNECT.md) uses one pairwise recipient `p` per key epoch; it defines no additional inbox, routing version, or private relay. Public relays still see `p`, time, size and relay choice; NIP-42 authentication can identify a subscriber.
 
-## If a fresh inbox is required
+A future independent inbox would require: (1) receiver generates random secp256k1 `(r,R)` unrelated to account/session keys and readies `#p=R` on the agreed relays; (2) receiver returns `R` in an authenticated encrypted ACK bound to transfer, call and deadline; (3) sender verifies the binding and encrypts to `R` with NIP-44; (4) both discard staging/subscriptions and erase `r` at completion, expiry, reconnect or close. It needs explicit selection/versioning and cannot fall back to session `p` on relay-auth failure.
 
-Use an independently random receiver key per byte sequence or bounded exchange,
-not a deterministic tweak of the session secret:
-
-1. Receiver creates fresh secp256k1 secret `r` and public `R`; neither is an EVM
-   account key. It subscribes to `#p=R` on the existing relay intersection and
-   checks NIP-42 read access.
-2. Receiver sends `R` in an authenticated, encrypted readiness ACK bound to the
-   call, transfer, deadline, and verified peer.
-3. Sender checks that binding before publishing. It uses the session envelope
-   and sender transport key; NIP-44 supplies the specified ECDH/HKDF/encryption.
-4. Verify the full message and binding after all parts. Erase `r` and release
-   the extra subscription on success, expiry, reconnect, or close.
-
-The data hash is an integrity commitment, not an ECDH salt. New routing needs
-its own advertised, selected wire version; failure must not fall back to the
-session `p`. Hostile relay read policy can make the mode unusable.
-
-## Why a sender-known tweak is unsafe
-
-With session keys `a,A` and receiver `d,P`, both sides can compute
-`S=x(aP)=x(dA)`. If the sender derives `Q=P+tG`, the receiver computes
-`q=d+t mod n`; disclosing `q` reveals `d=q-t mod n`, exposing the session key.
-Extra salt, data hashing, or sender ephemeral ECDH does not repair that algebra.
-A separately provisioned base key isolates the session key but still exposes
-that base if one derived key leaks.
-
-Prefer fresh independent receiver keys with an authenticated exchange, or keep
-the session `p`. No routing experiment authorizes wallet actions.
+Do not derive `R` by sender-known tweak of the session key: for receiver `(d,P)` and `Q=P+tG`, `q=d+t mod n`, so exposure of `q` and `t` reveals `d=q-t mod n`. Extra hashing/HKDF does not change that algebra. A separately provisioned base key isolates the session but has the same derived-key leakage risk. Data hashes commit integrity, not a new shared ECDH secret. This mode is unimplemented and grants no wallet permission.

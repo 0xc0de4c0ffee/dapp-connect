@@ -14,6 +14,23 @@ test('validates and normalizes transport relay lists', () => {
   transport.close();
 });
 
+test('closing transport settles readiness and disposes subscriptions once', async () => {
+  let closed = 0;
+  const pool = {
+    subscribeMany: () => ({ close: () => { closed++; } }),
+  } as unknown as SimplePool;
+  const transport = new NostrConnection({
+    relays: ['wss://relay.example'], pool,
+  });
+  const unsubscribe = transport.subscribe(() => {});
+  const ready = transport.ready();
+  transport.close();
+  await ready;
+  expect(closed).toBe(1);
+  unsubscribe();
+  expect(closed).toBe(1);
+});
+
 test('sends direct NIP-46 events and supports partial relay success', async () => {
   const senderKey = generateSecretKey();
   const recipientKey = generateSecretKey();

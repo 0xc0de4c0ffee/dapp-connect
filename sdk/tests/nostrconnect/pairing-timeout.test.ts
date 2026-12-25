@@ -60,3 +60,18 @@ test('pairing timeout must be a positive safe integer', async () => {
   const client = new NostrConnectClient({ secretKey: key, channel, pairingTimeoutMs: 0 });
   await expect(client.connect(pointer)).rejects.toThrow('NIP-46 pairing timeout is invalid');
 });
+
+test('rejects a non-HTTP auth_url callback value', async () => {
+  const channel = new TestChannel();
+  const peer = getPublicKey(generateSecretKey());
+  const rpc = new ConnectionRpc(channel, peer, relays, () => {
+    throw new Error('callback must not run');
+  });
+  rpc.start();
+  const pending = rpc.request('sign_event');
+  await Bun.sleep(0);
+  const id = (JSON.parse(channel.sent[0]!.payload) as { id: string }).id;
+  channel.receive(peer, JSON.stringify({ id, result: 'auth_url', error: 'javascript:alert(1)' }));
+  await expect(pending).rejects.toThrow('authorization URL is invalid');
+  rpc.close();
+});

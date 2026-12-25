@@ -11,7 +11,7 @@ function port(name: string, fallback: number): number {
 const localWallet = process.env.DEMO_WALLET_URL === undefined;
 const dappPort = port('PW_DAPP_PORT', 5173);
 const walletPort = localWallet ? port('PW_WALLET_PORT', 5174) : 5174;
-if (dappPort === 4444 || dappPort === 4445) {
+if (dappPort === 4444) {
   throw new Error('PW_DAPP_PORT must not collide with a local relay port');
 }
 if (localWallet && walletPort === dappPort) {
@@ -31,12 +31,6 @@ const servers: Array<{
   {
     command: 'bun run relay',
     port: 4444,
-    reuseExistingServer,
-    timeout: 30_000,
-  },
-  {
-    command: 'bun run relay:wc',
-    port: 4445,
     reuseExistingServer,
     timeout: 30_000,
   },

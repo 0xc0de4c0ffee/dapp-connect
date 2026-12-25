@@ -1,6 +1,6 @@
-import { assertEvmChainId, type Requester } from 'dapp-connect/shared';
+import { assertEvmChainId, utf8Size, type Requester } from 'dapp-connect/shared';
 import { parseCid } from '../ipld/cid.ts';
-import { argsHash, encodeFunctionCall } from './abi.ts';
+import { argsHash, encodeFunctionCall } from './abi-codec.ts';
 import {
   manifestCid,
   parseAccessManifest,
@@ -76,7 +76,7 @@ function jsonBytes(value: unknown, label: string): number {
     throw new Error(`${label} is not serializable`);
   }
   if (encoded === undefined) throw new Error(`${label} is invalid`);
-  return new TextEncoder().encode(encoded).byteLength;
+  return utf8Size(encoded);
 }
 
 function callParams(call: EvmCall, chainId?: string): EvmCallData {
@@ -110,6 +110,8 @@ function callParams(call: EvmCall, chainId?: string): EvmCallData {
 }
 
 export class EvmConnector {
+  #acknowledged: EvmManifestAck | undefined;
+
   constructor(
     readonly requester: Requester,
     readonly chainId?: string,
@@ -117,8 +119,14 @@ export class EvmConnector {
     if (chainId !== undefined) assertEvmChainId(chainId);
   }
 
+  /** Last accepted access-manifest acknowledgement, retained for host policy only. */
+  get acknowledged(): EvmManifestAck | undefined {
+    return this.#acknowledged === undefined ? undefined : { ...this.#acknowledged };
+  }
+
   /** Dapp → wallet: provide the manifest/ABI context; both ack the same CID. */
   async announce(manifest: EvmAccessManifest): Promise<EvmManifestAck> {
+    this.#acknowledged = undefined;
     const normalized = parseAccessManifest(manifest);
     if (this.chainId !== undefined && normalized.chainId !== this.chainId) {
       throw new Error('EVM chain does not match');
@@ -133,7 +141,8 @@ export class EvmConnector {
     if (!ack || typeof ack !== 'object' || ack.cid !== cid || ack.accepted !== true) {
       throw new Error('EVM manifest was not accepted');
     }
-    return ack;
+    this.#acknowledged = { cid: ack.cid, accepted: true };
+    return { ...this.#acknowledged };
   }
 
   /** Compute selector, calldata, and argsHash locally (no wire call). */

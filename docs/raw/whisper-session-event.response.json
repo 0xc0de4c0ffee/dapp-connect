@@ -1,0 +1,29 @@
+{
+  "type": "ercx-event",
+  "profile": "whisper",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 15,
+    "error": {
+      "code": 4200,
+      "message": "Not an EVM provider profile"
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AqrKlIMyO2be11sPBsp1VPkUoOljVN51+achHODy+Da1T/A0f6hY5gGSrUimFt9di47GCtrx/MGym0RdjFA8aLSnJxcV7gB8WThsYKzOVeMP/jiAEMLZudC/PMoDcuKIGYzb8JnOZL/cWXL3pZs22+Nbg4kCAyQCJQlCu3z+FnRaX7CaAXfJSfDy3EArCLdXe8ZryuQfWYBlCSiGQ4z8/lBFhg==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "87100e66d32e4f1f1f1af50c19ccfc85383ccdfa3a9f98288a958e9d962d2099",
+    "sig": "0221b7ae57d9ca604d506bc712a7cf615de57cae26fafeb6d764175bfe0eacf0aec6d91f6e3d95da8fbb59583f54b397cca47449e9485802e93269eb599fbba3"
+  }
+}

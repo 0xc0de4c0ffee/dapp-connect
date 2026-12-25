@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey } from 'nostr-tools';
 import { RelayPool, RelayScope } from '../../src/common/pool.ts';
-import { ErcXTransport } from '../../src/ercx/transport.ts';
+import { Transport } from '../../src/transport/connection.ts';
 
 test('reference-counts relays and deduplicates holders', () => {
   const pool = new RelayPool({ enableReconnect: false });
@@ -18,9 +18,9 @@ test('reference-counts relays and deduplicates holders', () => {
   expect(pool.relays()).toEqual([]);
 });
 
-test('ERC-X subscription leases keep overlap relays alive until unsubscribed', () => {
+test('subscription leases keep overlap relays alive until unsubscribed', () => {
   const pool = new RelayPool({ enableReconnect: false });
-  const transport = new ErcXTransport({
+  const transport = new Transport({
     relays: ['wss://a.example/'], pool, secretKey: generateSecretKey(),
   });
   const unsubOverlap = transport.subscribeOn(['wss://b.example/'], () => {});

@@ -27,7 +27,9 @@ ENSv2 reads live in [`lib/ens`](ENS.md), not here.
 
 ## 4. Security
 
-- `.eth.limo` hosting is gateway-verified, not on-chain-verified.
+- `*.eth.limo` is a hosted gateway view; an HTTPS response alone is neither
+  ENS ownership proof nor CID proof. Callers that require identity attribution
+  must verify the ENS record and content separately.
 - A name never authorizes an operation; trust roots stay the resolver owner.
 
 ## 5. Open items
@@ -38,4 +40,4 @@ ENSv2 reads live in [`lib/ens`](ENS.md), not here.
 
 ## 6. References
 
-- NIP-05; ENSIP-5/10/19; [`ens`](ENS.md); `docs/research/ECOSYSTEM.md#names-ens-and-manifests`.
+- NIP-05; ENSIP-5/10/19; [`ens`](ENS.md); [names and identity](../research/ECOSYSTEM.md#names-and-identity).

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dapp Connect — Documentation &amp; examples</title>
+    <meta name="description" content="Dapp Connect specifications, module contracts, and browser examples." />
+    <meta name="theme-color" content="#E8E0CC" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: swap; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
+    </style>
+    <link rel="stylesheet" href="./site.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./"><img src="./icon.svg" alt="" width="30" height="30" /><span>Dapp Connect</span></a>
+      <nav aria-label="Primary">
+        <a href="./dapp/">Dapp</a>
+        <a href="./wallet/">Wallet</a>
+        <a href="./docs/DAPP-CONNECT/">Spec</a>
+        <a href="https://github.com/0xc0de4c0ffee/dapp-connect">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow">ERC-X connect=v1 · NIP-44 · EVM</div>
+          <h1>Dapp Connect</h1>
+          <p class="lede">Pairwise sessions over Nostr relays. Invitations select the envelope and relays; wallets approve every request locally.</p>
+          <div class="launch">
+            <a class="launch-card" href="./dapp/">
+              <span class="launch-tag">/dapp</span>
+              <strong>Open dapp</strong>
+              <span>Create an invitation, connect a wallet, request signatures and transactions.</span>
+            </a>
+            <a class="launch-card accent" href="./wallet/">
+              <span class="launch-tag">/wallet</span>
+              <strong>Open wallet</strong>
+              <span>Unlock a passkey account, connect a dapp, review and approve each request.</span>
+            </a>
+          </div>
+          <p class="note">Static builds connect through public Nostr relays by default. For local-only development run <code>bun run relay</code> with <code>bun run dev:dapp</code> and <code>bun run dev:wallet</code>.</p>
+        </div>
+        <aside class="flow-card">
+          <div class="eyebrow">Session flow</div>
+          <ol class="flow-list">
+            <li><span>01</span><div><strong>Invite</strong><p>Create a <code>dapp://</code> or <code>whisper://</code> link with a one-time secret and relay set.</p></div></li>
+            <li><span>02</span><div><strong>Confirm</strong><p>Intersect relays, claim the secret once, and echo capabilities before activation.</p></div></li>
+            <li><span>03</span><div><strong>Request</strong><p>Select methods directionally; the wallet approves each signing or transaction request.</p></div></li>
+          </ol>
+          <div class="relay-block">
+            <span>Static build relays</span>
+            <div class="relay-pills">
+              <code>relay.damus.io</code>
+              <code>relay.nostr.net</code>
+              <code>relay.primal.net</code>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="docs-section">
+        <div class="section-head">
+          <h2>Specifications</h2>
+          <span>proposed wire formats</span>
+        </div>
+        <div class="doc-grid">
+          <a class="doc-card" href="./docs/DAPP-CONNECT/"><strong>Dapp Connect</strong><span>Invitation, pairing, envelopes, selection, chunking, reconnect.</span></a>
+          <a class="doc-card" href="./docs/DAPP-MANIFEST/"><strong>Dapp Manifest</strong><span>DAG-CBOR graph, CID links, signatures, bounded retrieval.</span></a>
+          <a class="doc-card" href="./docs/PROTOCOL/"><strong>Protocol overview</strong><span>NIP-46 comparison, profiles, and no-fallback boundaries.</span></a>
+          <a class="doc-card" href="./docs/INTEGRATION/"><strong>Integration guide</strong><span>SDK composition, relay policy, discovery, and local checks.</span></a>
+        </div>
+      </section>
+
+      <section class="docs-section">
+        <div class="section-head">
+          <h2>Module contracts</h2>
+          <span>implementation boundaries</span>
+        </div>
+        <div class="doc-grid compact">
+          <a class="doc-card" href="./docs/lib/ERCX/"><strong>ERC-X core</strong><span>Transport, session, controls, chunks, reconnect.</span></a>
+          <a class="doc-card" href="./docs/lib/EVM/"><strong>EVM</strong><span>Facades, ABI connector, RPC adapter, access manifest.</span></a>
+          <a class="doc-card" href="./docs/lib/ENS/"><strong>ENS</strong><span>ENSv2 reads and host-owned name resolution.</span></a>
+          <a class="doc-card" href="./docs/lib/NOSTRCONNECT/"><strong>NIP-46</strong><span>Standard bunker and nostrconnect flows.</span></a>
+          <a class="doc-card" href="./docs/lib/WALLETCONNECT/"><strong>WalletConnect</strong><span>Separate CAIP session and EVM adapter.</span></a>
+          <a class="doc-card" href="./docs/lib/IPLD/"><strong>IPLD</strong><span>CID blocks, DAG-CBOR, bounded exchange.</span></a>
+          <a class="doc-card" href="./docs/lib/SHARED/"><strong>Shared</strong><span>Protocol-neutral contracts and EVM codec.</span></a>
+          <a class="doc-card" href="./docs/lib/POOL/"><strong>Relay pool</strong><span>Auth-scoped sockets and subscription leases.</span></a>
+          <a class="doc-card" href="./docs/lib/RELAY-INFO/"><strong>Relay info</strong><span>NIP-11 limits and policy input.</span></a>
+          <a class="doc-card" href="./docs/lib/CAPABILITIES/"><strong>Capabilities</strong><span>Sign, message, and sats helpers.</span></a>
+          <a class="doc-card" href="./docs/lib/IDENTITY/"><strong>Identity</strong><span>Pure ENS and NIP-05 syntax checks.</span></a>
+          <a class="doc-card" href="./docs/STATUS/"><strong>Status &amp; tasks</strong><span>Local evidence, known gaps, external gates.</span></a>
+        </div>
+      </section>
+
+      <section class="docs-section">
+        <div class="section-head">
+          <h2>Research notes</h2>
+          <span>alternatives and evidence</span>
+        </div>
+        <div class="doc-grid">
+          <a class="doc-card" href="./docs/research/ERC-REVIEW/"><strong>ERC review</strong><span>Draft boundaries, retained decisions, conformance audit.</span></a>
+          <a class="doc-card" href="./docs/research/DEPENDENCIES/"><strong>Dependencies</strong><span>What is delegated to maintained libraries and why.</span></a>
+          <a class="doc-card" href="./docs/research/IPLD-GATEWAYS/"><strong>IPLD gateways</strong><span>Content addressing, retrieval evidence, deferred proofs.</span></a>
+          <a class="doc-card" href="./docs/raw/README/"><strong>Raw vectors</strong><span>Signed events, manifest graph, chunk envelopes.</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Research draft. Not production-ready; no real accounts or funds.</span>
+      <nav aria-label="Standards">
+        <a href="https://github.com/nostr-protocol/nips/blob/master/44.md">NIP-44</a>
+        <a href="https://github.com/nostr-protocol/nips/blob/master/59.md">NIP-59</a>
+        <a href="https://github.com/nostr-protocol/nips/blob/master/46.md">NIP-46</a>
+        <a href="https://eips.ethereum.org/EIPS/eip-1193">EIP-1193</a>
+        <a href="https://eips.ethereum.org/EIPS/eip-712">EIP-712</a>
+      </nav>
+    </footer>
+  </body>
+</html>

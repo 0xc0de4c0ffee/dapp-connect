@@ -109,6 +109,9 @@ export function parseMetadata(value: unknown): ClientMetadata | undefined {
   return result;
 }
 
+const REQUEST_KEYS = new Set(['id', 'method', 'params']);
+const RESPONSE_KEYS = new Set(['id', 'result', 'error']);
+
 export function parseRequest(
   payload: string,
   maxJsonBytes = MAX_JSON_BYTES,
@@ -116,24 +119,35 @@ export function parseRequest(
 ): Nip46Request {
   if (utf8Size(payload) > maxJsonBytes) throw new Error('NIP-46 payload is too large');
   const value = JSON.parse(payload);
-  if (!value || typeof value !== 'object' ||
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).some((key) => !REQUEST_KEYS.has(key)) ||
       typeof value.id !== 'string' || !value.id || value.id.length > 128 ||
       typeof value.method !== 'string' || !value.method || value.method.length > 128 ||
       !Array.isArray(value.params) || value.params.length > 16 ||
       value.params.some((param: unknown) => typeof param !== 'string' || utf8Size(param) > maxParamBytes)) {
     throw new Error('NIP-46 request is invalid');
   }
-  return value;
+  return { id: value.id, method: value.method, params: [...value.params] };
 }
 
 export function parseResponse(payload: string, maxJsonBytes = MAX_JSON_BYTES): Nip46Response {
   if (utf8Size(payload) > maxJsonBytes) throw new Error('NIP-46 payload is too large');
   const value = JSON.parse(payload);
-  if (!value || typeof value !== 'object' || typeof value.id !== 'string' ||
-      !value.id || value.id.length > 128 ||
-      (value.result !== undefined && typeof value.result !== 'string') ||
-      (value.error !== undefined && typeof value.error !== 'string')) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).some((key) => !RESPONSE_KEYS.has(key)) ||
+      typeof value.id !== 'string' || !value.id || value.id.length > 128) {
     throw new Error('NIP-46 response is invalid');
   }
-  return value;
+  const hasResult = Object.hasOwn(value, 'result');
+  const hasError = Object.hasOwn(value, 'error');
+  if ((!hasResult && !hasError) ||
+      (hasResult && typeof value.result !== 'string') ||
+      (hasError && typeof value.error !== 'string')) {
+    throw new Error('NIP-46 response is invalid');
+  }
+  return {
+    id: value.id,
+    ...(hasResult ? { result: value.result as string } : {}),
+    ...(hasError ? { error: value.error as string } : {}),
+  };
 }

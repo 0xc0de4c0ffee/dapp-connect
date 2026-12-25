@@ -50,3 +50,9 @@ logs/*.log
 # Playwright test output
 playwright-report/
 test-results/
+
+# Local work tracking and OpenCode config (not tracked)
+LOGBOOK.md
+/opencode.json
+/opencode.jsonc
+/.opencode/

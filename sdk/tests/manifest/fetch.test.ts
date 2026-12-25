@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
-import { cidBase32, createCid } from '@dapp-connect/sdk/ipld';
+import {
+  DAG_CBOR_CODEC,
+  RAW_CODEC,
+  cidBase32,
+  createCid,
+} from '@dapp-connect/sdk/ipld';
 import {
   MANIFEST_ACCEPT,
   discoverManifest,
@@ -20,6 +25,21 @@ const root: ManifestRoot = { version: 1, name: 'Example', updatedAt: 0 };
 const rootCid = manifestRootCid(root);
 const envelope: ManifestEnvelope = { version: 1, root: { '/': rootCid } };
 
+function streamed(bytes: Uint8Array, chunkSize = Math.max(1, bytes.length)): ReadableStream<Uint8Array> {
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset >= bytes.length) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(offset + chunkSize, bytes.length);
+      controller.enqueue(bytes.slice(offset, end));
+      offset = end;
+    },
+  });
+}
+
 function response(
   bytes: Uint8Array,
   contentType: string | null,
@@ -29,7 +49,8 @@ function response(
   return {
     status: 200,
     headers: { get: (name) => name.toLowerCase() === 'content-type' ? contentType : null },
-    arrayBuffer: async () => copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength),
+    body: streamed(copy),
+    arrayBuffer: async () => { throw new Error('arrayBuffer must not be called'); },
     ...overrides,
   };
 }
@@ -40,26 +61,24 @@ function jsonResponse(value: unknown, contentType = 'application/json'): Manifes
 
 const jsonWrapper = { envelope, root };
 
-test('JSON wrapper fetches and binds the root CID', async () => {
+test('inline JSON wrappers reject before root retrieval', async () => {
   let seenAccept = '';
-  const result = await fetchManifestHttp('https://app.example/manifest.json', {
+  await expect(fetchManifestHttp('https://app.example/manifest.json', {
     fetch: async (_url, init) => {
       seenAccept = init.headers.accept ?? '';
       return jsonResponse(jsonWrapper, 'application/json; charset=utf-8');
     },
-  });
+  })).rejects.toThrow('media type');
   expect(seenAccept).toBe(MANIFEST_ACCEPT);
-  expect(result.root.name).toBe('Example');
-  expect(result.envelope.root['/']).toBe(rootCid);
-  expect(result.mediaType).toBe('application/json');
+  expect(MANIFEST_ACCEPT).not.toContain('application/json');
 });
 
 test('preview loads a manifest and keeps presentation unverified', async () => {
   const preview = await loadManifestPresentation({
-    manifest: './manifest.json',
-    authority: 'app.wei',
+    manifest: './manifest.cbor',
     connectorOrigin: 'https://app.example',
-    fetch: async () => jsonResponse(jsonWrapper),
+    fetch: async () => response(encodeManifestEnvelope(envelope), 'application/cbor'),
+    cidResolver: async () => encodeManifestRoot(root),
   });
   expect(preview.location.kind).toBe('http');
   expect(preview.presentation).toMatchObject({
@@ -97,8 +116,19 @@ test('HTTP retrieval rejects redirects, non-200, bad media types, and bad URLs',
 test('responses are bounded by the envelope limit', async () => {
   await expect(fetchManifestHttp('https://app.example/manifest', {
     maxEnvelopeBytes: 64,
-    fetch: async () => jsonResponse({ envelope, root, padding: 'x'.repeat(100) }),
+    fetch: async () => response(new Uint8Array(100), 'application/cbor'),
   })).rejects.toThrow('too large');
+});
+
+test('responses without a readable body are rejected before allocation', async () => {
+  let buffered = 0;
+  await expect(fetchManifestHttp('https://app.example/manifest', {
+    fetch: async () => response(new Uint8Array(100), 'application/cbor', {
+      body: null,
+      arrayBuffer: async () => { buffered++; return new ArrayBuffer(100); },
+    }),
+  })).rejects.toThrow('body is missing');
+  expect(buffered).toBe(0);
 });
 
 test('CBOR envelope retrieves and verifies the root block', async () => {
@@ -142,21 +172,6 @@ test('CID envelopes verify the requested multihash before decoding', async () =>
   })).rejects.toThrow('codec');
 });
 
-test('a fixed content-root path is parsed without claiming an envelope CID', async () => {
-  const result = await fetchManifestCid(
-    { cid: rootCid, path: ['.well-known', 'ercx-manifest'] },
-    {
-      cidResolver: async (cid, path) => {
-        expect(cid).toBe(rootCid);
-        expect(path).toEqual(['.well-known', 'ercx-manifest']);
-        return { bytes: new TextEncoder().encode(JSON.stringify(jsonWrapper)), mediaType: 'application/json' };
-      },
-    },
-  );
-  expect(result.root.name).toBe('Example');
-  expect(result.envelopeCid).toBeUndefined();
-});
-
 test('CID retrieval times out and never falls back', async () => {
   const envCid = manifestEnvelopeCid(envelope);
   await expect(fetchManifestCid({ cid: envCid }, {
@@ -174,20 +189,20 @@ test('HTTP fetch times out through the abort signal', async () => {
   })).rejects.toThrow('timed out');
 });
 
-test('discovery binding and root origin remain independent results', async () => {
+test('discovery binding and root content remain independent results', async () => {
   const location = await discoverManifest({
     connectorOrigin: 'https://app.example',
     manifest: './manifest.json',
   });
-  const boundRoot: ManifestRoot = { ...root, origin: 'https://different.example' };
+  const boundRoot: ManifestRoot = { ...root, description: 'separate root' };
   const result = await fetchManifest(location, {
-    fetch: async () => jsonResponse({
-      envelope: { version: 1, root: { '/': manifestRootCid(boundRoot) } },
-      root: boundRoot,
-    }),
+    fetch: async () => response(encodeManifestEnvelope({
+      version: 1, root: { '/': manifestRootCid(boundRoot) },
+    }), 'application/cbor'),
+    cidResolver: async () => encodeManifestRoot(boundRoot),
   });
   expect(location.binding).toEqual({ kind: 'origin', origin: 'https://app.example' });
-  expect(result.root.origin).toBe('https://different.example');
+  expect(result.root.description).toBe('separate root');
 });
 
 test('manifest HTTP URLs reject path traversal before fetching', async () => {
@@ -195,6 +210,7 @@ test('manifest HTTP URLs reject path traversal before fetching', async () => {
     'https://app.example/%252e%252e/secret',
     'https://app.example/%2e%2e%5csecret',
     'https://app.example/%25252e%25252e%25255csecret',
+    'https://app.example/%2525252e%2525252e%2525255csecret',
   ]) {
     let fetched = 0;
     await expect(fetchManifest(
@@ -203,4 +219,63 @@ test('manifest HTTP URLs reject path traversal before fetching', async () => {
     )).rejects.toThrow('path traversal');
     expect(fetched).toBe(0);
   }
+});
+
+function fetchRootViaEnvelope(
+  rootCid: string,
+  rootBytes: Uint8Array,
+  options: Parameters<typeof fetchManifestCid>[1] = {},
+) {
+  const pair: ManifestEnvelope = { version: 1, root: { '/': rootCid } };
+  const envBytes = encodeManifestEnvelope(pair);
+  const envCid = manifestEnvelopeCid(pair);
+  return fetchManifestCid({ cid: envCid }, {
+    cidResolver: async (cid) => {
+      if (cid === envCid) return { bytes: envBytes, mediaType: 'application/vnd.ercx.manifest+cbor' };
+      if (cid === rootCid) return rootBytes;
+      throw new Error('unexpected CID');
+    },
+    ...options,
+  });
+}
+
+test('CID roots accept DAG-CBOR and keep extensions', async () => {
+  const iconCid = cidBase32(createCid(new Uint8Array([1, 2, 3]), RAW_CODEC));
+  const extended: ManifestRoot = {
+    ...root,
+    icon: { '/': iconCid },
+    blocks: { [iconCid]: { size: 3, mediaType: 'image/png' } },
+    'x-ext': 7,
+  };
+  const bytes = encodeManifestRoot(extended);
+  const cid = cidBase32(createCid(bytes, DAG_CBOR_CODEC));
+  const result = await fetchRootViaEnvelope(cid, bytes);
+  expect(result.root.icon).toEqual({ '/': iconCid });
+  expect(result.root['x-ext']).toBe(7);
+});
+
+test('CID roots reject wrong codec and noncanonical content', async () => {
+  const minimal = encodeManifestRoot(root);
+  // Raw roots are rejected before decoding.
+  const rawCid = cidBase32(createCid(minimal, RAW_CODEC));
+  await expect(fetchRootViaEnvelope(rawCid, minimal)).rejects.toThrow('codec');
+  // A CID-valid but noncanonical DAG-CBOR block is rejected on decode:
+  // 0xb8 0x01 is a one-entry map head with a non-shortest length.
+  const noncanonical = new Uint8Array([0xb8, 0x01, 0x61, 0x61, 0x01]);
+  await expect(fetchRootViaEnvelope(
+    cidBase32(createCid(noncanonical, DAG_CBOR_CODEC)), noncanonical,
+  )).rejects.toThrow();
+});
+
+test('root and envelope byte limits clamp caller overrides', async () => {
+  const bytes = encodeManifestRoot(root);
+  const cid = cidBase32(createCid(bytes, DAG_CBOR_CODEC));
+  // A tighter caller limit is honored.
+  await expect(fetchRootViaEnvelope(cid, bytes, { maxRootBytes: 16 }))
+    .rejects.toThrow('too large');
+  // A larger caller limit cannot exceed the draft ceiling.
+  const oversized = new Uint8Array(300 * 1024);
+  const bigCid = cidBase32(createCid(oversized, DAG_CBOR_CODEC));
+  await expect(fetchRootViaEnvelope(bigCid, oversized, { maxRootBytes: 8 * 1024 * 1024 }))
+    .rejects.toThrow('too large');
 });

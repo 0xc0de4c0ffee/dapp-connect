@@ -147,6 +147,53 @@ describe('WalletConnect Sign session', () => {
       .toBe(JSON.stringify(response));
   });
 
+  test('delete transitions can seal and open the request and acknowledgement', async () => {
+    const { dapp, wallet } = pair();
+    const request = dapp.delete(90, { code: 6000, message: 'closed' });
+    expect(dapp.state.status).toBe('closed');
+    const sealed = dapp.seal(request);
+    const received = wallet.open(sealed);
+    const reply = await wallet.receive(received);
+    expect(reply).toEqual({ jsonrpc: '2.0', id: 90, result: true });
+    const sealedReply = wallet.seal(reply);
+    expect(dapp.open(sealedReply)).toEqual(reply);
+    dapp.acknowledge(90);
+    expect(() => dapp.seal(request)).toThrow('Session is not active');
+  });
+
+  test('expired sessions cannot seal or open envelopes and failed delete leaves no flag', async () => {
+    const { dapp, wallet } = pair();
+    const beforeExpiry = dapp.seal(dapp.ping(92));
+    await wallet.receive(wallet.open(beforeExpiry));
+    dapp.extend(93, expiry + 60);
+    expect(() => dapp.delete(94, { code: 6000, message: 'closed' })).toThrow('still pending');
+    const realNow = Date.now;
+    Date.now = () => realNow() + (expiry + 120) * 1_000;
+    try {
+      expect(() => dapp.seal(dapp.delete(95, { code: 6000, message: 'closed' }))).toThrow('expired');
+      expect(() => wallet.open(beforeExpiry)).toThrow('expired');
+      expect(dapp.state.status).toBe('closed');
+      expect(wallet.state.status).toBe('closed');
+      expect(() => dapp.seal(dapp.ping(96))).toThrow('not active');
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test('wallet approval binds the relay to the proposal relay list', () => {
+    const dapp = new WalletConnectSession('dapp', { metadata });
+    const wallet = new WalletConnectSession('wallet', { metadata: walletMetadata });
+    const proposal = dapp.propose(91, {
+      relays: [{ protocol: 'irn' }], requiredNamespaces: required,
+    });
+    expect(() => wallet.approve(proposal, 92, {
+      relay: { protocol: 'irn', data: 'wss://attacker.example' },
+      metadata: walletMetadata,
+      namespaces: approved,
+      expiry,
+    })).toThrow('relay does not match the proposal');
+  });
+
   test('acknowledges approval by the settlement request ID', () => {
     const dapp = new WalletConnectSession('dapp', { metadata });
     const wallet = new WalletConnectSession('wallet', { metadata: walletMetadata });
@@ -306,6 +353,39 @@ describe('WalletConnect Sign session', () => {
 
     expect(await dapp.receive({ jsonrpc: '2.0', id: 'bad', method: 'wc_sessionPing', params: {} }))
       .toMatchObject({ id: 0, error: { code: 5000 } });
+  });
+
+  test('rejects a WalletConnect key pair whose public key does not match', () => {
+    const keyPair = generateWcKeyPair();
+    expect(() => new WalletConnectSession('dapp', {
+      metadata,
+      keyPair: { ...keyPair, publicKey: 'f'.repeat(64) },
+    })).toThrow('does not match private key');
+  });
+
+  test('rejects chain-specific namespace keys with mismatched chains or accounts', () => {
+    const dapp = new WalletConnectSession('dapp', { metadata });
+    const wallet = new WalletConnectSession('wallet', { metadata: walletMetadata });
+    expect(() => dapp.propose(80, {
+      relays: [{ protocol: 'irn' }],
+      requiredNamespaces: {
+        'eip155:1': { chains: ['eip155:10'], methods: ['personal_sign'], events: [] },
+      },
+    })).toThrow('Chain does not match namespace');
+    const proposal = dapp.propose(81, {
+      relays: [{ protocol: 'irn' }],
+      requiredNamespaces: {
+        'eip155:1': { methods: ['personal_sign'], events: [] },
+      },
+    });
+    expect(() => wallet.approve(proposal, 82, {
+      relay: { protocol: 'irn' }, metadata: walletMetadata, expiry,
+      namespaces: {
+        'eip155:1': {
+          accounts: [`eip155:10:${address}`], methods: ['personal_sign'], events: [],
+        },
+      },
+    })).toThrow('Account does not match namespace');
   });
 
   test('rejects proposals that do not cover required chains and methods', () => {

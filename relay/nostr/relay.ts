@@ -214,8 +214,30 @@ export function startNostrRelay(options: NostrRelayOptions = {}): StartedNostrRe
     hostname,
     fetch(request, server) {
       if (server.upgrade(request, { data: { subscriptions: new Map(), authed: new Set() } })) return;
+      const cors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, OPTIONS',
+        'access-control-allow-headers': 'accept, content-type',
+      };
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if ((request.headers.get('accept') ?? '').includes('application/nostr+json')) {
+        return new Response(JSON.stringify({
+          name: 'Dapp Connect local relay',
+          description: 'In-memory development relay; no persistence or trust claim.',
+          supported_nips: [1, 2, 11, 40, 42, 67],
+          software: 'dapp-connect-local-relay',
+          version: '0.0.0',
+          limitation: {
+            auth_required: requireAuth,
+            payment_required: false,
+            restricted_writes: false,
+          },
+        }), {
+          headers: { ...cors, 'content-type': 'application/nostr+json; charset=utf-8' },
+        });
+      }
       return new Response('DappConnect local Nostr relay\n', {
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
+        headers: { ...cors, 'content-type': 'text/plain; charset=utf-8' },
       });
     },
     websocket: {

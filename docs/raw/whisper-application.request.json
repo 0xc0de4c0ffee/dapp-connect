@@ -1,0 +1,29 @@
+{
+  "type": "ercx-event",
+  "profile": "whisper",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "consumer",
+  "to": "inviter",
+  "raw": {
+    "id": 14,
+    "method": "app.echo",
+    "params": {
+      "text": "hello"
+    }
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "AjuTjiQPgY1UOVmkOHB/L6wlXEm0ZMTWZ7GPBGjxLxK56LXyfU9UFEv7pEkTl4kDeZe91DjpULq39UByDNg0xOyIOfbs3TEijHm1Lfwi52rmjIhAmeN75jndG3LxODs0JmCWYRUFNYx9xOGG1ET4QZv4VRhbPa/VfmaHDygobsmzifo=",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "38f0659926538d6e8309f1f65485f50c768f11f231c63cb29e1e6087a7e31cfd",
+    "sig": "479a84ef6f61c30962b85c40241544415071761f3b3c11e537d2b8455fc2c742ca8736e2af75a1a847776b95f44fd2acbcb2d7e909c42c63b4137fa5f7489f74"
+  }
+}

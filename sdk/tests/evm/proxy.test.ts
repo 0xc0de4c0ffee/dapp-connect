@@ -43,7 +43,7 @@ test('strictly recognizes canonical EIP-1167 runtime bytecode', async () => {
 
 test('uses UUPS, implementation(), and masterCopy() fallbacks', async () => {
   expect(await resolveProxy(target, reader({ [`${target}:${UUPS_SLOT}`]: word(implementation) })))
-    .toEqual({ kind: 'erc1967', implementation, hops: 1 });
+    .toEqual({ kind: 'uups', implementation, hops: 1 });
   expect(await resolveProxy(target, reader({}, { [`${target}:0x5c60da1b`]: word(implementation) })))
     .toEqual({ kind: 'implementation', implementation, hops: 1 });
   expect(await resolveProxy(target, reader({}, { [`${target}:0xa619486e`]: word(masterCopy) })))

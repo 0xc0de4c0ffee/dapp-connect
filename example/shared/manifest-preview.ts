@@ -6,7 +6,6 @@ import {
 
 export interface DemoManifestPreviewInput {
   manifest: string;
-  authority: string;
   origin?: string;
   gateway?: string;
 }
@@ -23,7 +22,6 @@ export async function previewDemoManifest(
     : createGatewayCidResolver({ gateway: input.gateway });
   const result = await loadManifestPresentation({
     manifest: input.manifest,
-    authority: input.authority,
     ...(input.origin === undefined ? {} : { connectorOrigin: input.origin }),
     ...(cidResolver === undefined ? {} : { cidResolver }),
   });
@@ -36,4 +34,36 @@ export function manifestPreviewSummary(presentation: ManifestPresentation): stri
     `${presentation.contracts.length} contract(s), ${presentation.blocks.length} block(s)`,
     'display context only; not authorization',
   ].join(' · ');
+}
+
+/**
+ * One controller owns preview generation: only the latest refresh can write to
+ * the element, and a cleared input hides it. The preview stays unverified
+ * display context and never grants authority.
+ */
+export function createManifestPreviewController(
+  element: HTMLElement,
+  load: (input: DemoManifestPreviewInput) => Promise<ManifestPresentation> = previewDemoManifest,
+): { refresh(input?: DemoManifestPreviewInput): Promise<void> } {
+  let generation = 0;
+  return {
+    async refresh(input) {
+      const current = ++generation;
+      if (input === undefined) {
+        element.hidden = true;
+        element.textContent = '';
+        return;
+      }
+      element.hidden = false;
+      element.textContent = 'Manifest preview: loading…';
+      try {
+        const presentation = await load(input);
+        if (current === generation) element.textContent = manifestPreviewSummary(presentation);
+      } catch (error) {
+        if (current === generation) {
+          element.textContent = `Manifest preview unavailable: ${error instanceof Error ? error.message : String(error)}`;
+        }
+      }
+    },
+  };
 }

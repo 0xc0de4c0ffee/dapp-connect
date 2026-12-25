@@ -1,24 +1,32 @@
 import { expect, test } from 'bun:test';
 import { generateSecretKey } from 'nostr-tools';
-import { ErcXSession, ErcXTransport } from 'dapp-connect/ercx';
+import { Session, Transport } from 'dapp-connect/ercx';
 import { startNostrRelay } from '../../../relay/nostr/relay.ts';
 
-test('ERC-X sessions connect and request over a local relay', async () => {
+// Stored mode requires NIP-40 evidence, so this test injects a scoped fixture
+// instead of relying on the dev relay's NIP-11 document.
+const nip40RelayInfo = {
+  fetch: (async () => new Response(
+    JSON.stringify({ supported_nips: [1, 40, 59] }), { status: 200 },
+  )) as unknown as typeof fetch,
+};
+
+test('sessions connect and request over a local relay', async () => {
   const relay = startNostrRelay({ port: 0 });
   const relays = [relay.url];
-  const dappTransport = new ErcXTransport({ secretKey: generateSecretKey(), relays });
-  const walletTransport = new ErcXTransport({ secretKey: generateSecretKey(), relays });
-  const dapp = new ErcXSession({
+  const dappTransport = new Transport({ secretKey: generateSecretKey(), relays });
+  const walletTransport = new Transport({ secretKey: generateSecretKey(), relays });
+  const dapp = new Session({
     channel: dappTransport, publicKey: dappTransport.publicKey, role: 'dapp',
     relays, chainId: 1, connectTimeoutMs: 5_000,
   });
-  const wallet = new ErcXSession({
+  const wallet = new Session({
     channel: walletTransport, publicKey: walletTransport.publicKey, role: 'wallet',
     relays, chainId: 1,
   });
   try {
     wallet.handle('eth_chainId', () => '0x1');
-    const invite = await dapp.createInvite({ scheme: 'web3', authority: 'app.eth' });
+    const invite = await dapp.createInvite({ scheme: 'dapp', authority: 'app.eth' });
     const accepting = wallet.accept(invite);
     await dapp.waitForSession();
     await accepting;
@@ -38,22 +46,22 @@ test('ERC-X sessions connect and request over a local relay', async () => {
   }
 }, 15_000);
 
-test('ERC-X direct NIP-44 sessions connect and request', async () => {
+test('direct NIP-44 sessions connect and request', async () => {
   const relay = startNostrRelay({ port: 0 });
   const relays = [relay.url];
-  const dappTransport = new ErcXTransport({ secretKey: generateSecretKey(), relays, envelope: 'nip44' });
-  const walletTransport = new ErcXTransport({ secretKey: generateSecretKey(), relays, envelope: 'nip44' });
-  const dapp = new ErcXSession({
+  const dappTransport = new Transport({ secretKey: generateSecretKey(), relays, envelope: 'nip44' });
+  const walletTransport = new Transport({ secretKey: generateSecretKey(), relays, envelope: 'nip44' });
+  const dapp = new Session({
     channel: dappTransport, publicKey: dappTransport.publicKey, role: 'dapp',
     relays, chainId: 1, connectTimeoutMs: 5_000, envelope: 'nip44',
   });
-  const wallet = new ErcXSession({
+  const wallet = new Session({
     channel: walletTransport, publicKey: walletTransport.publicKey, role: 'wallet',
     relays, chainId: 1, envelope: 'nip44',
   });
   try {
     wallet.handle('eth_chainId', () => '0x1');
-    const invite = await dapp.createInvite({ scheme: 'web3', authority: 'app.eth' });
+    const invite = await dapp.createInvite({ scheme: 'dapp', authority: 'app.eth' });
     const accepting = wallet.accept(invite);
     await dapp.waitForSession();
     await accepting;
@@ -68,22 +76,26 @@ test('ERC-X direct NIP-44 sessions connect and request', async () => {
   }
 }, 15_000);
 
-test('ERC-X expiring NIP-59 sessions connect and request', async () => {
+test('expiring NIP-59 sessions connect and request', async () => {
   const relay = startNostrRelay({ port: 0 });
   const relays = [relay.url];
-  const dappTransport = new ErcXTransport({ secretKey: generateSecretKey(), relays, retention: 300 });
-  const walletTransport = new ErcXTransport({ secretKey: generateSecretKey(), relays, retention: 300 });
-  const dapp = new ErcXSession({
+  const dappTransport = new Transport({
+    secretKey: generateSecretKey(), relays, retention: 300, relayInfo: nip40RelayInfo,
+  });
+  const walletTransport = new Transport({
+    secretKey: generateSecretKey(), relays, retention: 300, relayInfo: nip40RelayInfo,
+  });
+  const dapp = new Session({
     channel: dappTransport, publicKey: dappTransport.publicKey, role: 'dapp',
     relays, chainId: 1, connectTimeoutMs: 5_000, retention: 300,
   });
-  const wallet = new ErcXSession({
+  const wallet = new Session({
     channel: walletTransport, publicKey: walletTransport.publicKey, role: 'wallet',
     relays, chainId: 1, retention: 300,
   });
   try {
     wallet.handle('eth_chainId', () => '0x1');
-    const invite = await dapp.createInvite({ scheme: 'web3', authority: 'app.eth' });
+    const invite = await dapp.createInvite({ scheme: 'dapp', authority: 'app.eth' });
     const accepting = wallet.accept(invite);
     await dapp.waitForSession();
     await accepting;

@@ -2,6 +2,7 @@ import { verifyEvent, type Event, type EventTemplate } from 'nostr-tools';
 import { ConnectionRpc } from './rpc.ts';
 import { Nip46Endpoint, type Nip46EndpointOptions } from './endpoint.ts';
 import { pairingTimeout } from './options.ts';
+import { normalizeConnectionPointer } from './uri.ts';
 import { Nip46Error } from './errors.ts';
 import { emitDebug } from 'dapp-connect/shared';
 import { HEX_32 } from 'dapp-connect/shared';
@@ -34,9 +35,10 @@ export class NostrConnectClient extends Nip46Endpoint<NostrConnectClientOptions>
   constructor(options: NostrConnectClientOptions) {
     super(options);
   }
-  async connect(pointer: ConnectionPointer): Promise<ConnectionState> {
+  async connect(pointerValue: ConnectionPointer): Promise<ConnectionState> {
     if (this.currentState?.status === 'active') throw new Nip46Error('Client is already connected', 'conflict');
     if (this.#connecting) throw new Nip46Error('Client connection is already in progress', 'conflict');
+    const pointer = normalizeConnectionPointer(pointerValue);
     const attempt: ConnectAttempt = { cancelled: false };
     this.#connecting = attempt;
     this.setState(undefined);
@@ -64,13 +66,17 @@ export class NostrConnectClient extends Nip46Endpoint<NostrConnectClientOptions>
     }
   }
   async #fromBunker(pointer: BunkerPointer, attempt: ConnectAttempt): Promise<ConnectionState> {
+    const permissions = permissionList(this.options.permissions);
+    const metadata = parseMetadata(this.options.metadata);
     const rpc = this.createRpc(pointer.remoteSignerPubkey, pointer.relays);
     attempt.rpc = rpc;
     this.startRpc(rpc);
-    const permissions = permissionList(this.options.permissions);
-    const metadata = parseMetadata(this.options.metadata);
-    const params = [pointer.remoteSignerPubkey, pointer.secret ?? '', permissions.join(','),
-      JSON.stringify(metadata ?? {})];
+    const params = [pointer.remoteSignerPubkey, pointer.secret ?? ''];
+    if (metadata) {
+      params.push(permissions.join(','), JSON.stringify(metadata));
+    } else if (permissions.length > 0) {
+      params.push(permissions.join(','));
+    }
     let result: string;
     try { result = await rpc.request('connect', params, pairingTimeout(this.options.pairingTimeoutMs)); }
     catch (error) { rpc.close(); throw error; }
@@ -103,7 +109,7 @@ export class NostrConnectClient extends Nip46Endpoint<NostrConnectClientOptions>
       if (this.#connecting !== attempt || attempt.cancelled || this.rpc) return;
       try {
         const reply = parseResponse(payload);
-        if (reply.result !== pointer.secret) return;
+        if (reply.error !== undefined || reply.result !== pointer.secret) return;
         resolveReply({ sender });
       } catch { /* Not a valid connect response. */ }
     });
@@ -199,6 +205,7 @@ export class NostrConnectClient extends Nip46Endpoint<NostrConnectClientOptions>
     return this.#userPubkey;
   }
   async signEvent(template: EventTemplate): Promise<Event> {
+    const expectedPubkey = this.#userPubkey ?? await this.getPublicKey();
     const response = await this.request('sign_event', [JSON.stringify(template)]);
     let event: Event;
     try {
@@ -207,6 +214,9 @@ export class NostrConnectClient extends Nip46Endpoint<NostrConnectClientOptions>
       throw new Nip46Error('Remote signer returned an invalid event', 'invalid_response', { cause: error });
     }
     if (!verifyEvent(event)) throw new Nip46Error('Remote signer returned an invalid event', 'invalid_response');
+    if (event.pubkey !== expectedPubkey) {
+      throw new Nip46Error('Remote signer returned an event for another user', 'invalid_response');
+    }
     if (event.kind !== template.kind || event.content !== template.content ||
         event.created_at !== template.created_at ||
         JSON.stringify(event.tags) !== JSON.stringify(template.tags)) {

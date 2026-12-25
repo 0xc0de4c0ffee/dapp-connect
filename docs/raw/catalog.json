@@ -1,0 +1,422 @@
+[
+  {
+    "file": "session-connect.request.json",
+    "kind": "session-connect",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-connect.response.json",
+    "kind": "session-connect",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-capabilities.request.json",
+    "kind": "session-capabilities",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-capabilities.response.json",
+    "kind": "session-capabilities",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-select.request.json",
+    "kind": "session-select",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-select.response.json",
+    "kind": "session-select",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-ping.request.json",
+    "kind": "session-ping",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-ping.response.json",
+    "kind": "session-ping",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-reconnect.request.json",
+    "kind": "session-reconnect",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-reconnect.response.json",
+    "kind": "session-reconnect",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "reconnect-confirmation.request.json",
+    "kind": "reconnect-confirmation",
+    "from": "consumer-next",
+    "to": "inviter"
+  },
+  {
+    "file": "reconnect-confirmation.response.json",
+    "kind": "reconnect-confirmation",
+    "from": "inviter",
+    "to": "consumer-next"
+  },
+  {
+    "file": "session-close.request.json",
+    "kind": "session-close",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-close.response.json",
+    "kind": "session-close",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-batch.request.json",
+    "kind": "session-batch",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-batch.response.json",
+    "kind": "session-batch",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-event-connect.request.json",
+    "kind": "session-event-connect",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-event-connect.response.json",
+    "kind": "session-event-connect",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-event-disconnect.request.json",
+    "kind": "session-event-disconnect",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-event-disconnect.response.json",
+    "kind": "session-event-disconnect",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-event-chainChanged.request.json",
+    "kind": "session-event-chainChanged",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-event-chainChanged.response.json",
+    "kind": "session-event-chainChanged",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-event-accountsChanged.request.json",
+    "kind": "session-event-accountsChanged",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-event-accountsChanged.response.json",
+    "kind": "session-event-accountsChanged",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "session-event-message.request.json",
+    "kind": "session-event-message",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "session-event-message.response.json",
+    "kind": "session-event-message",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-chainId.request.json",
+    "kind": "eth-chainId",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-chainId.response.json",
+    "kind": "eth-chainId",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "eth-accounts.request.json",
+    "kind": "eth-accounts",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-accounts.response.json",
+    "kind": "eth-accounts",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "eth-requestAccounts.request.json",
+    "kind": "eth-requestAccounts",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-requestAccounts.response.json",
+    "kind": "eth-requestAccounts",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "eth-call.request.json",
+    "kind": "eth-call",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-call.response.json",
+    "kind": "eth-call",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "eth-estimateGas.request.json",
+    "kind": "eth-estimateGas",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-estimateGas.response.json",
+    "kind": "eth-estimateGas",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "eth-sendTransaction.request.json",
+    "kind": "eth-sendTransaction",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-sendTransaction.response.json",
+    "kind": "eth-sendTransaction",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "evm-manifest.request.json",
+    "kind": "evm-manifest",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "evm-manifest.response.json",
+    "kind": "evm-manifest",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "wallet-sendCalls.request.json",
+    "kind": "wallet-sendCalls",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "wallet-sendCalls.response.json",
+    "kind": "wallet-sendCalls",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "wallet-watchAsset.request.json",
+    "kind": "wallet-watchAsset",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "wallet-watchAsset.response.json",
+    "kind": "wallet-watchAsset",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "wallet-switchEthereumChain.request.json",
+    "kind": "wallet-switchEthereumChain",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "wallet-switchEthereumChain.response.json",
+    "kind": "wallet-switchEthereumChain",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "personal-sign.request.json",
+    "kind": "personal-sign",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "personal-sign.response.json",
+    "kind": "personal-sign",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "eth-signTypedData-v4.request.json",
+    "kind": "eth-signTypedData-v4",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "eth-signTypedData-v4.response.json",
+    "kind": "eth-signTypedData-v4",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "whisper-session-connect.request.json",
+    "kind": "whisper-session-connect",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "whisper-session-connect.response.json",
+    "kind": "whisper-session-connect",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "whisper-session-capabilities.request.json",
+    "kind": "whisper-session-capabilities",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "whisper-session-capabilities.response.json",
+    "kind": "whisper-session-capabilities",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "whisper-application.request.json",
+    "kind": "whisper-application",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "whisper-application.response.json",
+    "kind": "whisper-application",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "whisper-session-event.request.json",
+    "kind": "whisper-session-event",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "whisper-session-event.response.json",
+    "kind": "whisper-session-event",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "error-invalid-params.json",
+    "kind": "error-invalid-params",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "error-not-selected.json",
+    "kind": "error-not-selected",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "error-unknown-control.json",
+    "kind": "error-unknown-control",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "error-chain-unavailable.json",
+    "kind": "error-chain-unavailable",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "envelope-nip59-ephemeral.json",
+    "kind": "envelope-nip59-ephemeral",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "envelope-nip59-ephemeral.response.json",
+    "kind": "envelope-nip59-ephemeral",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "envelope-nip59-ephemeral-confirmation.request.json",
+    "kind": "envelope-nip59-ephemeral-confirmation",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "envelope-nip59-ephemeral-confirmation.response.json",
+    "kind": "envelope-nip59-ephemeral-confirmation",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "envelope-nip59-stored.json",
+    "kind": "envelope-nip59-stored",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "envelope-nip59-stored.response.json",
+    "kind": "envelope-nip59-stored",
+    "from": "inviter",
+    "to": "consumer"
+  },
+  {
+    "file": "envelope-nip59-stored-confirmation.request.json",
+    "kind": "envelope-nip59-stored-confirmation",
+    "from": "consumer",
+    "to": "inviter"
+  },
+  {
+    "file": "envelope-nip59-stored-confirmation.response.json",
+    "kind": "envelope-nip59-stored-confirmation",
+    "from": "inviter",
+    "to": "consumer"
+  }
+]

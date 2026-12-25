@@ -18,4 +18,5 @@ test('sats helpers validate and send payment requests', async () => {
   expect(() => sats.requestPayment({ amountSats: 1, memo: 'x'.repeat(281) })).toThrow('Payment memo is invalid');
   expect(() => sats.requestPayment({ amountSats: 1, expiry: -1 })).toThrow('Payment expiry is invalid');
   expect(() => sats.status('')).toThrow('Payment id is invalid');
+  expect(() => sats.status(123 as never)).toThrow('Payment id is invalid');
 });

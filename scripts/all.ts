@@ -4,7 +4,7 @@ import { createWriteStream, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Start both local relays and both Vite demos together.
+ * Start the local Nostr relay and both Vite examples together.
  * Output is mirrored to `logs/<name>.log` for development preview.
  * Ctrl-C stops every child process.
  */
@@ -14,7 +14,6 @@ mkdirSync(logs, { recursive: true });
 
 const commands = [
   ['relay', ['bun', 'run', 'relay']],
-  ['relay-wc', ['bun', 'run', 'relay:wc']],
   ['dapp', ['bun', 'run', 'dev:dapp']],
   ['wallet', ['bun', 'run', 'dev:wallet']],
 ] as const;

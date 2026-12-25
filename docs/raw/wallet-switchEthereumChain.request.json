@@ -1,0 +1,31 @@
+{
+  "type": "ercx-event",
+  "profile": "dapp",
+  "envelope": "nip44",
+  "retention": 0,
+  "from": "inviter",
+  "to": "consumer",
+  "raw": {
+    "id": 12,
+    "method": "wallet_switchEthereumChain",
+    "params": [
+      {
+        "chainId": "0x1"
+      }
+    ]
+  },
+  "signed": {
+    "kind": 24133,
+    "created_at": 1800000000,
+    "tags": [
+      [
+        "p",
+        "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+      ]
+    ],
+    "content": "Amu+Y9rxmCZ2NLc8LjFq7+R0B4QQ24EMhRrLiQQBw7CWhwJ7Uxbp7G13qVjlDRKfn7devb/9TU8Yuw+ET2cBaSgf4PypCYm9yxosFvq6GYEWZHQvldxRGtFnWqeAQeEr5HYBESWET+/NmtE7Xk9N3NEzkgVTx1xmelprzBrSrqW4RFsLgF0+qYOw+AVd4kUTmS5ukMlCKdh2Mq9sdHnR+OVdJA==",
+    "pubkey": "e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "id": "9f30a34f32953e5184fb037a3c6f1684dc1d72b2f18f0e01cbf22b4bccd0b597",
+    "sig": "cb5a04c81e9116eaf8553dee62b734085364100a6ee6f2a30f6094cf207506dd027116fc254e0157696d69662287786bdcbccb88ed658dcc1bd15df0efb8b994"
+  }
+}

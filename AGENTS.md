@@ -2,7 +2,9 @@
 
 ## Scope
 
-Keep `core/src/ercx` compact and pairwise. It implements ERC-X over Nostr and is
+Keep `core/src` compact and pairwise: `wire/`, `transport/`, `methods/`, and
+`session/` implement ERC-X over Nostr, with `profiles`, `errors`, and `rpc`
+alongside; `common/` holds protocol-neutral helpers. ERC-X is
 not NIP-46. `sdk/src/nostrconnect` is standard NIP-46 only; do not add removed
 alpha surfaces, connector parameters, or compatibility fallbacks. Dapps and
 wallets own accounts, chains, approvals, persistence, and UI. Do not add
@@ -17,10 +19,10 @@ changes. Update the matching module spec, `docs/INTEGRATION.md`, and
 ## Invariants
 
 - Standard `bunker://`/`nostrconnect://` remain direct NIP-46. ERC-X uses
-  `web3|whisper://…?connect=v1` (plus explicit `dapp://`) and a
-  session-selected NIP-59 (`21059` at retention `0`, `1059` at `1..300` s) or
-  direct NIP-44 (`24133`, retention `0`) envelope. Never add silent fallback,
-  profile reinterpretation, or compression.
+  `dapp://` or `whisper://…?connect=v1` and a session-selected NIP-59 (`21059`
+  at retention `0`, `1059` at `1..300` s) or direct NIP-44 (`24133`, retention
+  `0`) envelope. There is no legacy profile. Never add silent fallback, profile
+  reinterpretation, or compression.
 - ERC-X transport keys are ephemeral and pairwise; account keys stay in
   application handlers.
 - Preserve request correlation, time-bounded `(sender, id)` deduplication,
@@ -35,11 +37,11 @@ changes. Update the matching module spec, `docs/INTEGRATION.md`, and
   Manifest retrieval and verification stay in `@dapp-connect/sdk/manifest`; core
   transport ignores `manifest`.
 - SDK EVM extensions live in `sdk/src/evm/` (`DappConnect`/`DappConnectWallet` for NIP-46,
-  `ErcXDappConnect`/`ErcXDappConnectWallet` for ERC-X). CAIP-2/10, `wc:`, IRN, X25519/HKDF,
+  `ErcXDappConnect`/`ErcXDappConnectWallet` for ERC-X). WalletConnect session CAIP-2/10 identifiers, `wc:`, IRN, X25519/HKDF,
   topics, and `wc_session*` stay strictly in `sdk/src/walletconnect/`. NIP-47
   (`nostr+walletconnect://`) is a separate Lightning protocol.
 - Relay connections are pooled and reference-counted (`core/src/common/pool.ts`,
-  `core/src/common/relay-scope.ts`): sockets are isolated by NIP-42 auth
+  `RelayPool` + `RelayScope`): sockets are isolated by NIP-42 auth
   identity, per-subscription leases hold overlap relays until closed, and key
   rotation updates the scope's auth identity.
 - Content addressing (`sdk/src/ipld/`) computes CIDv1 over canonical
@@ -72,7 +74,8 @@ Do not commit `.playwright-mcp/`, relay data, dependencies, build output, or
 ## Repository conventions
 
 - Bun + strict TypeScript; source imports include `.ts` extensions.
-- Dependency direction: `core/src/ercx` → `core/src/common/*`; SDK modules
+- Dependency direction: `core/src/{session,methods,transport,wire,rpc,profiles,errors}` →
+  `core/src/common/*`; SDK modules
   depend on core through declared `dapp-connect` package subpaths only. Core never
   imports SDK; SDK EVM never imports WalletConnect. Optional SDK NIP-46 and
   WalletConnect import core via `dapp-connect/shared`, `dapp-connect/pool`, and
