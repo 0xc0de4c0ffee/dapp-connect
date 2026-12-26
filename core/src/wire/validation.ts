@@ -25,6 +25,11 @@ export function isHex64(value: unknown): boolean {
   return typeof value === 'string' && isHex32(value);
 }
 
+/** 64-byte lowercase hex encoding used for hybrid `k1_32B || pq_digest_32B` keys. */
+export function isHex128(value: unknown): boolean {
+  return typeof value === 'string' && /^[0-9a-f]{128}$/.test(value);
+}
+
 /** Input-boundary helper. Protocol values always remain lowercase hex. */
 export function normalizePublicKey(value: string): Hex64 {
   if (isHex64(value)) return value;

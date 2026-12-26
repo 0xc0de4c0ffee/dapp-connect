@@ -255,11 +255,49 @@ export class ConnectModal {
     return wallet;
   }
 
+  #renderBadges(strip: HTMLElement): void {
+    strip.replaceChildren();
+    const values = typeof this.#options.badges === 'function'
+      ? this.#options.badges()
+      : (this.#options.badges ?? []);
+    for (const badge of values) {
+      if (badge.trim()) strip.append(element('span', 'oc-badge', badge.trim()));
+    }
+    strip.hidden = strip.childElementCount === 0;
+  }
+
   #renderList(body: HTMLElement): void {
     this.#cancelActive();
     this.#body = body;
     if (this.#configButton) this.#configButton.disabled = false;
     body.replaceChildren();
+    let badgeStrip: HTMLElement | undefined;
+    if (this.#options.badges) {
+      badgeStrip = element('div', 'oc-badges');
+      this.#renderBadges(badgeStrip);
+      body.append(badgeStrip);
+    }
+    if (this.#options.toggles?.length) {
+      const toggles = element('div', 'oc-toggles');
+      for (const toggle of this.#options.toggles) {
+        const row = element('label', 'oc-toggle-row');
+        const copy = element('span', 'oc-toggle-copy');
+        copy.append(element('span', 'oc-toggle-label', toggle.label));
+        if (toggle.description) copy.append(element('span', 'oc-toggle-desc', toggle.description));
+        const input = element('input', 'oc-switch');
+        input.type = 'checkbox';
+        input.checked = toggle.checked;
+        input.dataset.toggle = toggle.id;
+        input.addEventListener('change', () => {
+          toggle.checked = input.checked;
+          toggle.onChange(input.checked);
+          if (badgeStrip) this.#renderBadges(badgeStrip);
+        });
+        row.append(copy, input);
+        toggles.append(row);
+      }
+      body.append(toggles);
+    }
     const layout = this.#options.layout ?? (this.#options.size === 'wide' ? 'grid' : 'list');
     for (const group of this.#options.groups) {
       body.append(element('div', 'oc-group', group.groupName));

@@ -6,6 +6,13 @@ import type { SdkTheme } from './theme.ts';
 
 export interface ModalConfigItem { label: string; value: string }
 export interface ModalConfig { title?: string; items: ModalConfigItem[] }
+export interface ModalToggle {
+  id: string;
+  label: string;
+  description?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
 export type ModalSize = 'compact' | 'wide';
 export type ModalLayout = 'list' | 'grid';
 export interface ModalFooter { text: string; href?: string }
@@ -49,6 +56,10 @@ export interface ConnectModalOptions {
   showDescriptions?: boolean;
   /** Optional footer link/text below the wallet list. */
   footer?: ModalFooter;
+  /** Compact transport/security pills shown above the wallet list. */
+  badges?: string[] | (() => string[]);
+  /** Optional interactive toggles (e.g. optional PQ mode) shown in the list view. */
+  toggles?: ModalToggle[];
   labels?: Partial<ModalLabels>;
   /** Developer config shown behind the gear button. */
   config?: ModalConfig | (() => ModalConfig);
@@ -69,7 +80,7 @@ export interface ConnectModalOptions {
 
 export const DEFAULT_LABELS: ModalLabels = {
   title: 'Connect wallet',
-  subtitle: 'Choose how to connect over Nostr.',
+  subtitle: 'Pair with a wallet over Nostr.',
   config: 'Connection details',
   close: 'Close',
   back: 'Back',
@@ -80,12 +91,12 @@ export const DEFAULT_LABELS: ModalLabels = {
   preparing: 'Preparing connection…',
   connecting: 'Connecting…',
   approving: 'Waiting for wallet approval…',
-  waiting: 'Waiting for the other peer to connect…',
+  waiting: 'Waiting for peer to connect…',
   connected: 'Connected',
-  pastePlaceholder: 'Paste a connect=v1 invitation',
-  pasteHint: 'Paste the invitation from the other peer.',
+  pastePlaceholder: 'Paste invitation link (dapp:// or whisper://)',
+  pasteHint: 'Paste the invitation link from the other side.',
   pasteStatus: 'Ready to connect.',
-  qrHint: 'Share this invitation with the other peer.',
+  qrHint: 'Scan this QR code or copy the link.',
   walletHeading: 'Continue in wallet',
 };
 

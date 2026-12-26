@@ -181,6 +181,38 @@ cpSync(join(root, 'site', 'site.css'), join(dist, 'site.css'));
 cpSync(join(root, 'site', 'icon.svg'), join(dist, 'icon.svg'));
 cpSync(join(root, 'example', 'dapp', 'public', 'fonts'), join(dist, 'fonts'), { recursive: true });
 writeFileSync(join(dist, '.nojekyll'), '');
+writeFileSync(join(dist, '_redirects'), [
+  '/dapp/* /dapp/index.html 200',
+  '/wallet/* /wallet/index.html 200',
+  '/* /404.html 404',
+  '',
+].join('\n'));
+writeFileSync(join(dist, '404.html'), `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redirecting — Dapp Connect</title>
+    <style>html,body{margin:0;background:#E8E0CC;color:#1A1A1A;font:14px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh}</style>
+    <script>
+      (function () {
+        var path = location.pathname;
+        var match = path.match(/^(.*\\/(dapp|wallet))\\/([^/?#]+)\\/?$/);
+        if (match) {
+          location.replace(match[1] + '/?p=' + encodeURIComponent(match[3]));
+          return;
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <main style="text-align:center;padding:24px">
+      <h1 style="margin:0 0 8px">Page not found</h1>
+      <p style="margin:0 0 14px">Return to <a href="./">Dapp Connect home</a>, <a href="./dapp/">Dapp</a>, or <a href="./wallet/">Wallet</a>.</p>
+    </main>
+  </body>
+</html>
+`);
 
 function renderPage(sourceRel: string): void {
   const rendered = renderMarkdown(sourceRel, readFileSync(join(root, sourceRel), 'utf8'));
@@ -198,6 +230,7 @@ function renderPage(sourceRel: string): void {
     <link rel="icon" type="image/svg+xml" href="${assetRoot}/icon.svg" />
     <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/schibsted-grotesk-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/instrument-serif-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/instrument-serif-400i-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="${assetRoot}/fonts/ibm-plex-mono-400-latin.woff2" crossorigin />
     <style>html{background:#E8E0CC;color:#1A1A1A}body{margin:0;background:#E8E0CC;color:#1A1A1A}</style>
     <link rel="stylesheet" href="${assetRoot}/site.css" />

@@ -1,4 +1,4 @@
-import { parseConnectorUri } from 'dapp-connect/ercx';
+import { parseConnectorUri, type PqSuite } from 'dapp-connect/ercx';
 import type { Wallet, Connector } from '../contracts.ts';
 import type { ErcXEndpoint } from '../evm/ercx.ts';
 import type { WalletOption } from './base.ts';
@@ -14,6 +14,9 @@ export interface ErcXConnectorOption extends WalletOption {
   manifest?: string;
   envelope?: 'nip59' | 'nip44';
   retention?: number;
+  pq?: PqSuite[];
+  pqDigest?: string;
+  pqk?: string;
 }
 
 /** Display-only view of a `connect=v1` invitation. It grants nothing. */
@@ -31,6 +34,9 @@ export interface ErcXDisclosure {
   retention?: number;
   expiry?: number;
   pubkey?: string;
+  pq?: PqSuite[];
+  pqDigest?: string;
+  pqk?: string;
 }
 
 export function ercxDisclosure(
@@ -52,6 +58,9 @@ export function ercxDisclosure(
     ...(parsed.retention === undefined ? {} : { retention: parsed.retention }),
     ...(parsed.expiry === undefined ? {} : { expiry: parsed.expiry }),
     ...(parsed.pubkey === undefined ? {} : { pubkey: parsed.pubkey }),
+    ...(parsed.pq === undefined ? {} : { pq: [...parsed.pq] }),
+    ...(parsed.pqDigest === undefined ? {} : { pqDigest: parsed.pqDigest }),
+    ...(parsed.pqk === undefined ? {} : { pqk: parsed.pqk }),
   };
 }
 
@@ -91,6 +100,8 @@ function inviteOptions(options: ErcXConnectorOption) {
     ...(options.manifest === undefined ? {} : { manifest: options.manifest }),
     ...(options.envelope === undefined ? {} : { envelope: options.envelope }),
     ...(options.retention === undefined ? {} : { retention: options.retention }),
+    ...(options.pq === undefined ? {} : { pq: [...options.pq] }),
+    ...(options.pqk === undefined ? {} : { pqk: options.pqk }),
   };
 }
 

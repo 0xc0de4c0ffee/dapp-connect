@@ -5,6 +5,8 @@ import {
   parseConnectorUri,
   type ChainId,
   type Handler,
+  type PqPolicy,
+  type PqSuite,
   type ProviderEvent,
   type SessionRequest,
   type SessionResponse,
@@ -102,6 +104,10 @@ export interface ErcXDappConnectOptions {
   /** Plaintext JSON limit; transport default is 64 KiB. */
   maxJsonBytes?: number;
   paddingBytes?: number;
+  /** Hybrid PQ negotiation policy (`required` fails closed without PQ). */
+  pqPolicy?: PqPolicy;
+  /** Require explicit per-request chainId instead of falling back to connection default. */
+  strictSignerOnly?: boolean;
   /**
    * Other optional controls supported locally. Chunk controls are transport capabilities
    * automatically when the transport supports prepared events and relay sizing.
@@ -123,6 +129,8 @@ type ErcXInviteOptions = {
   expiry?: number;
   envelope?: 'nip59' | 'nip44';
   retention?: number;
+  pq?: PqSuite[];
+  pqk?: string;
 };
 
 function transportOptions(options: ErcXDappConnectOptions): TransportOptions {
@@ -149,12 +157,14 @@ abstract class ErcXEndpointBase implements EvmRequester {
   readonly transport: Transport;
   readonly session: Session;
   readonly #providerChainId: ErcXDappConnectOptions['providerChainId'];
+  readonly #strictSignerOnly: boolean;
   readonly #side: 'dapp' | 'wallet';
 
   protected constructor(options: ErcXDappConnectOptions, defaultRole: 'dapp' | 'wallet') {
     this.role = options.role ?? defaultRole;
     this.#side = defaultRole;
     this.#providerChainId = options.providerChainId;
+    this.#strictSignerOnly = Boolean(options.strictSignerOnly);
     this.transport = new Transport(transportOptions(options));
     this.session = new Session({
       channel: this.transport,
@@ -170,6 +180,7 @@ abstract class ErcXEndpointBase implements EvmRequester {
       ...(options.requestTimeoutMs === undefined ? {} : { requestTimeoutMs: options.requestTimeoutMs }),
       ...(options.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: options.idleTimeoutMs }),
       ...(options.paddingBytes === undefined ? {} : { paddingBytes: options.paddingBytes }),
+      ...(options.pqPolicy === undefined ? {} : { pqPolicy: options.pqPolicy }),
       ...(options.optionalControls === undefined ? {} : { optionalControls: options.optionalControls }),
       ...(options.debug === undefined ? {} : { debug: options.debug }),
     });
@@ -211,6 +222,8 @@ abstract class ErcXEndpointBase implements EvmRequester {
       ...(options.expiry === undefined ? {} : { expiry: options.expiry }),
       ...(options.envelope === undefined ? {} : { envelope: options.envelope }),
       ...(options.retention === undefined ? {} : { retention: options.retention }),
+      ...(options.pq === undefined ? {} : { pq: options.pq }),
+      ...(options.pqk === undefined ? {} : { pqk: options.pqk }),
     });
   }
 
@@ -235,6 +248,10 @@ abstract class ErcXEndpointBase implements EvmRequester {
     this.session.onEvent(handler);
   }
 
+  onClose(handler: () => void): () => void {
+    return this.session.onClose(handler);
+  }
+
   handleEvm(method: string, handler: EvmHandler): void {
     const validated = parseEvmRequest({ method });
     this.session.handle(validated.method, this.#evmHandler(validated.method, handler));
@@ -249,8 +266,11 @@ abstract class ErcXEndpointBase implements EvmRequester {
     if (this.session.profile === 'whisper') return wrapped;
     const providerChainId = this.#providerChainId;
     const session = this.session;
+    const strictSignerOnly = this.#strictSignerOnly;
     return async (params, context) => {
-      const candidate = context.chainId ?? providerChainId?.() ?? session.state.chainId;
+      const candidate = strictSignerOnly
+        ? (context.chainId ?? providerChainId?.())
+        : (context.chainId ?? providerChainId?.() ?? session.state.chainId);
       if (candidate === undefined) {
         const error = new Error('Chain ID is required') as Error & { code?: number };
         error.code = -32602;

@@ -1,7 +1,7 @@
 /** Connector URI authority, origin, and relay URL validation. */
 
 import { normalizeURL } from 'nostr-tools/utils';
-import { isHex64 } from './validation.ts';
+import { isHex128, isHex64 } from './validation.ts';
 
 const DNS = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -70,7 +70,7 @@ export function parseAuthority(value: string): Authority {
   const authority = hasChain ? value.slice(0, separator) : value;
   const chainId = hasChain ? Number(value.slice(separator + 1)) : 1;
   if (!Number.isSafeInteger(chainId) || chainId < 1) throw new Error('chain ID is invalid');
-  if (isHex64(authority)) {
+  if (isHex64(authority) || isHex128(authority)) {
     return { authority, chainId, keyAuthority: true, dns: false, ens: false };
   }
   if (ADDRESS.test(authority)) {

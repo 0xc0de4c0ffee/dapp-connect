@@ -7,6 +7,10 @@ export interface DetailRow {
   value: string;
 }
 
+function shortKey(value: string): string {
+  return value.length > 24 ? `${value.slice(0, 10)}…${value.slice(-8)}` : value;
+}
+
 export function transportKeyRows(input: {
   localKey?: string | undefined;
   inviteKey?: string | undefined;
@@ -17,7 +21,7 @@ export function transportKeyRows(input: {
   const add = (label: string, value?: string | undefined): void => {
     if (!value || seen.has(value)) return;
     seen.add(value);
-    rows.push({ label, value });
+    rows.push({ label, value: shortKey(value) });
   };
   add('Your ephemeral key', input.localKey);
   add('Invitation key', input.inviteKey);
@@ -83,6 +87,12 @@ export function buildModalConfig(args: {
   items.push({
     label: 'Manifest',
     value: view?.manifest ? `${view.manifest} (unverified)` : 'none',
+  });
+  items.push({
+    label: 'PQ',
+    value: view?.pq?.length
+      ? `${view.pq.join(', ')}${view.pqk ? ' · key committed' : ''}`
+      : 'optional (classical NIP-44)',
   });
   if (view?.expiry !== undefined) {
     items.push({ label: 'Expiry', value: new Date(view.expiry * 1000).toISOString() });

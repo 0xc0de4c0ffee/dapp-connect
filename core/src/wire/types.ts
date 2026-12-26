@@ -1,6 +1,7 @@
 /** wire types; standard NIP-46 is an optional SDK protocol. */
 
 import { GiftWrap, NostrConnect, Seal } from 'nostr-tools/kinds';
+import type { PqAcceptReply, PqConnectOffer, PqSuite } from './pq.ts';
 
 export const CONNECT_VERSION = '1';
 /** NIP-59 rumor kind, shared with standard NIP-46 requests (NIP-01 kind table). */
@@ -36,6 +37,7 @@ export const MAX_CHUNK_TRANSFERS = 4;
 export const MIN_CHUNK_TIMEOUT_MS = 1;
 export const CHUNK_TRANSFER_TTL_MS = 120_000;
 export const CHUNK_PREFIX = 'chunk:v1:';
+export const PQ_FRAME_PREFIX = 'pq:v1:';
 
 /** `dapp` is the EVM provider profile; `whisper` carries application RPC. */
 export type SessionScheme = 'dapp' | 'whisper';
@@ -98,6 +100,12 @@ export interface ConnectorUri {
   envelope: Envelope;
   /** Stored-wrapper seconds. `0` means ephemeral/direct. */
   retention: Retention;
+  /** Optional ordered PQ KEM suites advertised by the inviter (`pq=`). */
+  pq?: PqSuite[];
+  /** Optional 32-byte hex PQ key commitment parsed from a 64-byte hybrid key (`k1 || pq_digest`). */
+  pqDigest?: Hex64;
+  /** Optional 43-char base64url 32-byte PQ key commitment (`pqk=`). */
+  pqk?: string;
 }
 
 export interface SessionConfig {
@@ -110,6 +118,8 @@ export interface SessionConfig {
   origin?: string;
   /** Advertised method snapshot. */
   methods?: string[];
+  /** Optional hybrid post-quantum KEM suite selection or offer from responder. */
+  pq?: { suite: PqSuite } | PqConnectOffer;
 }
 
 export interface SessionResult {
@@ -120,6 +130,8 @@ export interface SessionResult {
   relays: string[];
   /** Advertised method snapshot. */
   methods?: string[];
+  /** Optional hybrid post-quantum KEM public key (1.5-RTT URI-committed) or ciphertext reply. */
+  pq?: PqConnectOffer | PqAcceptReply;
 }
 
 

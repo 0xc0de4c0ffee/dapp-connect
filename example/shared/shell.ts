@@ -1,4 +1,4 @@
-/** Shared PWA lifecycle and hash-routed SPA shell for both examples. */
+/** Shared PWA lifecycle and path-routed SPA shell for both examples. */
 
 function views(): string[] {
   return [...document.querySelectorAll<HTMLElement>('[data-spa-view]')]
@@ -6,27 +6,93 @@ function views(): string[] {
     .filter(Boolean);
 }
 
+function resolveBasePath(available: readonly string[]): string {
+  const pathname = location.pathname;
+  for (const name of available) {
+    const suffix = `/${name}`;
+    if (pathname.endsWith(suffix)) return pathname.slice(0, -name.length);
+    if (pathname.endsWith(`${suffix}/`)) return pathname.slice(0, -(name.length + 1));
+  }
+  return pathname.endsWith('/') ? pathname : `${pathname}/`;
+}
+
+function viewFromLocation(available: readonly string[], basePath: string): string {
+  const params = new URLSearchParams(location.search);
+  const redirected = params.get('p')?.replace(/^\/+|\/+$/g, '');
+  if (redirected && available.includes(redirected)) return redirected;
+  const hash = location.hash.replace(/^#\/?/, '');
+  if (hash && available.includes(hash)) return hash;
+  const rel = location.pathname.startsWith(basePath)
+    ? location.pathname.slice(basePath.length).replace(/^\/+|\/+$/g, '')
+    : '';
+  return available.includes(rel) ? rel : available[0]!;
+}
+
 export function initSpa(): void {
   const available = views();
   if (!available.length) return;
+  const basePath = resolveBasePath(available);
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-spa-link]')];
-  const render = (): void => {
-    const requested = location.hash.replace(/^#/, '');
-    const active = available.includes(requested) ? requested : available[0]!;
+
+  const targetOf = (link: HTMLAnchorElement): string => {
+    const explicit = link.dataset.spaTarget;
+    if (explicit) return explicit;
+    const href = (link.getAttribute('href') ?? '').replace(/^#/, '').replace(/^\.\//, '').replace(/^\/+|\/+$/g, '');
+    return href || available[0]!;
+  };
+
+  const urlFor = (view: string): string =>
+    view === available[0] ? basePath : `${basePath}${view}`;
+
+  const render = (requested?: string): void => {
+    const active = requested && available.includes(requested)
+      ? requested
+      : viewFromLocation(available, basePath);
     for (const node of document.querySelectorAll<HTMLElement>('[data-spa-view]')) {
       node.hidden = node.dataset.spaView !== active;
     }
     for (const link of links) {
-      const target = (link.getAttribute('href') ?? '').replace(/^#/, '');
+      const target = targetOf(link);
+      link.setAttribute('href', urlFor(target));
       if (target === active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
   };
-  window.addEventListener('hashchange', () => {
+
+  // Normalize GitHub Pages 404 redirect (`?p=protocol`), trailing slashes, or legacy `#hash`.
+  const initial = viewFromLocation(available, basePath);
+  const canonical = urlFor(initial);
+  if (location.pathname !== canonical || location.search.includes('p=') || location.hash) {
+    try { history.replaceState(null, '', canonical); } catch { /* ignore file:// restrictions */ }
+  }
+
+  for (const link of links) {
+    link.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      const target = targetOf(link);
+      const nextUrl = urlFor(target);
+      if (location.pathname !== nextUrl) {
+        try { history.pushState(null, '', nextUrl); } catch { /* ignore */ }
+      }
+      render(target);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    });
+  }
+
+  window.addEventListener('popstate', () => {
     render();
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   });
-  render();
+  window.addEventListener('hashchange', () => {
+    const next = viewFromLocation(available, basePath);
+    try { history.replaceState(null, '', urlFor(next)); } catch { /* ignore */ }
+    render(next);
+  });
+  render(initial);
 }
 
 function isStandalone(): boolean {

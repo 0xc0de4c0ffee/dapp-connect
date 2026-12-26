@@ -1,6 +1,7 @@
 import type { DebugHandler } from '../common/debug.ts';
 import type { Channel } from '../transport/channel.ts';
 import type { ProfileName } from '../profiles.ts';
+import type { PqSuite } from '../wire/pq.ts';
 import type {
   Envelope,
   Retention,
@@ -12,6 +13,7 @@ import type {
 
 export type { ProviderEvent } from '../methods/provider-event.ts';
 export type { Handler } from '../methods/registry.ts';
+export type PqPolicy = 'required' | 'preferred' | 'off';
 
 export interface SessionState {
   status: 'idle' | 'connecting' | 'active' | 'reconnecting' | 'closed';
@@ -25,6 +27,8 @@ export interface SessionState {
   chainId: number;
   envelope: Envelope;
   retention: Retention;
+  /** Optional hybrid post-quantum suite advertised or selected for this session. */
+  pqSuite?: PqSuite;
 }
 
 export interface SessionOptions {
@@ -46,6 +50,10 @@ export interface SessionOptions {
   idleTimeoutMs?: number;
   /** Optional random opaque bytes appended to each JSON envelope. */
   paddingBytes?: number;
+  /** Hybrid PQ negotiation policy (`required` fails closed without PQ). Default `preferred`. */
+  pqPolicy?: PqPolicy;
+  /** Local supported PQ suites in preference order. Defaults to `PQ_SUITES`. */
+  pqSuites?: readonly PqSuite[];
   /**
     * Other optional controls supported locally; peers select each direction.
     * Chunk controls are transport capabilities and cannot be configured here.

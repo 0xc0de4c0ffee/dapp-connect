@@ -54,6 +54,8 @@ envelope CID. An emitter MAY use `manifest=<cid>` with `connect=v1` instead;
 both forms MUST NOT appear together.
 
 ```typescript
+type PqSuite = 'ml-kem-768' | 'ml-kem-1024';
+
 type InviteQuery = {
   connect: 'v1' | `v1:${string}`;
   role: string;
@@ -66,11 +68,13 @@ type InviteQuery = {
   expiry?: number;
   envelope?: 'nip59' | 'nip44';
   retention?: number;
+  pq?: PqSuite[];
+  pqk?: string;
 };
 ```
 
-Only `relays` and `methods` MAY repeat. Query order is insignificant and each
-value is percent-decoded once. Comma- and semicolon-separated text is not a
+Only `relays`, `methods`, and `pq` MAY repeat. Query order is insignificant and
+each value is percent-decoded once. Comma- and semicolon-separated text is not a
 list separator.
 
 - `role` is an application label of 1..128 bytes. It does not authenticate the
@@ -94,6 +98,26 @@ list separator.
 - `expiry` is a canonical decimal Unix timestamp later than receipt.
 - `envelope` defaults to `nip59`; `retention` defaults to `0` and MUST be `0`
   for `nip44`.
+- `pubkey` / key `authority` is either **32 bytes (64 lowercase hex)** for
+  classical NIP-59 (`k1_32B`) or **64 bytes (128 lowercase hex)** for hybrid PQ
+  (`k1_32B ‖ pq_root_32B`). Each suite leaf is
+  `SHA3-256(0x00 ‖ "ercx-pq-key-v1:" ‖ suite ‖ ":" ‖ ek)`; for multiple ordered
+  `pq=` suites, `pq_root_32B` is the binary Merkle root (`SHA3-256(0x01 ‖ left ‖ right)`
+  with odd-tail promotion, RFC 6962 style), and `Accept` reveals `ek` for the
+  chosen suite alongside an `O(log2 N)` `proof` array of 64-hex sibling hashes
+  so the responder verifies the exact URI commitment while keeping full
+  multi-suite algorithm agility. For a single suite, `pq_root_32B` equals the
+  leaf digest directly and `proof` is omitted. A 64-byte hybrid key MUST appear
+  with `pq=` and MUST NOT be combined with `pqk=`.
+- `pq` is an OPTIONAL ordered list of distinct PQ KEM suites (`ml-kem-768`,
+  `ml-kem-1024`) repeated as separate `pq=` query parameters (`ml-kem-512` is
+  excluded per NIST/NCSC/TLS Category 3 baseline guidance). When `pq` is
+  present, `envelope` MUST be `nip59` (direct `nip44` kind `24133` is rejected
+  for PQ sessions), and peers with `pqPolicy: 'required'` MUST fail closed
+  without silent downgrade to classical-only encryption.
+- `pqk` is an OPTIONAL 43-character unpadded base64url 32-byte key commitment
+  `SHA3-256("ercx-pq-key-v1:" ‖ suite ‖ ":" ‖ ek)` when not using the 64-byte
+  hybrid key encoding. `pqk` MUST NOT appear without `pq`.
 
 The parser MUST reject fragments, non-root paths, unknown parameters, duplicate
 singleton parameters, empty values, malformed escapes, expired invitations,
@@ -159,6 +183,9 @@ with an empty inviter intersection consumes the secret and returns the inviter
 to `idle` without a reply.
 
 ```typescript
+type PqOffer = { suite: PqSuite; ek: string };
+type PqReply = { suite: PqSuite; ct: string };
+
 type Connect = {
   version: '1';
   role: string;
@@ -168,6 +195,7 @@ type Connect = {
   relays: string[];
   methods: string[];
   origin?: string;
+  pq?: PqOffer;
 };
 
 type Accept = {
@@ -177,8 +205,36 @@ type Accept = {
   retention: number;
   relays: string[];
   methods: string[];
+  pq?: PqReply;
 };
 ```
+
+When `pq` is negotiated, the inviter embeds its 64-byte hybrid key
+(`k1_32B ‖ pq_digest_32B`) in the URI, committing to its ephemeral ML-KEM
+encapsulation key `ek`:
+1. `Connect` (responder → inviter) selects `pq: { suite }`.
+2. `Accept` (inviter → responder) reveals `pq: { suite, ek }` (base64url).
+3. `session_capabilities` (responder → inviter) verifies
+   `SHA3-256("ercx-pq-key-v1:" ‖ suite ‖ ":" ‖ ek) === pq_digest_32B` from the
+   URI (aborting on mismatch), encapsulates `ct`, and sends `pq: { suite, ct }`.
+
+Both peers derive directional 32-byte PQ session keys `(k_i2r, k_r2i)`
+(`dkLen = 64`) via **SHAKE256** (FIPS 202, paired with FIPS 203 ML-KEM and
+NIST SP 800-227) over
+`("ercx-pq-v1:" ‖ suite ‖ ":" ‖ kem_ss ‖ psk ‖ salt ‖ SHA3-256(transcript))`,
+where `psk` is the 32-byte invitation secret (with zero salt on initial
+handshake) and `transcript` binds both `k1` pubkeys, `ek`, and `ct`. This
+layered "two-lock" design keeps the inner PQ lock pure ML-KEM + PSK +
+`XChaCha20-Poly1305` (`pq:v1:`) without stacking a redundant second elliptic
+curve inside the outer NIP-59 (`secp256k1` + NIP-44 v2, `21059`/`1059`)
+transport (direct `nip44` kind `24133` is rejected when `pq` is set). All
+post-handshake payloads (JSON-RPC requests, responses, and `chunk:v1:` payload
+events) are sealed under each peer's directional send/receive key while outer
+Nostr events remain standard BIP-340 Schnorr NIP-01 events. `session_reconnect`
+rotates both the outer ephemeral Schnorr transport key and the ML-KEM session
+key via `pq: { suite, ek }` / `pq: { suite, ct }`, chaining `(k_i2r, k_r2i)`
+as `(psk, salt)` into fresh directional epoch keys. With `pqPolicy: 'required'`,
+both peers fail closed if PQ is omitted or downgraded.
 
 `Connect` and `Accept` are closed objects. `methods` is each peer's sorted,
 distinct supported controls and optional controls. It may contain no
@@ -408,11 +464,12 @@ separates transport capability from account permission. Pre-signed outer chunk
 IDs avoid per-chunk control messages, while header-first readiness bounds
 staging.
 
-Dapp Connect uses the NIP-46 transport model (NIP-44 over signed Nostr events
-with a single `p` tag) but defines its own invitation, request shape, controls,
-pairing order, envelopes, chunking, and reconnect. `dapp://` and `whisper://`
-invitations are interpreted only by this specification. Standard NIP-46
-`bunker://` and `nostrconnect://` remain NIP-46; WalletConnect `wc:` and NIP-47
+Dapp Connect uses NIP-59 (`21059`/`1059`) as its default outer envelope (with
+direct `24133` permitted only for classical non-PQ sessions) and defines
+its own invitation, request shape, controls, pairing order, hybrid PQ layer,
+chunking, and reconnect. `dapp://` and `whisper://` invitations are interpreted
+only by this specification. Standard NIP-46 `bunker://` and `nostrconnect://`
+remain NIP-46 (direct `24133`); WalletConnect `wc:` and NIP-47
 `nostr+walletconnect://` are separate protocols. The SDK exposes NIP-46 through
 `DappConnect`/`DappConnectWallet` and this specification through
 `ErcXDappConnect`/`ErcXDappConnectWallet`.
@@ -441,12 +498,30 @@ its secret. Expiry and atomic claim limit replay but do not prevent
 interception. Unbound URI metadata can impersonate an application; identity
 requires a trusted local binding.
 
-### Relay observation and key compromise
+### Relay observation, IP leaks, and key compromise
 
-Relays observe recipient, kind, size, timing, and connection metadata. Direct
-`24133` also reveals the sender key; padding does not hide the session. A
-compromised transport key requires abandoning the session and pairing with fresh
-keys.
+Relays observe client IP addresses, TLS/TCP connection timing, recipient `#p`
+tags, event kinds, ciphertext sizes, and delivery timing. Even with ephemeral
+pairwise keys and NIP-59 gift wraps, a relay (or colluding relays) can link
+sessions to the same network endpoint or correlate request/response pairs by
+IP address and timing. Direct `24133` also reveals the sender key; padding does
+not hide the session. Mitigating IP and network-level correlation requires
+transport anonymity outside this specification (such as Tor `.onion` relays or
+proxies; see [TOR-RELAYS](research/TOR-RELAYS.md)). A compromised transport key
+requires abandoning the session and pairing with fresh keys.
+
+### Store-now-decrypt-later (SNDL) and post-quantum (PQ) limits
+
+Classical `connect=v1` sessions rely on NIP-44 v2 (`secp256k1` ECDH + ChaCha20)
+and BIP-340 Schnorr transport keys; a passive observer recording classical
+events (`21059`, `1059`, or `24133`) can recover plaintexts once a
+cryptographically relevant quantum computer (CRQC) is available. Hybrid PQ
+sessions (`pq=ml-kem-768` / `ml-kem-1024`, NIP-59 only — direct `24133` is
+rejected) protect all post-handshake payloads and `chunk:v1:` events with
+directional SHAKE256 + Noble `XChaCha20-Poly1305` (`pq:v1:`) keys and rotate
+both Schnorr and ML-KEM keys on `session_reconnect`. Handshake metadata before
+`session_capabilities` activation (`origin`, `role`, `methods`, `relays`)
+remains bounded by the outer NIP-59 layer. See [PQ-PKI](research/PQ-PKI.md).
 
 ### Resource exhaustion
 

@@ -17,7 +17,7 @@ and NIP-47 remain in their separate modules.
 |---|---|
 | `wire/types.ts`, `wire/validation.ts` | Wire types, limits, request/response/control validation, chain normalization, reserved method checks |
 | `wire/uri*.ts` | Connector URI parsing/creation, authority/origin/relay validation, manifest reference validation, query parsing |
-| `wire/envelope.ts`, `wire/limits.ts`, `wire/base64url.ts`, `wire/secret.ts` | Envelope build/open, NIP-11 limit merge, base64url, invitation secrets |
+| `wire/envelope.ts`, `wire/limits.ts`, `wire/base64url.ts`, `wire/secret.ts`, `wire/pq.ts`, `wire/chunk-frame.ts` | Envelope build/open, NIP-11 limit merge, base64url, invitation secrets, Noble PQ KEM/AEAD/handshake helpers, binary chunk framing |
 | `transport/channel.ts`, `connection.ts`, `outbound.ts`, `relay-policy.ts`, `receive.ts` | Channel contract, transport facade, event sizing/signing/publish, NIP-11 policy, outer event verification |
 | `profiles.ts`, `errors.ts`, `rpc.ts` | Profile definitions, protocol errors, request correlation and dedupe |
 | `methods/registry.ts`, `controls.ts`, `selection.ts`, `provider-event.ts` | Method registration, active controls, directional selection, EIP-1193 events |
@@ -31,10 +31,16 @@ and NIP-47 remain in their separate modules.
 - URIs contain one 32-byte secret in 64 lowercase hex characters without `0x`,
   1..8 normalized relays, a role, and a chain default of `1`. `connect=v1` may
   carry an inline envelope CID (`v1:<cid>`) or `manifest=<cid>`; both together
-  are invalid. Relative manifest paths require a resolved origin.
+  are invalid. Relative manifest paths require a resolved origin. Optional
+  repeated `pq=` suites (`ml-kem-768`, `ml-kem-1024`) require `envelope=nip59`
+  (direct `nip44` is rejected with `pq`) and pair with a 64-byte (`128`-hex)
+  hybrid key (`k1_32B ‖ pq_digest_32B`) or singleton 43-char base64url `pqk=`
+  commitment (not both).
 - Relays may use `wss`, loopback `ws`, or a version-3 `.onion` host. `.onion`
   support is a client capability, not an additional URI field.
-- Transport keys are ephemeral 64-character lowercase hex values.
+- Transport keys are ephemeral 64-character lowercase hex values (32 bytes
+  classical) or 128-character lowercase hex values (`k1_32B ‖ pq_digest_32B`
+  for hybrid PQ invitations).
 - `nip59` uses ephemeral kind `21059` at retention `0` or stored kind `1059`
   with outer NIP-40 expiry `1..300` seconds. `nip44` uses direct kind `24133`
   and requires retention `0`.
@@ -112,13 +118,16 @@ and NIP-47 remain in their separate modules.
 
 `Session.reconnect()` uses `Channel.createRotation()`, which generates a fresh
 transport key. The old signature authorizes the new key; the proposer keeps old
-and new subscriptions until a ping signed by the new key returns `true`.
-Selections and relay intersection are preserved. Simultaneous proposals are
-resolved by the lower previous transport key; the losing proposer waits for the
-winner. Reconnect returns `-32002` (`code = -32002` locally as well) while
-outbound requests, inbound handlers, batch work, chunks, or an empty overlap
-make it busy. Close rejects pending work after acknowledgement or a bounded
-local timeout.
+and new subscriptions until a ping signed by the new key returns `true`. When
+PQ is active, `session_reconnect` also rotates the ML-KEM key (`pq: { suite, ek }`
+/ `pq: { suite, ct }`), chaining directional `(k_i2r, k_r2i)` SHAKE256 keys into
+fresh epoch keys and rejecting classical downgrades. Selections and relay
+intersection are preserved. Simultaneous proposals are resolved by the lower
+previous transport key; the losing proposer waits for the winner. Reconnect
+returns `-32002` (`code = -32002` locally as well) while outbound requests,
+inbound handlers, batch work, chunks, or an empty overlap make it busy. Close
+rejects pending work after acknowledgement or a bounded local timeout and
+notifies `Session.onClose` listeners once.
 
 ## Chunk implementation limits
 

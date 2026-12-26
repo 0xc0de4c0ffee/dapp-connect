@@ -1,17 +1,35 @@
 import type { SessionState } from './types.ts';
 import type { SessionStateReader } from './state.ts';
+import { isPqSuite, type PqAcceptReply, type PqConnectOffer, type PqSuite } from '../wire/pq.ts';
 import { isHex64 } from '../wire/validation.ts';
 import { normalizeRelays } from '../wire/uri.ts';
 import { ProtocolError, closedParams } from '../errors.ts';
 import { intersect } from './utils.ts';
 
-const RECONNECT_RESULT = new Set(['relays']);
+const RECONNECT_RESULT = new Set(['relays', 'pq']);
 
-/** Stateless reconnect result validation: closed shape, proposed-relay membership, intersection. */
-export function reconnectResult(value: unknown, proposed: readonly string[], local: string[]): string[] {
-  const result = value as { relays?: unknown } | undefined;
+/** Stateless reconnect result validation: closed shape, proposed-relay membership, intersection, and PQ parity. */
+export function reconnectResult(
+  value: unknown,
+  proposed: readonly string[],
+  local: string[],
+  expectedPqSuite?: PqSuite,
+): { relays: string[]; pq?: PqAcceptReply } {
+  const result = value as { relays?: unknown; pq?: unknown } | undefined;
   if (!result || typeof result !== 'object' || Array.isArray(result) ||
       Object.keys(result).some((key) => !RECONNECT_RESULT.has(key))) {
+    throw new Error('reconnect result is invalid');
+  }
+  let pq: PqAcceptReply | undefined;
+  if (expectedPqSuite !== undefined) {
+    const reply = result.pq as Partial<PqAcceptReply> | undefined;
+    if (!reply || typeof reply !== 'object' || Array.isArray(reply) ||
+        Object.keys(reply).some((key) => key !== 'suite' && key !== 'ct') ||
+        reply.suite !== expectedPqSuite || typeof reply.ct !== 'string' || !reply.ct) {
+      throw new Error('reconnect result is invalid');
+    }
+    pq = { suite: reply.suite, ct: reply.ct };
+  } else if (result.pq !== undefined) {
     throw new Error('reconnect result is invalid');
   }
   const sessionRelays = normalizeRelays(result.relays as string[]);
@@ -19,16 +37,32 @@ export function reconnectResult(value: unknown, proposed: readonly string[], loc
   if (sessionRelays.some((relay) => !allowed.has(relay))) {
     throw new Error('reconnect result is invalid');
   }
-  return intersect(local, sessionRelays);
+  return { relays: intersect(local, sessionRelays), ...(pq === undefined ? {} : { pq }) };
 }
 
-/** Stateless reconnect proposal validation: closed params, pubkey shape, relay intersection. */
-export function reconnectProposal(value: unknown, current: string[], local: string[]): {
-  pubkey: string; relays: string[];
-} {
-  const params = closedParams(value, ['pubkey', 'relays']);
+/** Stateless reconnect proposal validation: closed params, pubkey shape, relay intersection, and PQ parity. */
+export function reconnectProposal(
+  value: unknown,
+  current: string[],
+  local: string[],
+  expectedPqSuite?: PqSuite,
+): { pubkey: string; relays: string[]; pq?: PqConnectOffer } {
+  const params = closedParams(value, ['pubkey', 'relays', 'pq']);
   if (!isHex64(params.pubkey) ||
       (params.relays !== undefined && !Array.isArray(params.relays))) {
+    throw new ProtocolError('reconnect request is invalid');
+  }
+  let pq: PqConnectOffer | undefined;
+  if (expectedPqSuite !== undefined) {
+    const offer = params.pq as Partial<PqConnectOffer> | undefined;
+    if (!offer || typeof offer !== 'object' || Array.isArray(offer) ||
+        Object.keys(offer).some((key) => key !== 'suite' && key !== 'ek') ||
+        !isPqSuite(offer.suite) || offer.suite !== expectedPqSuite ||
+        typeof offer.ek !== 'string' || !offer.ek) {
+      throw new ProtocolError('reconnect request is invalid');
+    }
+    pq = { suite: offer.suite, ek: offer.ek };
+  } else if (params.pq !== undefined) {
     throw new ProtocolError('reconnect request is invalid');
   }
   const requested = params.relays === undefined
@@ -40,13 +74,19 @@ export function reconnectProposal(value: unknown, current: string[], local: stri
     empty.code = -32002;
     throw empty;
   }
-  return { pubkey: params.pubkey as string, relays };
+  return {
+    pubkey: params.pubkey as string,
+    relays,
+    ...(pq === undefined ? {} : { pq }),
+  };
 }
 
 export interface ReconnectPlan {
   newRemotePubkey: string;
   relays: string[];
   overlap?: () => void;
+  nextPqSendKey?: Uint8Array;
+  nextPqRecvKey?: Uint8Array;
 }
 
 export interface ReconnectOutgoing {
@@ -123,6 +163,8 @@ export class ReconnectCoordinator {
   clear(error: Error): void {
     // A throwing overlap teardown must not skip waiter rejection.
     try { this.#incoming?.overlap?.(); } catch { /* best-effort */ }
+    this.#incoming?.nextPqSendKey?.fill(0);
+    this.#incoming?.nextPqRecvKey?.fill(0);
     this.#incoming = undefined;
     this.#clearTimer();
     this.#outgoing = undefined;

@@ -27,7 +27,7 @@ test('layout: independent core and SDK workspace packages', () => {
   ]);
   expect(core.files).toEqual(['src']);
   expect(Object.keys(core.dependencies).sort()).toEqual([
-    '@noble/hashes', 'nostr-tools',
+    '@noble/ciphers', '@noble/hashes', '@noble/post-quantum', 'nostr-tools',
   ]);
 
   expect([...new Bun.Glob('core/src/**/*.test.ts').scanSync()]).toEqual([]);

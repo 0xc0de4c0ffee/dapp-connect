@@ -1,6 +1,8 @@
+import { hexToBytes } from '@noble/hashes/utils.js';
 import type { DebugHandler } from '../common/debug.ts';
 import { utf8Size } from '../common/util.ts';
 import type { Channel, ReceiveMetadata } from '../transport/channel.ts';
+import { decodeBase64Url, encodeBase64Url } from '../wire/base64url.ts';
 import { createSecret } from '../wire/secret.ts';
 import {
   MAX_BATCH,
@@ -8,6 +10,7 @@ import {
   MAX_PADDING_BYTES,
   OPTIONAL_CONTROL_METHODS,
   CONNECT_VERSION,
+  PQ_FRAME_PREFIX,
   type ChainId,
   type Envelope,
   type SessionRequest,
@@ -28,9 +31,28 @@ import {
   parseConnectorUri,
   type UriOptions,
 } from '../wire/uri.ts';
+import {
+  PQ_SUITES,
+  createPqConnectOffer,
+  decapsulatePq,
+  deriveHybridDirectionalKeys,
+  encapsulatePq,
+  generatePqKeyPair,
+  openPqFrame,
+  pqKeyDigestHex,
+  pqMerkleRootHex,
+  sealPqFrame,
+  selectPqSuite,
+  verifyPqMerkleProofHex,
+  type PqAcceptReply,
+  type PqConnectOffer,
+  type PqKeyPair,
+  type PqSuite,
+} from '../wire/pq.ts';
 
 import type {
   Handler,
+  PqPolicy,
   ProviderEvent,
   SessionOptions,
   SessionState,
@@ -106,11 +128,22 @@ export class Session {
   #relays: string[];
   #envelope: Envelope;
   #retention: Retention;
+  readonly #pqPolicy: PqPolicy;
+  readonly #localPqSuites: readonly PqSuite[];
+  #pqSuite: PqSuite | undefined;
+  #pqSuites: PqSuite[] | undefined;
+  #pqInvitePairs: Map<PqSuite, PqKeyPair> | undefined;
+  #pqInvitePair: PqKeyPair | undefined;
+  #pqInviteSecret: string | undefined;
+  #pqIsInviter = false;
+  #pqSendKey: Uint8Array | undefined;
+  #pqRecvKey: Uint8Array | undefined;
   #inbound: Inbound;
   readonly #controls: SessionControls;
   readonly #reconnect: ReconnectCoordinator;
   /** Inbound reconnect-confirmation ping id until its reply is published. */
   #confirmPingId: number | undefined;
+  readonly #closeListeners = new Set<() => void>();
 
   constructor(options: SessionOptions) {
     if (!isHex64(options.publicKey) || !options.role ||
@@ -158,6 +191,11 @@ export class Session {
     const applied = validateEnvelope(options.envelope ?? 'nip59', options.retention ?? 0);
     this.#envelope = applied.envelope;
     this.#retention = applied.retention;
+    this.#pqPolicy = options.pqPolicy ?? 'preferred';
+    this.#localPqSuites = options.pqSuites?.length ? [...options.pqSuites] : PQ_SUITES;
+    if (this.#pqPolicy === 'required' && this.#envelope === 'nip44') {
+      throw new Error('PQ requires the nip59 envelope');
+    }
     this.#idleTimeoutMs = options.idleTimeoutMs ?? 0;
     if (!Number.isSafeInteger(this.#idleTimeoutMs) || this.#idleTimeoutMs < 0) {
       throw new Error('idle timeout is invalid');
@@ -173,8 +211,65 @@ export class Session {
         this.#paddingBytes < 0 || this.#paddingBytes > MAX_PADDING_BYTES) {
       throw new Error('padding byte count is invalid');
     }
+    const pqChannel: Channel = {
+      send: (recipient, payload, relays) =>
+        this.#channel.send(recipient, this.#wrapOutbound(payload), relays),
+      subscribe: (handler) => this.#channel.subscribe(handler),
+      ...(this.#channel.subscribeOn
+        ? { subscribeOn: (relays, handler) => this.#channel.subscribeOn!(relays, handler) }
+        : {}),
+      ...(this.#channel.setRelays
+        ? { setRelays: (relays) => this.#channel.setRelays!(relays) }
+        : {}),
+      ...(this.#channel.ready
+        ? { ready: () => this.#channel.ready!() }
+        : {}),
+      ...(this.#channel.setEnvelope
+        ? { setEnvelope: (env, ret) => this.#channel.setEnvelope!(env, ret) }
+        : {}),
+      ...(this.#channel.createRotation
+        ? { createRotation: () => this.#channel.createRotation!() }
+        : {}),
+      ...(this.#channel.canSend
+        ? {
+            canSend: (recipient, payload, relays) =>
+              this.#channel.canSend!(recipient, this.#wrapOutbound(payload), relays),
+          }
+        : {}),
+      ...(this.#channel.prepareEvent
+        ? {
+            prepareEvent: (recipient, payload, relays) =>
+              this.#channel.prepareEvent!(recipient, this.#wrapOutbound(payload), relays),
+          }
+        : {}),
+      ...(this.#channel.publishPrepared
+        ? { publishPrepared: (prepared) => this.#channel.publishPrepared!(prepared) }
+        : {}),
+      ...(this.#channel.queryStored
+        ? {
+            queryStored: async (relays, ids, timeoutMs) => {
+              const found = await this.#channel.queryStored!(relays, ids, timeoutMs);
+              const out = [];
+              for (const item of found) {
+                const plaintext = this.#unwrapInbound(item.plaintext);
+                if (plaintext !== undefined) out.push({ ...item, plaintext });
+              }
+              return out;
+            },
+          }
+        : {}),
+      ...(this.#channel.subscribeWithMetadata
+        ? { subscribeWithMetadata: (handler) => this.#channel.subscribeWithMetadata!(handler) }
+        : {}),
+      ...(this.#channel.subscribeOnWithMetadata
+        ? {
+            subscribeOnWithMetadata: (relays, handler) =>
+              this.#channel.subscribeOnWithMetadata!(relays, handler),
+          }
+        : {}),
+    };
     this.#rpc = new RpcExchange({
-      channel: this.#channel,
+      channel: pqChannel,
       relays: () => this.#relays,
       onTraffic: () => this.#touch(),
       requestTimeoutMs: this.#requestTimeoutMs,
@@ -188,7 +283,7 @@ export class Session {
     });
     this.#reconnect = new ReconnectCoordinator(this.#machine);
     const inboundHooks: InboundHooks = {
-      channel: this.#channel,
+      channel: pqChannel,
       rpc: this.#rpc,
       paddingBytes: this.#paddingBytes,
       status: () => this.#machine.status,
@@ -240,7 +335,7 @@ export class Session {
       onReconnect: (request) => this.#incomingReconnectRequest(request),
     });
     this.#chunks = new Chunks({
-      channel: this.#channel,
+      channel: pqChannel,
       rpc: this.#rpc,
       enabled: () => this.#optionalControls.has('session_chunk') &&
         this.#optionalControls.has('session_chunk_ready'),
@@ -259,7 +354,8 @@ export class Session {
   }
 
   get state(): SessionState {
-    return this.#machine.snapshot;
+    const snapshot = this.#machine.snapshot;
+    return this.#pqSuite === undefined ? snapshot : { ...snapshot, pqSuite: this.#pqSuite };
   }
 
   get relays(): string[] {
@@ -276,6 +372,12 @@ export class Session {
 
   onInboundSelect(listener: (methods: string[]) => void): () => void {
     return this.#selection.onInboundChange(listener);
+  }
+
+  onClose(listener: () => void): () => void {
+    if (this.#machine.status === 'closed') return () => undefined;
+    this.#closeListeners.add(listener);
+    return () => { this.#closeListeners.delete(listener); };
   }
 
   handle(method: string, handler: Handler): void {
@@ -346,8 +448,43 @@ export class Session {
       this.#applyEnvelope(options.envelope, options.retention);
       this.#subscribe();
       const advertisedRelays = await this.#awaitReadiness(this.#localRelays);
+      if (this.#pqPolicy === 'off' && options.pq?.length) {
+        throw new Error('PQ is disabled by session policy');
+      }
+      const effectivePq = options.pq?.length
+        ? [...options.pq]
+        : this.#pqPolicy === 'required'
+          ? (['ml-kem-768'] as PqSuite[])
+          : undefined;
+      this.#pqIsInviter = true;
+      this.#pqInviteSecret = secret;
+      let pqDigest = options.pqDigest;
+      if (effectivePq?.length) {
+        if (this.#envelope === 'nip44') throw new Error('PQ requires the nip59 envelope');
+        const pairs = new Map<PqSuite, PqKeyPair>();
+        const leaves: string[] = [];
+        for (const suite of effectivePq) {
+          const pair = generatePqKeyPair(suite);
+          pairs.set(suite, pair);
+          leaves.push(pqKeyDigestHex(suite, pair.publicKey));
+        }
+        this.#pqInvitePairs = pairs;
+        this.#pqInvitePair = pairs.get(effectivePq[0]!);
+        this.#pqSuites = effectivePq;
+        this.#pqSuite = effectivePq[0]!;
+        if (pqDigest === undefined && options.pqk === undefined) {
+          pqDigest = pqMerkleRootHex(leaves);
+        }
+      } else {
+        this.#pqInvitePairs = undefined;
+        this.#pqInvitePair = undefined;
+        this.#pqSuites = undefined;
+        this.#pqSuite = undefined;
+      }
       const uri = createConnectorUri({
         ...options,
+        ...(effectivePq === undefined ? {} : { pq: effectivePq }),
+        ...(pqDigest === undefined ? {} : { pqDigest }),
         role: this.role,
         relays: advertisedRelays,
         secret,
@@ -398,6 +535,7 @@ export class Session {
     // Intersect before binding remote fields so a failed accept leaves no
     // stale remote binding on the still-idle session.
     const relays = intersect(this.#localRelays, parsed.relays);
+    this.#pqSuite = parsed.pq?.length ? selectPqSuite(parsed.pq) : undefined;
     this.#remotePubkey = parsed.pubkey ?? parsed.authority;
     this.#remoteRole = parsed.role;
     this.#relays = relays;
@@ -410,17 +548,29 @@ export class Session {
       envelope: parsed.envelope,
       retention: parsed.retention,
     });
+    this.#pqIsInviter = false;
     try {
       this.#channel.setRelays?.(this.#relays);
       this.#applyEnvelope(parsed.envelope, parsed.retention);
       this.#subscribe();
       const admittedRelays = await this.#awaitReadiness(relays);
+      if (this.#pqPolicy === 'required' && !parsed.pq?.length) {
+        throw new Error('invitation does not offer PQ');
+      }
+      let selectedPqSuite: PqSuite | undefined;
+      if (parsed.pq?.length && this.#pqPolicy !== 'off') {
+        if (!parsed.pqDigest) {
+          throw new Error('hybrid PQ invitation is missing 64-byte key commitment');
+        }
+        selectedPqSuite = selectPqSuite(parsed.pq, this.#localPqSuites);
+      }
       const params: SessionConnectParams = {
         version: CONNECT_VERSION, role: this.role, secret: parsed.secret,
         envelope: this.#envelope,
         retention: this.#retention,
         relays: admittedRelays,
         methods: this.#advertisedMethods(),
+        ...(selectedPqSuite ? { pq: { suite: selectedPqSuite } } : {}),
         ...(options.origin ?? this.#origin
           ? { origin: normalizeOrigin((options.origin ?? this.#origin)!) }
           : {}),
@@ -431,6 +581,49 @@ export class Session {
         profile: this.#profile, role: parsed.role, envelope: this.#envelope,
         retention: this.#retention, relays: this.#relays,
       });
+      let confirmParams: Record<string, unknown> = {};
+      if (accepted.pq) {
+        if (!selectedPqSuite || !parsed.pqDigest || !('ek' in accepted.pq) ||
+            accepted.pq.suite !== selectedPqSuite) {
+          throw new Error('connect pq suite mismatch');
+        }
+        const ekBytes = decodeBase64Url(accepted.pq.ek);
+        if (!verifyPqMerkleProofHex(
+          parsed.pq ?? [selectedPqSuite],
+          selectedPqSuite,
+          ekBytes,
+          accepted.pq.proof,
+          parsed.pqDigest,
+        )) {
+          throw new Error('inviter PQ key does not match URI commitment');
+        }
+        const { cipherText, sharedSecret } = encapsulatePq(selectedPqSuite, ekBytes);
+        const ctB64 = encodeBase64Url(cipherText);
+        const secretBytes = hexToBytes(parsed.secret);
+        const transcript = new TextEncoder().encode(
+          `connect=v1|pq|${selectedPqSuite}|${this.#remotePubkey}|${this.publicKey}|${accepted.pq.ek}|${ctB64}`,
+        );
+        try {
+          const keys = deriveHybridDirectionalKeys({
+            suite: selectedPqSuite,
+            classicalSecret: secretBytes,
+            pqSecret: sharedSecret,
+            transcript,
+          });
+          this.#pqSendKey = keys.responderToInviter;
+          this.#pqRecvKey = keys.inviterToResponder;
+          this.#pqSuite = selectedPqSuite;
+        } finally {
+          secretBytes.fill(0);
+          sharedSecret.fill(0);
+        }
+        confirmParams = { pq: { suite: selectedPqSuite, ct: ctB64 } };
+      } else {
+        if (this.#pqPolicy === 'required') {
+          throw new Error('peer did not accept PQ');
+        }
+        this.#pqSuite = undefined;
+      }
       const acceptedRelays = accepted.relays;
       this.#relays = acceptedRelays;
       this.#channel.setRelays?.(acceptedRelays);
@@ -438,7 +631,7 @@ export class Session {
       // The inviter stays pending until it has replied to this confirmation
       // with the same advertised methods it accepted. Do not dispatch
       // application work merely because the connect reply arrived.
-      const confirmation = await this.#send(this.#remotePubkey!, 'session_capabilities', {}, {
+      const confirmation = await this.#send(this.#remotePubkey!, 'session_capabilities', confirmParams, {
         timeoutMs: Math.min(this.#connectTimeoutMs, 5_000),
       });
       if (confirmation.error) throw new Error('connect confirmation failed');
@@ -526,23 +719,62 @@ export class Session {
     const rotation = this.#channel.createRotation?.();
     if (!rotation) throw new Error('channel does not support key rotation');
     const relays = options.relays === undefined ? undefined : normalizeRelays(options.relays);
-    const proposed = await this.#proposeReconnect(rotation.publicKey, relays);
-    if (proposed.kind === 'superseded') return await this.#reconnect.wait();
-    const response = proposed.response;
-    if (response.error) throw this.#error(response);
-    let nextRelays: string[];
+    const pqSuite = this.#pqSuite;
+    const pqOffer = pqSuite && this.#pqSendKey && this.#pqRecvKey
+      ? createPqConnectOffer(pqSuite)
+      : undefined;
     try {
-      nextRelays = reconnectResult(response.result, relays ?? this.#relays, this.#localRelays);
-    } catch {
-      this.#cleanup();
-      throw new Error('reconnect result is invalid');
+      const proposed = await this.#proposeReconnect(rotation.publicKey, relays, pqOffer?.offer);
+      if (proposed.kind === 'superseded') return await this.#reconnect.wait();
+      const response = proposed.response;
+      if (response.error) throw this.#error(response);
+      let nextRelays: string[];
+      let nextPqSendKey: Uint8Array | undefined;
+      let nextPqRecvKey: Uint8Array | undefined;
+      try {
+        const parsed = reconnectResult(
+          response.result,
+          relays ?? this.#relays,
+          this.#localRelays,
+          pqOffer ? pqSuite : undefined,
+        );
+        nextRelays = parsed.relays;
+        if (pqOffer && pqSuite && parsed.pq && this.#pqSendKey && this.#pqRecvKey) {
+          const ctBytes = decodeBase64Url(parsed.pq.ct);
+          const sharedSecret = decapsulatePq(pqSuite, ctBytes, pqOffer.secretKey);
+          const prevI2R = this.#pqIsInviter ? this.#pqSendKey : this.#pqRecvKey;
+          const prevR2I = this.#pqIsInviter ? this.#pqRecvKey : this.#pqSendKey;
+          const transcript = new TextEncoder().encode(
+            `connect=v1|pq-reconnect|${pqSuite}|${rotation.publicKey}|${pqOffer.offer.ek}|${parsed.pq.ct}`,
+          );
+          try {
+            const keys = deriveHybridDirectionalKeys({
+              suite: pqSuite,
+              classicalSecret: prevI2R,
+              pqSecret: sharedSecret,
+              salt: prevR2I,
+              transcript,
+            });
+            nextPqSendKey = this.#pqIsInviter ? keys.inviterToResponder : keys.responderToInviter;
+            nextPqRecvKey = this.#pqIsInviter ? keys.responderToInviter : keys.inviterToResponder;
+          } finally {
+            sharedSecret.fill(0);
+          }
+        }
+      } catch {
+        this.#cleanup();
+        throw new Error('reconnect result is invalid');
+      }
+      return await this.#applyReconnect(rotation, nextRelays, nextPqSendKey, nextPqRecvKey);
+    } finally {
+      pqOffer?.secretKey.fill(0);
     }
-    return await this.#applyReconnect(rotation, nextRelays);
   }
 
   async #proposeReconnect(
     pubkey: string,
     relays: string[] | undefined,
+    pq?: PqConnectOffer,
   ): Promise<{ kind: 'response'; response: SessionResponse } | { kind: 'superseded' }> {
     const outgoing = this.#reconnect.beginOutgoing();
     try {
@@ -550,6 +782,7 @@ export class Session {
         this.#send(this.#remote(), 'session_reconnect', {
           pubkey,
           ...(relays === undefined ? {} : { relays }),
+          ...(pq === undefined ? {} : { pq }),
         }),
         new Promise<never>((_, reject) => {
           outgoing.cancel = () => reject(new ReconnectSuperseded());
@@ -569,11 +802,19 @@ export class Session {
   async #applyReconnect(
     rotation: { publicKey: string; apply(): void },
     nextRelays: string[],
+    nextPqSendKey?: Uint8Array,
+    nextPqRecvKey?: Uint8Array,
   ): Promise<SessionState> {
     let overlap: (() => void) | undefined;
     try {
       rotation.apply();
       this.publicKey = rotation.publicKey;
+      if (nextPqSendKey !== undefined && nextPqRecvKey !== undefined) {
+        this.#pqSendKey?.fill(0);
+        this.#pqRecvKey?.fill(0);
+        this.#pqSendKey = nextPqSendKey;
+        this.#pqRecvKey = nextPqRecvKey;
+      }
       this.#chunks.clear();
       overlap = this.#subscribeExtra(nextRelays);
       this.#relays = nextRelays;
@@ -709,9 +950,50 @@ export class Session {
     this.#machine.update({ envelope: nextEnvelope, retention: nextRetention });
   }
 
+  #wrapOutbound(plaintext: string): string {
+    const status = this.#machine.status;
+    if ((status !== 'active' && status !== 'reconnecting') || !this.#pqSendKey) {
+      return plaintext;
+    }
+    const sealed = sealPqFrame(this.#pqSendKey, new TextEncoder().encode(plaintext));
+    return `${PQ_FRAME_PREFIX}${encodeBase64Url(sealed)}`;
+  }
+
+  #unwrapInbound(payload: string): string | undefined {
+    const status = this.#machine.status;
+    if (payload.startsWith(PQ_FRAME_PREFIX)) {
+      if (!this.#pqRecvKey) return undefined;
+      let frame: Uint8Array;
+      try {
+        frame = decodeBase64Url(payload.slice(PQ_FRAME_PREFIX.length));
+      } catch {
+        return undefined;
+      }
+      const pendingKey = status === 'reconnecting' ? this.#reconnect.incoming?.nextPqRecvKey : undefined;
+      if (pendingKey) {
+        try {
+          return new TextDecoder().decode(openPqFrame(pendingKey, frame));
+        } catch {
+          // Fall through to current key (e.g. session_close sent under the previous epoch key).
+        }
+      }
+      try {
+        return new TextDecoder().decode(openPqFrame(this.#pqRecvKey, frame));
+      } catch {
+        return undefined;
+      }
+    }
+    if ((status === 'active' || status === 'reconnecting') && this.#pqRecvKey) {
+      return undefined;
+    }
+    return payload;
+  }
+
   #subscribeExtra(relays: string[] = this.#relays): () => void {
     const handler = (sender: string, payload: string, metadata?: ReceiveMetadata) => {
-      void this.#inbound.receive(sender, payload, metadata).catch(() => undefined);
+      const unwrapped = this.#unwrapInbound(payload);
+      if (unwrapped === undefined) return;
+      void this.#inbound.receive(sender, unwrapped, metadata).catch(() => undefined);
     };
     if (sameRelays(relays, this.#relays)) return this.#channel.subscribeWithMetadata!(handler);
     return this.#channel.subscribeOnWithMetadata!(relays, handler);
@@ -751,7 +1033,41 @@ export class Session {
       if (this.#machine.status === 'connecting' && this.#pairing.pending &&
           this.#pairing.replyPublished && request.method === 'session_capabilities' &&
           sender === this.#remotePubkey) {
-        emptyParams(request.params);
+        if (this.#pqInvitePair && this.#pqSuite && this.#pqInviteSecret) {
+          const raw = request.params as { pq?: Partial<PqAcceptReply> } | undefined;
+          const pq = raw && typeof raw === 'object' && !Array.isArray(raw) &&
+            Object.keys(raw).every((k) => k === 'pq') ? raw.pq : undefined;
+          if (!pq || typeof pq !== 'object' || Array.isArray(pq) ||
+              Object.keys(pq).some((k) => k !== 'suite' && k !== 'ct') ||
+              pq.suite !== this.#pqSuite || typeof pq.ct !== 'string' || !pq.ct) {
+            throw new ProtocolError('pq confirmation is invalid');
+          }
+          const ctBytes = decodeBase64Url(pq.ct);
+          const ekB64 = encodeBase64Url(this.#pqInvitePair.publicKey);
+          const sharedSecret = decapsulatePq(this.#pqSuite, ctBytes, this.#pqInvitePair.secretKey);
+          const secretBytes = hexToBytes(this.#pqInviteSecret);
+          const transcript = new TextEncoder().encode(
+            `connect=v1|pq|${this.#pqSuite}|${this.publicKey}|${sender}|${ekB64}|${pq.ct}`,
+          );
+          try {
+            const keys = deriveHybridDirectionalKeys({
+              suite: this.#pqSuite,
+              classicalSecret: secretBytes,
+              pqSecret: sharedSecret,
+              transcript,
+            });
+            this.#pqSendKey = keys.inviterToResponder;
+            this.#pqRecvKey = keys.responderToInviter;
+          } finally {
+            secretBytes.fill(0);
+            sharedSecret.fill(0);
+            this.#pqInvitePair.secretKey.fill(0);
+            this.#pqInvitePair = undefined;
+            this.#pqInviteSecret = undefined;
+          }
+        } else {
+          emptyParams(request.params);
+        }
         return { id: request.id, result: { methods: this.#pairing.pending.methods ?? [] } };
       }
       if (request.method === 'session_connect') {
@@ -766,6 +1082,29 @@ export class Session {
           profile: this.#profile,
           connectTimeoutMs: this.#connectTimeoutMs,
           channel: this.#channel,
+          pqPolicy: this.#pqPolicy,
+          ...(this.#pqSuites === undefined ? {} : { pqSuites: this.#pqSuites }),
+          ...(this.#pqInvitePairs === undefined ? {} : { pqInvitePairs: this.#pqInvitePairs }),
+          selectPqInvite: (chosen) => {
+            if (!this.#pqInvitePairs) return;
+            for (const [suite, pair] of this.#pqInvitePairs) {
+              if (suite !== chosen) pair.secretKey.fill(0);
+            }
+            this.#pqInvitePair = this.#pqInvitePairs.get(chosen);
+            this.#pqInvitePairs = undefined;
+            this.#pqSuite = chosen;
+          },
+          clearPqInvite: () => {
+            if (this.#pqInvitePairs) {
+              for (const pair of this.#pqInvitePairs.values()) pair.secretKey.fill(0);
+              this.#pqInvitePairs = undefined;
+            }
+            this.#pqInvitePair?.secretKey.fill(0);
+            this.#pqInvitePair = undefined;
+            this.#pqInviteSecret = undefined;
+            this.#pqSuite = undefined;
+            this.#pqSuites = undefined;
+          },
           methods: () => this.#advertisedMethods(),
           setRemote: (remote, remoteRole) => {
             this.#remotePubkey = remote;
@@ -805,6 +1144,12 @@ export class Session {
       const next = this.#reconnect.takeIncoming()!;
       this.#remotePubkey = next.newRemotePubkey;
       this.#relays = next.relays;
+      if (next.nextPqSendKey !== undefined && next.nextPqRecvKey !== undefined) {
+        this.#pqSendKey?.fill(0);
+        this.#pqRecvKey?.fill(0);
+        this.#pqSendKey = next.nextPqSendKey;
+        this.#pqRecvKey = next.nextPqRecvKey;
+      }
       this.#chunks.clear();
       if (next.overlap) {
         const oldUnsubscribe = this.#unsubscribe;
@@ -866,19 +1211,61 @@ export class Session {
     // Validate and stage the incoming plan before cancelling our own proposal:
     // an invalid or unsatisfiable proposal must not strand the outgoing
     // reconnect waiting for an incoming plan that never starts.
-    const { pubkey, relays } = reconnectProposal(request.params, this.#relays, this.#localRelays);
+    const activePqSuite = this.#pqSendKey && this.#pqRecvKey ? this.#pqSuite : undefined;
+    const { pubkey, relays, pq } = reconnectProposal(
+      request.params,
+      this.#relays,
+      this.#localRelays,
+      activePqSuite,
+    );
+    let pqReply: PqAcceptReply | undefined;
+    let nextPqSendKey: Uint8Array | undefined;
+    let nextPqRecvKey: Uint8Array | undefined;
+    if (pq && activePqSuite && this.#pqSendKey && this.#pqRecvKey) {
+      try {
+        const ekBytes = decodeBase64Url(pq.ek);
+        const { cipherText, sharedSecret } = encapsulatePq(activePqSuite, ekBytes);
+        const ctB64 = encodeBase64Url(cipherText);
+        const prevI2R = this.#pqIsInviter ? this.#pqSendKey : this.#pqRecvKey;
+        const prevR2I = this.#pqIsInviter ? this.#pqRecvKey : this.#pqSendKey;
+        const transcript = new TextEncoder().encode(
+          `connect=v1|pq-reconnect|${activePqSuite}|${pubkey}|${pq.ek}|${ctB64}`,
+        );
+        try {
+          const keys = deriveHybridDirectionalKeys({
+            suite: activePqSuite,
+            classicalSecret: prevI2R,
+            pqSecret: sharedSecret,
+            salt: prevR2I,
+            transcript,
+          });
+          nextPqSendKey = this.#pqIsInviter ? keys.inviterToResponder : keys.responderToInviter;
+          nextPqRecvKey = this.#pqIsInviter ? keys.responderToInviter : keys.inviterToResponder;
+        } finally {
+          sharedSecret.fill(0);
+        }
+        pqReply = { suite: activePqSuite, ct: ctB64 };
+      } catch {
+        throw new ProtocolError('reconnect pq offer is invalid');
+      }
+    }
     const overlap = sameRelays(relays, this.#relays)
       ? undefined
       : this.#subscribeExtra(relays);
     // Precedence lost: park the outgoing reconnect behind the incoming plan.
     outgoing?.cancel?.();
     this.#reconnect.beginIncoming(
-      { newRemotePubkey: pubkey, relays, ...(overlap ? { overlap } : {}) },
+      {
+        newRemotePubkey: pubkey,
+        relays,
+        ...(overlap ? { overlap } : {}),
+        ...(nextPqSendKey && nextPqRecvKey ? { nextPqSendKey, nextPqRecvKey } : {}),
+      },
       Math.min(this.#connectTimeoutMs, 5_000),
       () => { if (this.#machine.status === 'reconnecting') this.#cleanup(); },
     );
     this.#machine.beginIncomingReconnect();
-    return { id: request.id, result: { relays } };
+    return { id: request.id, result: { relays, ...(pqReply === undefined ? {} : { pq: pqReply }) } };
   }
 
   #send(
@@ -943,6 +1330,19 @@ export class Session {
     this.#pairing.clear();
     this.#remotePubkey = undefined;
     this.#remoteRole = undefined;
+    this.#pqSuite = undefined;
+    this.#pqSuites = undefined;
+    if (this.#pqInvitePairs) {
+      for (const pair of this.#pqInvitePairs.values()) pair.secretKey.fill(0);
+      this.#pqInvitePairs = undefined;
+    }
+    this.#pqInvitePair?.secretKey.fill(0);
+    this.#pqInvitePair = undefined;
+    this.#pqInviteSecret = undefined;
+    this.#pqSendKey?.fill(0);
+    this.#pqRecvKey?.fill(0);
+    this.#pqSendKey = undefined;
+    this.#pqRecvKey = undefined;
     this.#reconnect.clear(new Error('reconnect failed'));
     this.#selection.clear();
     this.#relays = [...this.#localRelays];
@@ -973,7 +1373,25 @@ export class Session {
     this.#selection.clear();
     this.#rpc.requests.clear();
     this.#chunks.clear();
+    this.#pqSuite = undefined;
+    this.#pqSuites = undefined;
+    if (this.#pqInvitePairs) {
+      for (const pair of this.#pqInvitePairs.values()) pair.secretKey.fill(0);
+      this.#pqInvitePairs = undefined;
+    }
+    this.#pqInvitePair?.secretKey.fill(0);
+    this.#pqInvitePair = undefined;
+    this.#pqInviteSecret = undefined;
+    this.#pqSendKey?.fill(0);
+    this.#pqRecvKey?.fill(0);
+    this.#pqSendKey = undefined;
+    this.#pqRecvKey = undefined;
     this.#confirmPingId = undefined;
+    const listeners = [...this.#closeListeners];
+    this.#closeListeners.clear();
+    for (const listener of listeners) {
+      try { listener(); } catch { /* listener errors stay isolated */ }
+    }
     try { this.#unsubscribe?.(); } catch { /* channel cleanup is best-effort */ }
     this.#unsubscribe = undefined;
   }

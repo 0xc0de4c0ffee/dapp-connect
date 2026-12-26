@@ -1,25 +1,28 @@
 # Project status
 
-Date: 2026-12-25. The [Dapp Connect](DAPP-CONNECT.md) and [manifest](DAPP-MANIFEST.md)
+Date: 2026-12-26. The [Dapp Connect](DAPP-CONNECT.md) and [manifest](DAPP-MANIFEST.md)
 drafts are the wire specifications. Core implements `dapp://` and `whisper://`
-pairwise ephemeral-e2ee sessions with capability confirmation. Standard NIP-46,
-WalletConnect, ENS, and NIP-47 remain separate modules.
+pairwise ephemeral-e2ee sessions with capability confirmation and optional
+hybrid post-quantum encryption (`ml-kem-768` / `ml-kem-1024`, 64-byte
+`k1 ‖ pq_digest` URI keys, 1.5-RTT URI-verified handshake, directional
+SHAKE256 keys, Noble `XChaCha20-Poly1305` `pq:v1:` framing across requests and
+chunks, NIP-59-only PQ enforcement, `pqPolicy`, and reconnect KEM rotation).
+Standard NIP-46, WalletConnect, ENS, and NIP-47 remain separate modules.
 
 ## Validation
 
-Local suite passes: core 210, SDK 341, boundary/entrypoints 7, research 1,
-`check:docs` (33 files), `check:raw` (70 signed events, 1 DAG-CBOR manifest
-variant, 3 chunk envelopes), `manifest` build/pin/check (local Kubo 5001/8080
-and Tacit API/Orbitor 200), typecheck, build, examples build, `build:site`,
+Local suite passes: core 223, SDK 341, boundary/entrypoints 7, research 1,
+`check:docs` (34 files), `check:raw` (70 signed events, 1 DAG-CBOR manifest
+variant, 3 chunk envelopes), typecheck, build, examples build, `build:site`,
 pack, `test:relay`, `test:relay:wc`, and `git diff --check`.
 
 Coverage includes relay policy, EVM facades and RPC context, bounded
 manifest/catalog/WalletConnect/NIP-46 validation, strict CID/DAG-CBOR/base
-codecs, passkey PRF wallet derivation, and example composition. Examples build
-as relative-path SPAs/PWAs with persisted editable relay settings, separated
+codecs, passkey PRF wallet derivation, and example composition. Examples build as relative-path SPAs/PWAs with path-routed views, GitHub Pages
+`404.html` and IPFS `_redirects`, persisted editable relay settings, separated
 trust policy, relay allowlists, and production-only cache-versioned service
 workers. Stylesheets are inlined in the document head with critical first-paint
-colors and preloaded optional-display fonts; shared trust, runtime-config,
+colors and preloaded `font-display: swap` fonts; shared trust, runtime-config,
 connection-detail, settings, and approval-context helpers keep both examples
 aligned. Documentation pages share the sticky site header navigation.
 ConnectModal deduplicates config rows, collapses pairing details, traps focus,

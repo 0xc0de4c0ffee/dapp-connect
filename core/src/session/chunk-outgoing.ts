@@ -291,15 +291,19 @@ export class OutgoingChunks {
         `${CHUNK_PREFIX}${MAX_CHUNK_EVENTS - 1}:${encodeBase64Url(new Uint8Array(size))}`,
         this.options.relays(),
       );
+    const preferred = Math.max(minimum, Math.ceil(bytes.length / TARGET_CHUNKS));
+    const target = Math.min(MAX_CHUNK_RAW, Math.max(preferred, DEFAULT_CHUNK_RAW));
+    // Fast path: 1 check when the preferred chunk size already fits relay limits,
+    // avoiding ~14 full NIP-59 encrypt+sign passes on standard relays.
+    if (await fits(target)) return target;
     if (!await fits(minimum)) throw new Error('chunk payload exceeds relay limits');
     let low = minimum;
-    let high = MAX_CHUNK_RAW;
+    let high = target - 1;
     while (low < high) {
       const middle = Math.ceil((low + high + 1) / 2);
       if (await fits(middle)) low = middle;
       else high = middle - 1;
     }
-    const preferred = Math.max(minimum, Math.ceil(bytes.length / TARGET_CHUNKS));
-    return Math.min(low, Math.max(preferred, DEFAULT_CHUNK_RAW));
+    return low;
   }
 }

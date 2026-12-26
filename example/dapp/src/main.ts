@@ -135,7 +135,8 @@ function renderErcXControls(): void {
   ercXDirectionEl.textContent = view ? `${view.direction} · role ${view.role}` : '—';
   ercXAuthority.textContent = view?.authority ?? '—';
   ercXOrigin.textContent = view?.origin ?? '(none)';
-  sessionEnvelope.textContent = `${view?.envelope ?? demoConfig.ercxEnvelope} · retention ${view?.retention ?? demoConfig.ercxRetention}s`;
+  const activePq = state?.pqSuite ?? view?.pq?.[0];
+  sessionEnvelope.textContent = `${view?.envelope ?? demoConfig.ercxEnvelope} · retention ${view?.retention ?? demoConfig.ercxRetention}s${activePq ? ` · PQ: ${activePq}` : ''}`;
   localTransportKey.textContent = keys.find((row) => row.label === 'Your ephemeral key')?.value
     ?? localKey ?? '—';
   peerTransportKey.textContent = keys.find((row) => row.label === 'Connected peer key')?.value
@@ -320,6 +321,29 @@ function reset(clearPersisted = true): void {
   if (clearPersisted) appendLog('Wallet disconnect / new session ready.');
 }
 
+const disconnectBanner = document.querySelector<HTMLDivElement>('#disconnect-banner');
+const disconnectMessage = document.querySelector<HTMLSpanElement>('#disconnect-message');
+const disconnectReconnectButton = document.querySelector<HTMLButtonElement>('#disconnect-reconnect');
+const disconnectDismissButton = document.querySelector<HTMLButtonElement>('#disconnect-dismiss');
+
+function showDisconnectBanner(message: string): void {
+  if (!disconnectBanner || !disconnectMessage) return;
+  disconnectMessage.textContent = message;
+  disconnectBanner.hidden = false;
+}
+
+function hideDisconnectBanner(): void {
+  if (disconnectBanner) disconnectBanner.hidden = true;
+}
+
+disconnectDismissButton?.addEventListener('click', () => hideDisconnectBanner());
+disconnectReconnectButton?.addEventListener('click', () => {
+  hideDisconnectBanner();
+  connectButton.click();
+});
+
+let pqPreferred = true;
+
 function connectModal(): ConnectModal {
   let ercEndpoint: ErcXDappConnect | undefined;
   const createErcEndpoint = (profile: 'dapp' | 'whisper'): ErcXDappConnect => {
@@ -330,40 +354,71 @@ function connectModal(): ConnectModal {
     ercXEndpoint = endpoint;
     return endpoint;
   };
-  const groups = group('ERC-X connect=v1', [
-    ercx(() => createErcEndpoint('dapp'), {
-      name: 'Create invitation',
-      description: 'Create a dapp:// connect=v1 invitation for a wallet',
-      authority: demoConfig.authority, chainId: demoConfig.chainNumber,
-      origin: location.origin, methods: permissions,
-      manifest: demoConfig.manifest ?? demoConfig.manifestCid,
-    }),
+  const inviteOption: {
+    name: string;
+    description: string;
+    authority: string;
+    chainId: number;
+    origin: string;
+    methods: string[];
+    manifest?: string;
+    pq?: ('ml-kem-768' | 'ml-kem-1024')[];
+  } = {
+    name: 'Create invitation',
+    description: 'Create a dapp:// invitation for a wallet',
+    authority: demoConfig.authority,
+    chainId: demoConfig.chainNumber,
+    origin: location.origin,
+    methods: permissions,
+    manifest: demoConfig.manifest ?? demoConfig.manifestCid,
+    ...(pqPreferred ? { pq: ['ml-kem-768'] } : {}),
+  };
+  const groups = group('Dapp Connect (connect=v1)', [
+    ercx(() => createErcEndpoint('dapp'), inviteOption),
     ercxAccept(() => createErcEndpoint('whisper'), {
       name: 'Accept invitation',
-      description: 'Accept a whisper:// connect=v1 invitation from a wallet',
+      description: 'Paste a whisper:// invitation from a wallet',
     }),
   ]);
   return new ConnectModal({
-    theme: demoTheme(theme),
+    theme: demoTheme(theme, 'dapp'),
     groups,
-    size: 'wide',
+    size: 'compact',
     pairingTtlMs: demoConfig.ercxConnectTimeoutMs,
     title: 'Connect wallet',
-    subtitle: 'Choose how to connect the wallet over Nostr.',
+    subtitle: 'Pair with a wallet over Nostr relays.',
     iconUrl: qrLogo,
+    badges: () => [
+      `${demoConfig.ercxEnvelope.toUpperCase()} · ${demoConfig.ercxRetention}s`,
+      `Chain ${demoConfig.chainNumber}`,
+      pqPreferred ? 'Hybrid PQ · ML-KEM-768' : 'Classical',
+    ],
+    toggles: [
+      {
+        id: 'pq',
+        label: 'Hybrid post-quantum (ML-KEM-768)',
+        description: 'Encrypt session traffic with ML-KEM-768 + XChaCha20-Poly1305.',
+        checked: pqPreferred,
+        onChange: (checked) => {
+          pqPreferred = checked;
+          if (checked) inviteOption.pq = ['ml-kem-768'];
+          else delete inviteOption.pq;
+        },
+      },
+    ],
     labels: {
       preparing: 'Preparing invitation…',
       connecting: 'Connecting wallet…',
-      waiting: 'Waiting for the wallet to connect…',
+      waiting: 'Waiting for wallet to connect…',
       connect: 'Connect wallet',
       copy: 'Copy invitation link',
       qrHint: 'Scan or copy this dapp:// invitation in the wallet.',
       pasteHint: 'Paste the whisper:// invitation from the wallet.',
-      pastePlaceholder: 'Paste whisper:// connect=v1 invitation',
+      pastePlaceholder: 'Paste whisper:// invitation link',
       pasteStatus: 'Ready to connect the wallet.',
       config: 'Connection details',
     },
-    footer: { text: 'Connecting does not approve any request.' },
+    footer: { text: 'Pairing never approves signing or transactions.' },
     config: () => buildModalConfig({
       side: 'dapp',
       config: demoConfig,
@@ -390,6 +445,7 @@ function connectModal(): ConnectModal {
       if (wallet.kind === 'ercx') {
         const endpoint = ercEndpoint;
         if (!endpoint) throw new Error('ERC-X endpoint is unavailable');
+        hideDisconnectBanner();
         const selected = await endpoint.select(permissions);
         if (ercXUri) {
           setErcXView(
@@ -421,6 +477,12 @@ function connectModal(): ConnectModal {
         );
         requester = activeRequester;
         disconnectActive = () => endpoint.close();
+        endpoint.onClose(() => {
+          if (ercXEndpoint !== endpoint) return;
+          reset(false);
+          showDisconnectBanner('Session ended by wallet.');
+          log('Session disconnected by wallet.');
+        });
         renderErcXControls();
         renderRelays(true);
         return;

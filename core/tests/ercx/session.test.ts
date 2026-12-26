@@ -917,3 +917,13 @@ test('superseded reconnect resolves a concurrent waitForSession waiter', async (
   await initiator.close();
   await responder.close();
 });
+
+test('remote session_close notifies peer onClose listeners once', async () => {
+  const { initiator, responder } = await connected();
+  let closedCount = 0;
+  responder.onClose(() => { closedCount++; });
+  await initiator.close();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(responder.state.status).toBe('closed');
+  expect(closedCount).toBe(1);
+});

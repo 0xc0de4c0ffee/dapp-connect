@@ -15,7 +15,7 @@ profile identified by its input.
 | Pairing | `connect` request and response with secret or acknowledgement | Secret claim, relay intersection, `Accept`, and `session_capabilities` echo |
 | Keys | Client and signer transport keys; account keys app-owned | Ephemeral transport keys, rotated on reconnect; account keys app-owned |
 | Relays | Pointer relays; signer may switch | Normalized intersection; `session_reconnect` proposes relays and a fresh key |
-| Encryption | NIP-44 v2 | NIP-44 v2 |
+| Encryption | NIP-44 v2 | NIP-44 v2; optional hybrid `k1 + pq` (`ml-kem-768` / `ml-kem-1024`) + `XChaCha20-Poly1305` inner wrap |
 | Carrier | Direct kind `24133` signed by sender | Selected direct `24133`, ephemeral NIP-59 `21059`, or stored NIP-59 `1059` with NIP-40 expiry |
 | Request | `{id: string, method, params: string[]}` | `{id: positive integer, method, params?, chainId?, padding?}` |
 | Response | `{id, result?, error?}` | `result`, `error`, or `chunks` response variant |
@@ -48,7 +48,7 @@ SDK layers over these protocols. They do not alter the underlying wire profile.
 | Concern | NIP-46 (`sdk/src/nostrconnect/`) | Dapp Connect (`core/src/`) |
 |---|---|---|
 | URI and pointer parsing | `protocol.ts`, `uri.ts` | `wire/uri*.ts` |
-| Signed event transport | `transport.ts` | `wire/envelope.ts`, `transport/outbound.ts`, `transport/receive.ts` |
+| Signed event transport | `transport.ts` | `wire/envelope.ts`, `wire/pq.ts`, `wire/chunk-frame.ts`, `transport/outbound.ts`, `transport/receive.ts` |
 | Wire validation | `protocol.ts` | `wire/validation.ts` |
 | RPC correlation and dedupe | `rpc.ts` | `rpc.ts` |
 | Pairing and lifecycle | `client.ts`, `remote-signer.ts`, `endpoint.ts` | `session/*.ts` |

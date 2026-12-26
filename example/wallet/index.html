@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="wallet">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,6 +11,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" as="font" type="font/woff2" href="./fonts/schibsted-grotesk-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="./fonts/instrument-serif-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/instrument-serif-400i-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="./fonts/ibm-plex-mono-400-latin.woff2" crossorigin />
     <script>
       try {
@@ -19,11 +20,11 @@
       } catch { document.documentElement.dataset.theme = 'dark'; }
     </script>
     <style>
-      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: optional; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: optional; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: optional; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: optional; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
-      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: optional; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('./fonts/ibm-plex-mono-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: swap; src: url('./fonts/ibm-plex-mono-500-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-display: swap; src: url('./fonts/instrument-serif-400-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: swap; src: url('./fonts/instrument-serif-400i-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Schibsted Grotesk'; font-weight: 400 600; font-display: swap; src: url('./fonts/schibsted-grotesk-latin.woff2') format('woff2'); }
       html { background: #E8E0CC; color: #1A1A1A; }
       html[data-theme="dark"] { background: #15130E; color: #EDE5CF; }
       body { margin: 0; background: #E8E0CC; color: #1A1A1A; }
@@ -56,10 +57,9 @@
 
     <main class="container">
       <nav class="spa-nav" aria-label="Example views">
-        <a href="#overview" data-spa-link>Overview</a>
-        <a href="#protocol" data-spa-link>Reference</a>
-        <a href="#activity" data-spa-link>Activity</a>
-        <a href="#settings" data-spa-link>Config</a>
+        <a href="./" data-spa-link data-spa-target="overview">Overview</a>
+        <a href="./protocol" data-spa-link data-spa-target="protocol">Reference</a>
+        <a href="./settings" data-spa-link data-spa-target="settings">Config</a>
       </nav>
 
       <section class="spa-view" data-spa-view="overview">
@@ -67,11 +67,22 @@
           <div>
             <div class="eyebrow">Passkey Wallet · Dapp Connect</div>
             <h1>Wallet session</h1>
-            <p class="lede">Pairwise ephemeral-e2ee wallet. Unlock a passkey, pair a dapp, and approve each request locally.</p>
-            <a class="inline-ref" href="#protocol" data-spa-link>View peer keys, provider mode &amp; protocol docs →</a>
+            <p class="lede">End-to-end encrypted pairwise wallet over Nostr relays. Unlock a passkey, pair a dapp, and approve every request locally.</p>
+            <a class="inline-ref" href="./protocol" data-spa-link data-spa-target="protocol">View peer keys, provider mode &amp; protocol docs →</a>
           </div>
           <div class="trust" aria-label="Wallet guarantees">
             <span>in-memory keys</span><span>local approvals</span>
+          </div>
+        </div>
+
+        <div id="disconnect-banner" class="disconnect-banner" role="status" hidden>
+          <div class="disconnect-banner-copy">
+            <span class="disconnect-banner-dot" aria-hidden="true"></span>
+            <span id="disconnect-message">Session ended by peer.</span>
+          </div>
+          <div class="disconnect-banner-actions">
+            <button id="disconnect-reconnect" class="small primary" type="button">Connect dapp</button>
+            <button id="disconnect-dismiss" class="small" type="button">Dismiss</button>
           </div>
         </div>
 
@@ -130,12 +141,23 @@
             <div id="requests" class="empty"><strong>No pending requests</strong></div>
           </section>
         </div>
+
+        <section class="panel log-panel" aria-labelledby="activity-title">
+          <div class="panel-head">
+            <div><h2 id="activity-title">Activity log</h2><p class="panel-sub">Live pairing, approval, and disconnect events across sessions.</p></div>
+            <div class="log-toolbar">
+              <span class="log-count" id="log-count">0 entries</span>
+              <button id="clear-logs" class="small" type="button">Clear activity</button>
+            </div>
+          </div>
+          <div id="logs" class="log-list" aria-live="polite"></div>
+        </section>
       </section>
 
       <section class="spa-view" data-spa-view="protocol" hidden>
         <div class="notice" role="note" style="margin-bottom: 16px;">
           <span class="notice-mark" aria-hidden="true">!</span>
-          <div><strong>Research preview. No real funds. Private keys are not stored.</strong><p>Passkey PRF derives the signing key in memory; every request asks for local approval. See <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-CONNECT.md" target="_blank" rel="noopener noreferrer">DAPP-CONNECT.md</a> and <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</p></div>
+          <div><strong>Research preview. No real funds. Private keys are not stored.</strong><p>Passkey PRF derives the signing key in memory; every request asks for local approval. See <a href="../docs/DAPP-CONNECT/" target="_blank" rel="noopener noreferrer">DAPP-CONNECT.md</a> and <a href="../docs/INTEGRATION/" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</p></div>
         </div>
 
         <div class="dev-grid">
@@ -173,7 +195,7 @@
             <div class="btn-row panel-actions">
               <button id="wallet-mode" class="small" type="button" data-mode="read+sign">Switch to signing-only mode</button>
             </div>
-            <a class="inline-ref" href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/lib/EVM.md" target="_blank" rel="noopener noreferrer">EVM facade docs →</a>
+            <a class="inline-ref" href="../docs/lib/EVM/" target="_blank" rel="noopener noreferrer">EVM facade docs →</a>
           </section>
         </div>
 
@@ -191,13 +213,12 @@
               <span class="pill quiet">Reference</span>
             </div>
             <div class="link-list">
-              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-CONNECT.md" target="_blank" rel="noopener noreferrer"><strong>Dapp Connect (connect=v1)</strong><span>Invitations, envelopes, handshake, selection, chunks, reconnect.</span></a>
-              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/DAPP-MANIFEST.md" target="_blank" rel="noopener noreferrer"><strong>Dapp Manifest</strong><span>DAG-CBOR graph, CID links, signatures, bounded retrieval.</span></a>
-              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/PROTOCOL.md" target="_blank" rel="noopener noreferrer"><strong>Protocol overview</strong><span>Dapp Connect, NIP-46, WalletConnect, and NIP-47 boundaries.</span></a>
-              <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer"><strong>Integration guide</strong><span>SDK composition, relay trust, manifests, and local checks.</span></a>
+              <a href="../docs/DAPP-CONNECT/" target="_blank" rel="noopener noreferrer"><strong>Dapp Connect (connect=v1)</strong><span>Invitations, envelopes, handshake, selection, chunks, reconnect.</span></a>
+              <a href="../docs/DAPP-MANIFEST/" target="_blank" rel="noopener noreferrer"><strong>Dapp Manifest</strong><span>DAG-CBOR graph, CID links, signatures, bounded retrieval.</span></a>
+              <a href="../docs/PROTOCOL/" target="_blank" rel="noopener noreferrer"><strong>Protocol overview</strong><span>Dapp Connect, NIP-46, WalletConnect, and NIP-47 boundaries.</span></a>
+              <a href="../docs/INTEGRATION/" target="_blank" rel="noopener noreferrer"><strong>Integration guide</strong><span>SDK composition, relay trust, manifests, and local checks.</span></a>
               <a href="https://github.com/nostr-protocol/nips/blob/master/44.md" target="_blank" rel="noopener noreferrer"><strong>NIP-44</strong><span>Versioned encrypted payloads.</span></a>
               <a href="https://github.com/nostr-protocol/nips/blob/master/59.md" target="_blank" rel="noopener noreferrer"><strong>NIP-59</strong><span>Gift wrap seals and rumors.</span></a>
-              <a href="https://github.com/nostr-protocol/nips/blob/master/46.md" target="_blank" rel="noopener noreferrer"><strong>NIP-46</strong><span>Standard Nostr Connect and bunker transport.</span></a>
               <a href="https://eips.ethereum.org/EIPS/eip-1193" target="_blank" rel="noopener noreferrer"><strong>EIP-1193</strong><span>Ethereum provider interface.</span></a>
               <a href="https://eips.ethereum.org/EIPS/eip-712" target="_blank" rel="noopener noreferrer"><strong>EIP-712</strong><span>Typed structured data signing.</span></a>
               <a href="https://eips.ethereum.org/EIPS/eip-155" target="_blank" rel="noopener noreferrer"><strong>EIP-155</strong><span>Replay-protected chain IDs.</span></a>
@@ -209,6 +230,7 @@
           <div class="panel-head"><h2>Definitions</h2></div>
           <dl class="defs">
             <dt>Pairing</dt><dd>The wallet accepts a <code>dapp://</code> invitation or creates a <code>whisper://</code> invitation; the one-time secret is claimed atomically.</dd>
+            <dt>Hybrid PQ</dt><dd>Optional post-quantum encapsulation (<code>ml-kem-768</code>, <code>ml-kem-1024</code>) advertised via repeated <code>pq=</code> query keys and optional <code>pqk=</code> key commitment.</dd>
             <dt>Keys</dt><dd>WebAuthn PRF output derives a transient EVM key for each signature and is discarded immediately. The transport key is ephemeral. Only the public address and credential ID are stored.</dd>
             <dt>Methods</dt><dd><code>session_select</code> is directional transport admission, not approval.</dd>
             <dt>Approvals</dt><dd>Each signing, typed-data, transaction, and manifest request waits for local approval.</dd>
@@ -221,21 +243,8 @@
           <ul class="info spec-note bullet-list">
             <li>Transport keys never become account authority.</li>
             <li>Peer claims and manifest metadata are untrusted until locally bound.</li>
-            <li>NIP-46 and WalletConnect remain separate protocols.</li>
+            <li>Hybrid PQ sessions require NIP-59; direct NIP-44 is rejected.</li>
           </ul>
-        </section>
-      </section>
-
-      <section class="spa-view" data-spa-view="activity" hidden>
-        <section class="panel log-panel">
-          <div class="panel-head">
-            <div><h2>Activity log</h2></div>
-            <div class="log-toolbar">
-              <span class="log-count" id="log-count">0 entries</span>
-              <button id="clear-logs" class="small" type="button">Clear activity</button>
-            </div>
-          </div>
-          <div id="logs" class="log-list" aria-live="polite"></div>
         </section>
       </section>
 
@@ -243,20 +252,22 @@
         <div class="settings-grid">
           <section class="panel">
             <div class="panel-head">
-              <div><h2>Relays &amp; trust</h2><p class="panel-sub">Configured relays, curated allowlist, and active session relays.</p></div>
+              <div><h2>Relays &amp; trust</h2><p class="panel-sub">Configured relays, trust policy, and curated relay status.</p></div>
               <span class="pill quiet">Nostr · NIP-01/11/42</span>
             </div>
             <form class="settings-form" id="relay-settings-form">
-              <label class="field-label" for="relay-input">Configured relays</label>
+              <label class="field-label" for="relay-input">Configured relays (one wss:// URL per line)</label>
               <textarea id="relay-input" class="settings-input" rows="3" spellcheck="false" aria-describedby="relay-settings-status"></textarea>
               <div class="settings-form-row">
-                <label class="field-label" for="unknown-relay-policy">Unknown relay policy</label>
-                <select id="unknown-relay-policy" class="settings-select">
-                  <option value="warn">Warn and allow</option>
-                  <option value="deny">Reject</option>
-                  <option value="allow">Allow silently</option>
-                </select>
-                <label class="check-label"><input id="allow-localhost" type="checkbox" /> Allow localhost / loopback relays</label>
+                <div class="settings-policy-field">
+                  <label class="field-label" for="unknown-relay-policy">Unknown relay policy</label>
+                  <select id="unknown-relay-policy" class="settings-select">
+                    <option value="warn">Warn and allow</option>
+                    <option value="deny">Reject</option>
+                    <option value="allow">Allow silently</option>
+                  </select>
+                </div>
+                <label class="check-label"><input id="allow-localhost" type="checkbox" /> Allow localhost / loopback</label>
               </div>
               <div class="btn-row">
                 <button id="relay-save" class="small primary" type="button">Save relays</button>
@@ -264,9 +275,13 @@
               </div>
               <div id="relay-settings-status" class="info">Saved relays apply to new invitations and connections.</div>
             </form>
-            <pre id="relay-status" class="code-block">Loading…</pre>
-            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Curated public relays and localhost are trusted; unknown relays stay available with a warning. Relays are policy choices, not identity or approval authorities. See <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/lib/POOL.md" target="_blank" rel="noopener noreferrer">POOL.md</a> and <a href="https://github.com/0xc0de4c0ffee/dapp-connect/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</div>
+            <div class="field-label" style="margin-top: 12px;">Relay list &amp; trust state</div>
             <div class="relay-list" id="relay-allowlist"></div>
+            <details class="raw-config">
+              <summary>Relay diagnostic summary</summary>
+              <pre id="relay-status" class="code-block">Loading…</pre>
+            </details>
+            <div class="info spec-note">Relays transport ciphertext and can observe recipients, kinds, sizes, and timing. Relays are policy choices, not identity or approval authorities. See <a href="../docs/lib/POOL/" target="_blank" rel="noopener noreferrer">POOL.md</a> and <a href="../docs/INTEGRATION/" target="_blank" rel="noopener noreferrer">INTEGRATION.md</a>.</div>
           </section>
 
           <div class="settings-stack">
@@ -301,17 +316,42 @@
         </div>
       </section>
 
-      <footer class="site-footer footer-compact">
-        <div>
-          <a href="https://github.com/0xc0de4c0ffee/dapp-connect">github.com/0xc0de4c0ffee/dapp-connect</a>
-          <p class="footer-note">Unaudited research preview. Do not use with real funds.</p>
+      <footer class="site-footer">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a href="https://github.com/0xc0de4c0ffee/dapp-connect" target="_blank" rel="noopener noreferrer">github.com/0xc0de4c0ffee/dapp-connect</a>
+            <p class="footer-note">Unaudited research preview. Do not use with real funds.</p>
+          </div>
+          <div class="footer-col">
+            <h3>Views</h3>
+            <ul>
+              <li><a href="./" data-spa-link data-spa-target="overview">Overview</a></li>
+              <li><a href="./protocol" data-spa-link data-spa-target="protocol">Reference</a></li>
+              <li><a href="./settings" data-spa-link data-spa-target="settings">Config</a></li>
+              <li><a href="../">Home &amp; docs</a></li>
+              <li><a href="../dapp/" target="_blank" rel="noopener noreferrer">Open dapp</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h3>Specs</h3>
+            <ul>
+              <li><a href="../docs/DAPP-CONNECT/" target="_blank" rel="noopener noreferrer">Dapp Connect</a></li>
+              <li><a href="../docs/DAPP-MANIFEST/" target="_blank" rel="noopener noreferrer">Dapp Manifest</a></li>
+              <li><a href="../docs/PROTOCOL/" target="_blank" rel="noopener noreferrer">Protocol overview</a></li>
+              <li><a href="../docs/INTEGRATION/" target="_blank" rel="noopener noreferrer">Integration guide</a></li>
+              <li><a href="../docs/research/PQ-PKI/" target="_blank" rel="noopener noreferrer">PQ-PKI research</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h3>Standards</h3>
+            <ul>
+              <li><a href="https://github.com/nostr-protocol/nips/blob/master/44.md" target="_blank" rel="noopener noreferrer">NIP-44</a></li>
+              <li><a href="https://github.com/nostr-protocol/nips/blob/master/59.md" target="_blank" rel="noopener noreferrer">NIP-59</a></li>
+              <li><a href="https://eips.ethereum.org/EIPS/eip-1193" target="_blank" rel="noopener noreferrer">EIP-1193</a></li>
+              <li><a href="https://eips.ethereum.org/EIPS/eip-712" target="_blank" rel="noopener noreferrer">EIP-712</a></li>
+            </ul>
+          </div>
         </div>
-        <nav class="footer-links" aria-label="Page links">
-          <a href="#overview" data-spa-link>Overview</a>
-          <a href="#protocol" data-spa-link>Reference &amp; specs</a>
-          <a href="#activity" data-spa-link>Activity</a>
-          <a href="#settings" data-spa-link>Config</a>
-        </nav>
       </footer>
     </main>
 
@@ -324,13 +364,15 @@
           </div>
           <span class="pill warn">Action required</span>
         </div>
-        <p class="subhead">The dapp cannot sign, send, or acknowledge without your approval.</p>
+        <p class="subhead">Nothing is signed or sent until you approve with your passkey.</p>
         <div id="approval-meta" class="approval-meta"></div>
-        <div class="approval-detail-label">Request details</div>
-        <pre id="approval-detail"></pre>
+        <details class="approval-raw" open>
+          <summary>Inspect raw request</summary>
+          <pre id="approval-detail"></pre>
+        </details>
         <div class="approval-actions">
-          <button id="reject" class="reject" type="button">Reject request</button>
-          <button id="approve" class="approve" type="button">Approve request</button>
+          <button id="reject" class="reject" type="button">Reject</button>
+          <button id="approve" class="approve" type="button">Approve with passkey</button>
         </div>
       </section>
     </div>

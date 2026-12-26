@@ -10,6 +10,7 @@ wire format or claim protocol conformance.
 | [TRANSPORT](TRANSPORT.md) | Nostr transport alternatives, relay storage and authentication |
 | [BLE](BLE.md) | Separate Bluetooth Low Energy transport proposal |
 | [TOR-RELAYS](TOR-RELAYS.md) | `.onion` reachability, relay metadata, list encoding |
+| [PQ-PKI](PQ-PKI.md) | Wrapped PQ-safe hybrid transport and PKI boundaries over Schnorr relays |
 | [IPLD-GATEWAYS](IPLD-GATEWAYS.md) | Manifest codecs, retrieval evidence, deferred proofs |
 | [ECOSYSTEM](ECOSYSTEM.md) | EVM, names, ENS, compiler metadata boundaries |
 | [DEPENDENCIES](DEPENDENCIES.md) | Dependency choices and wrapper responsibilities |

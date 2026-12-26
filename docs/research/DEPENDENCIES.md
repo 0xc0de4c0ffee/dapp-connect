@@ -6,7 +6,7 @@ Informative for repository implementation choices, not a protocol rule.
 
 | Area | Package or module | Wrapper responsibility |
 |---|---|---|
-| Core | `nostr-tools`, `@noble/hashes` | Keep protocol layer small; use established Nostr and hash primitives |
+| Core | `nostr-tools`, `@noble/hashes`, `@noble/ciphers`, `@noble/post-quantum` | Keep protocol layer small and Noble-only (no Web Crypto); use established Nostr, hash, AEAD, and FIPS 203 ML-KEM primitives |
 | SDK crypto and NIPs | `@noble/*`, `nostr-tools`, `qr` | Shared curve, cipher, hash, and Nostr primitives |
 | Base encodings | `@scure/base`, `multiformats` | Strict base64 and canonical CID base32/base36 and varints |
 | CID | `multiformats` | CIDv1, `sha2-256`, 32-byte digests, supported multibase, canonical varints |

@@ -56,18 +56,18 @@ test('example settings separate relays and trusted allowlist from runtime config
       expect(html, `${name} missing #${id}`).toContain(`id="${id}"`);
     }
     expect(html).toContain('<link rel="preload" as="font"');
-    expect(html).toContain('font-display: optional;');
+    expect(html).toContain('font-display: swap;');
     expect(html.indexOf('id="update-bar"')).toBeLessThan(html.indexOf('<header class="topbar">'));
     for (const id of ['reference-stats', 'settings-time', 'storage-usage']) {
       expect(html, `${name} missing #${id}`).toContain(`id="${id}"`);
     }
-    expect(html).toContain('href="#protocol" data-spa-link>Reference</a>');
+    expect(html).toContain('data-spa-target="protocol">Reference</a>');
     expect(html).toContain('Specifications &amp; links');
-    expect(html).toContain('footer-compact');
+    expect(html).toContain('footer-grid');
     expect(html).toContain('data-spa-view="settings"');
-    const activity = html.slice(html.indexOf('data-spa-view="activity"'));
-    const activityBlock = activity.slice(0, activity.indexOf('</section>', activity.indexOf('</section>') + 1));
-    expect(activityBlock).not.toContain('relay-status');
+    const overview = html.slice(html.indexOf('data-spa-view="overview"'), html.indexOf('data-spa-view="protocol"'));
+    expect(overview).toContain('id="logs"');
+    expect(overview).not.toContain('relay-status');
   }
 });
 
@@ -85,4 +85,6 @@ test('static site home links /dapp and /wallet with rendered docs', () => {
   const buildSite = readFileSync(new URL('../../../scripts/build-site.ts', import.meta.url), 'utf8');
   expect(buildSite).toContain('<header class="site-header">');
   expect(buildSite).toContain('rel="preload" as="font"');
+  expect(buildSite).toContain("'_redirects'");
+  expect(buildSite).toContain("'404.html'");
 });

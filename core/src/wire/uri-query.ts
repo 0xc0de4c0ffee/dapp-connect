@@ -2,7 +2,7 @@
 
 export const URI_PARAMETERS = new Set([
   'connect', 'role', 'secret', 'expiry', 'envelope', 'retention',
-  'relays', 'pubkey', 'origin', 'methods', 'manifest',
+  'relays', 'pubkey', 'origin', 'methods', 'manifest', 'pq', 'pqk',
 ]);
 
 function decode(value: string): string {

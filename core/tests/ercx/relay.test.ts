@@ -109,3 +109,53 @@ test('expiring NIP-59 sessions connect and request', async () => {
     relay.close();
   }
 }, 15_000);
+
+test('hybrid PQ sessions (ML-KEM-768 and ML-KEM-1024) connect, chunk, and rotate PQ keys on reconnect over a local relay', async () => {
+  for (const suite of ['ml-kem-768', 'ml-kem-1024'] as const) {
+    const relay = startNostrRelay({ port: 0 });
+    const relays = [relay.url];
+    const dappTransport = new Transport({ secretKey: generateSecretKey(), relays });
+    const walletTransport = new Transport({ secretKey: generateSecretKey(), relays });
+    const dapp = new Session({
+      channel: dappTransport, publicKey: dappTransport.publicKey, role: 'dapp',
+      relays, chainId: 1, connectTimeoutMs: 5_000,
+    });
+    const wallet = new Session({
+      channel: walletTransport, publicKey: walletTransport.publicKey, role: 'wallet',
+      relays, chainId: 1,
+    });
+    try {
+      wallet.handle('eth_chainId', () => '0x1');
+      wallet.handle('eth_echo', (params) => params);
+      const invite = await dapp.createInvite({
+        scheme: 'dapp', authority: 'app.eth', pq: [suite],
+      });
+      const accepting = wallet.accept(invite);
+      const dappState = await dapp.waitForSession();
+      const walletState = await accepting;
+      expect(dappState.pqSuite).toBe(suite);
+      expect(walletState.pqSuite).toBe(suite);
+
+      await dapp.select(['eth_chainId', 'eth_echo', 'session_reconnect']);
+      await wallet.select(['eth_chainId', 'eth_echo', 'session_reconnect']);
+      expect(await dapp.request('eth_chainId')).toBe('0x1');
+
+      // PQ-sealed chunked transfer over the live local relay.
+      const big = { blob: 'x'.repeat(24_000) };
+      expect(await dapp.requestChunked('eth_echo', big)).toEqual(big);
+
+      // Reconnect rotates both Schnorr transport key and ML-KEM PQ session key.
+      const oldKey = dapp.publicKey;
+      const rotated = await dapp.reconnect();
+      expect(dapp.publicKey).not.toBe(oldKey);
+      expect(rotated.pqSuite).toBe(suite);
+      expect(await dapp.request('eth_chainId')).toBe('0x1');
+    } finally {
+      await dapp.close();
+      await wallet.close();
+      dappTransport.close();
+      walletTransport.close();
+      relay.close();
+    }
+  }
+}, 20_000);

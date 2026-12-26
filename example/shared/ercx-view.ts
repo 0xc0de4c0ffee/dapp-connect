@@ -17,6 +17,8 @@ export interface ErcXView {
   retention: number;
   expiry?: number;
   pubkey?: string;
+  pq?: string[];
+  pqk?: string;
 }
 
 /** Display-only host comparison. A warning here never grants or denies authority. */

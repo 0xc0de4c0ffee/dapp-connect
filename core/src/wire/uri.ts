@@ -10,11 +10,12 @@ import {
   type Retention,
 } from './types.ts';
 import {
-  isHex64, isMethodName, normalizePublicKey,
+  isHex128, isHex64, isMethodName, normalizePublicKey,
 } from './validation.ts';
 import { parseAuthority, normalizeOrigin, normalizeRelays } from './uri-authority.ts';
 import { parseQuery, singleton, URI_PARAMETERS } from './uri-query.ts';
 import { normalizeManifest } from './uri-manifest.ts';
+import { isPqKeyDigest, isPqSuite, PQ_SUITES, type PqSuite } from './pq.ts';
 import type { Authority } from './uri-authority.ts';
 
 const SCHEME = /^(dapp|whisper):\/\/([^/?#]+)(?:\/)?(?:\?([^#]*))?$/;
@@ -33,6 +34,9 @@ export interface UriOptions {
   expiry?: number;
   envelope?: Envelope;
   retention?: Retention;
+  pq?: PqSuite[];
+  pqDigest?: string;
+  pqk?: string;
 }
 
 function parseInlineManifest(values: Map<string, string[]>): string | undefined {
@@ -71,14 +75,24 @@ function parseUriMethods(values: Map<string, string[]>): string[] {
 
 function parseUriPubkey(
   parsedAuthority: Authority, values: Map<string, string[]>,
-): string | undefined {
-  const pubkey = singleton(values, 'pubkey');
+): { pubkey?: string; pqDigest?: string } {
+  const rawPubkey = singleton(values, 'pubkey');
   if (parsedAuthority.keyAuthority) {
-    if (pubkey !== undefined) throw new Error('URI must not repeat pubkey');
-    return undefined;
+    if (rawPubkey !== undefined) throw new Error('URI must not repeat pubkey');
+    if (isHex128(parsedAuthority.authority)) {
+      return {
+        pubkey: parsedAuthority.authority.slice(0, 64),
+        pqDigest: parsedAuthority.authority.slice(64, 128),
+      };
+    }
+    return {};
   }
-  if (!pubkey || !isHex64(pubkey)) throw new Error('pubkey is invalid');
-  return pubkey;
+  if (!rawPubkey) throw new Error('pubkey is invalid');
+  if (isHex128(rawPubkey)) {
+    return { pubkey: rawPubkey.slice(0, 64), pqDigest: rawPubkey.slice(64, 128) };
+  }
+  if (!isHex64(rawPubkey)) throw new Error('pubkey is invalid');
+  return { pubkey: rawPubkey };
 }
 
 function parseUriOrigin(
@@ -138,17 +152,45 @@ export function parseConnectorUri(uri: string): ConnectorUri {
   if (!secret || !isSecret(secret)) throw new Error('secret is invalid');
   const relays = normalizeRelays(values.get('relays') ?? []);
   const methods = parseUriMethods(values);
-  const pubkey = parseUriPubkey(parsedAuthority, values);
+  const { pubkey, pqDigest } = parseUriPubkey(parsedAuthority, values);
   const origin = parseUriOrigin(parsedAuthority, values);
   const expiry = parseUriExpiry(values);
   const manifest = parseUriManifest(values, inlineManifest);
   if (manifest?.startsWith('./') && origin === undefined) {
     throw new Error('manifest relative path requires origin');
   }
+  const pqValues = values.get('pq');
+  let pq: PqSuite[] | undefined;
+  if (pqValues !== undefined) {
+    if (!pqValues.length || pqValues.length > PQ_SUITES.length) {
+      throw new Error('PQ suite list is invalid');
+    }
+    const seen = new Set<PqSuite>();
+    pq = [];
+    for (const item of pqValues) {
+      if (!isPqSuite(item) || seen.has(item)) throw new Error('PQ suite list is invalid');
+      seen.add(item);
+      pq.push(item);
+    }
+  }
+  const pqk = singleton(values, 'pqk');
+  if (pqk !== undefined) {
+    if (pq === undefined) throw new Error('pqk requires pq');
+    if (!isPqKeyDigest(pqk)) throw new Error('pqk is invalid');
+  }
+  if (pqDigest !== undefined) {
+    if (pq === undefined) throw new Error('hybrid 64-byte key requires pq');
+    if (pqk !== undefined) throw new Error('URI must not combine 64-byte hybrid key with pqk');
+  }
+  if (pq !== undefined && envelope === 'nip44') {
+    throw new Error('PQ requires the nip59 envelope');
+  }
 
   return {
     scheme,
-    authority: parsedAuthority.authority,
+    authority: isHex128(parsedAuthority.authority)
+      ? parsedAuthority.authority.slice(0, 64)
+      : parsedAuthority.authority,
     chainId: parsedAuthority.chainId,
     role,
     secret,
@@ -160,6 +202,9 @@ export function parseConnectorUri(uri: string): ConnectorUri {
     ...(methods.length ? { methods: methods.sort() } : {}),
     ...(manifest !== undefined ? { manifest } : {}),
     ...(expiry !== undefined ? { expiry } : {}),
+    ...(pq !== undefined ? { pq } : {}),
+    ...(pqDigest !== undefined ? { pqDigest } : {}),
+    ...(pqk !== undefined ? { pqk } : {}),
   };
 }
 
@@ -240,6 +285,38 @@ export function createConnectorUri(options: UriOptions): string {
   if (manifest?.startsWith('./') && origin === undefined) {
     throw new Error('manifest relative path requires origin');
   }
+  let pq: PqSuite[] | undefined;
+  if (options.pq !== undefined) {
+    if (!options.pq.length || options.pq.length > PQ_SUITES.length) {
+      throw new Error('PQ suite list is invalid');
+    }
+    const seen = new Set<PqSuite>();
+    pq = [];
+    for (const item of options.pq) {
+      if (!isPqSuite(item) || seen.has(item)) throw new Error('PQ suite list is invalid');
+      seen.add(item);
+      pq.push(item);
+    }
+  }
+  if (options.pqDigest !== undefined) {
+    if (pq === undefined) throw new Error('pqDigest requires pq');
+    if (!isHex64(options.pqDigest)) throw new Error('pqDigest is invalid');
+    if (options.pqk !== undefined) throw new Error('URI must not combine pqDigest with pqk');
+  }
+  if (options.pqk !== undefined) {
+    if (pq === undefined) throw new Error('pqk requires pq');
+    if (!isPqKeyDigest(options.pqk)) throw new Error('pqk is invalid');
+  }
+  if (pq !== undefined && envelope === 'nip44') {
+    throw new Error('PQ requires the nip59 envelope');
+  }
+
+  const encodedAuthority = parsed.keyAuthority && options.pqDigest !== undefined && isHex64(parsed.authority)
+    ? `${parsed.authority}${options.pqDigest}`
+    : parsed.authority;
+  const encodedPubkey = !parsed.keyAuthority && options.pqDigest !== undefined
+    ? `${pubkey!}${options.pqDigest}`
+    : pubkey;
 
   const params: Array<[string, string]> = [
     ['connect', 'v1'],
@@ -249,13 +326,17 @@ export function createConnectorUri(options: UriOptions): string {
   ];
   if (retention > 0) params.push(['retention', String(retention)]);
   for (const relay of normalizeRelays(options.relays)) params.push(['relays', relay]);
-  if (!parsed.keyAuthority) params.push(['pubkey', pubkey!]);
+  if (!parsed.keyAuthority) params.push(['pubkey', encodedPubkey!]);
   if (origin !== undefined) params.push(['origin', origin]);
   for (const method of [...methods].sort()) params.push(['methods', method]);
   if (manifest !== undefined) params.push(['manifest', manifest]);
   if (options.expiry !== undefined) params.push(['expiry', String(options.expiry)]);
+  if (pq !== undefined) {
+    for (const suite of pq) params.push(['pq', suite]);
+  }
+  if (options.pqk !== undefined) params.push(['pqk', options.pqk]);
 
-  const authority = `${options.scheme}://${parsed.authority}${chainId === 1 ? '' : `:${chainId}`}`;
+  const authority = `${options.scheme}://${encodedAuthority}${chainId === 1 ? '' : `:${chainId}`}`;
   const uri = `${authority}/?${encodeUriParams(params)}`;
   if (utf8Size(uri) > MAX_URI_BYTES) throw new Error('URI is too large');
   return uri;

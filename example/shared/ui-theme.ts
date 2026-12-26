@@ -13,27 +13,52 @@ export const DEMO_LOGO_SVG =
 
 export const DEMO_LOGO_URI = `data:image/svg+xml,${encodeURIComponent(DEMO_LOGO_SVG)}`;
 
-export function demoTheme(mode: 'light' | 'dark'): SdkTheme {
-  const palette = mode === 'dark'
-    ? {
-        accent: '#f7931a', accentForeground: '#1A1A1A',
-        modalBackground: '#1F1C15', modalText: '#EDE5CF', modalTextSecondary: '#A39B85',
-        modalBorder: '#8f8672', optionBackground: '#191711', optionBorder: '#8f8672',
-        optionHover: '#2A261C', buttonBackground: '#f7931a', buttonText: '#1A1A1A',
-        error: '#f08a6c', success: '#8fcf9a', overlay: 'rgba(10, 10, 10, .62)',
-      }
-    : {
-        accent: '#c9740c', accentForeground: '#1A1A1A',
-        modalBackground: '#F2EBD4', modalText: '#1A1A1A', modalTextSecondary: '#625C4F',
-        modalBorder: '#8f846f', optionBackground: '#FAF6EA', optionBorder: '#8f846f',
-        optionHover: '#E8E0CC', buttonBackground: '#f7931a', buttonText: '#1A1A1A',
-        error: '#b8341d', success: '#0a7234', overlay: 'rgba(10, 10, 10, .52)',
-      };
+function activeApp(app?: 'dapp' | 'wallet'): 'dapp' | 'wallet' {
+  if (app) return app;
+  if (typeof document !== 'undefined' && document.documentElement.dataset.app === 'wallet') {
+    return 'wallet';
+  }
+  return 'dapp';
+}
+
+export function demoTheme(mode: 'light' | 'dark', app?: 'dapp' | 'wallet'): SdkTheme {
+  const kind = activeApp(app);
+  const palette = kind === 'wallet'
+    ? (mode === 'dark'
+        ? {
+            accent: '#2DD4A0', accentForeground: '#081712',
+            modalBackground: '#141D1A', modalText: '#E3EFE9', modalTextSecondary: '#94ACA2',
+            modalBorder: 'rgba(227, 239, 233, .16)', optionBackground: '#1A2622', optionBorder: 'rgba(227, 239, 233, .16)',
+            optionHover: '#21312C', buttonBackground: '#2DD4A0', buttonText: '#081712',
+            error: '#f08a6c', success: '#6EE7B7', overlay: 'rgba(6, 12, 10, .68)',
+          }
+        : {
+            accent: '#0E8A5F', accentForeground: '#F9FCFB',
+            modalBackground: '#EEF4F1', modalText: '#12211B', modalTextSecondary: '#4A5E56',
+            modalBorder: 'rgba(18, 33, 27, .16)', optionBackground: '#F9FCFB', optionBorder: 'rgba(18, 33, 27, .16)',
+            optionHover: '#E3ECE8', buttonBackground: '#0E8A5F', buttonText: '#F9FCFB',
+            error: '#b8341d', success: '#0A7248', overlay: 'rgba(12, 24, 19, .54)',
+          })
+    : (mode === 'dark'
+        ? {
+            accent: '#F7931A', accentForeground: '#1A1A1A',
+            modalBackground: '#1C1913', modalText: '#EDE5CF', modalTextSecondary: '#A8A18B',
+            modalBorder: 'rgba(237, 229, 207, .16)', optionBackground: '#242018', optionBorder: 'rgba(237, 229, 207, .16)',
+            optionHover: '#2E291F', buttonBackground: '#F7931A', buttonText: '#1A1A1A',
+            error: '#f08a6c', success: '#8fcf9a', overlay: 'rgba(10, 10, 10, .66)',
+          }
+        : {
+            accent: '#DF8110', accentForeground: '#1A1A1A',
+            modalBackground: '#F2EBD7', modalText: '#1A1A1A', modalTextSecondary: '#625C4F',
+            modalBorder: 'rgba(26, 26, 26, .16)', optionBackground: '#FBF7EC', optionBorder: 'rgba(26, 26, 26, .16)',
+            optionHover: '#EAE1CA', buttonBackground: '#F7931A', buttonText: '#1A1A1A',
+            error: '#b8341d', success: '#0a7234', overlay: 'rgba(10, 10, 10, .54)',
+          });
   const base = mode === 'dark' ? darkTheme() : lightTheme();
   return {
     ...base,
     colors: { ...base.colors, ...palette },
-    radii: { modal: '12px', button: '7px', option: '8px', qr: '8px' },
+    radii: { modal: '16px', button: '10px', option: '12px', qr: '12px' },
     fonts: {
       body: "'Schibsted Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
       mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
@@ -62,7 +87,11 @@ export function renderThemeButton(button: HTMLButtonElement, dark: boolean): voi
   button.innerHTML = dark ? SUN : MOON;
   button.setAttribute('aria-label', label);
   button.title = label;
+  const isWallet = activeApp() === 'wallet';
+  const themeColor = isWallet
+    ? (dark ? '#0F1513' : '#E6ECE9')
+    : (dark ? '#15130E' : '#E8E0CC');
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-    meta.setAttribute('content', dark ? '#15130E' : '#E8E0CC');
+    meta.setAttribute('content', themeColor);
   }
 }

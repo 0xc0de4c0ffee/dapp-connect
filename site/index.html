@@ -4,11 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dapp Connect — Documentation &amp; examples</title>
-    <meta name="description" content="Dapp Connect specifications, module contracts, and browser examples." />
+    <meta name="description" content="Dapp Connect specifications, module docs, and browser examples." />
     <meta name="theme-color" content="#E8E0CC" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="preload" as="font" type="font/woff2" href="./fonts/schibsted-grotesk-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="./fonts/instrument-serif-400-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/instrument-serif-400i-latin.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="./fonts/ibm-plex-mono-400-latin.woff2" crossorigin />
     <style>
       html { background: #E8E0CC; color: #1A1A1A; }
@@ -30,9 +31,9 @@
     <main>
       <section class="hero">
         <div class="hero-copy">
-          <div class="eyebrow">Pairwise ephemeral-e2ee · connect=v1 · EVM</div>
+          <div class="eyebrow">Pairwise ephemeral-e2ee · connect=v1 · Optional Hybrid PQ</div>
           <h1>Dapp Connect</h1>
-          <p class="lede">Pairwise ephemeral-e2ee sessions over Nostr relays. Invitations select the envelope and relays; wallets approve every request locally.</p>
+          <p class="lede">End-to-end encrypted pairwise sessions over Nostr relays with optional ML-KEM hybrid post-quantum encryption. Invitations select the envelope and relays; wallets approve every request locally.</p>
           <div class="launch">
             <a class="launch-card" href="./dapp/" target="_blank" rel="noopener noreferrer">
               <span class="launch-tag">/dapp</span>
@@ -50,9 +51,9 @@
         <aside class="flow-card">
           <div class="eyebrow">Session flow</div>
           <ol class="flow-list">
-            <li><span>01</span><div><strong>Invite</strong><p>Create a <code>dapp://</code> or <code>whisper://</code> link with a one-time secret and relay set.</p></div></li>
-            <li><span>02</span><div><strong>Confirm</strong><p>Intersect relays, claim the secret once, and echo capabilities before activation.</p></div></li>
-            <li><span>03</span><div><strong>Request</strong><p>Select methods directionally; the wallet approves each signing or transaction request.</p></div></li>
+            <li><span>01</span><div><strong>Invite</strong><p>Create a <code>dapp://</code> or <code>whisper://</code> link with a one-time secret, relays, and optional <code>pq=</code> suite.</p></div></li>
+            <li><span>02</span><div><strong>Confirm</strong><p>Intersect relays, claim the secret once, exchange optional ML-KEM keys, and echo capabilities before activation.</p></div></li>
+            <li><span>03</span><div><strong>Request</strong><p>Select methods directionally; the wallet approves each signing or transaction request locally.</p></div></li>
           </ol>
           <div class="relay-block">
             <span>Static build relays</span>
@@ -80,12 +81,12 @@
 
       <section class="docs-section">
         <div class="section-head">
-          <h2>Core contracts</h2>
+          <h2>Core modules</h2>
           <span>dapp-connect</span>
         </div>
         <div class="doc-grid compact">
           <a class="doc-card" href="./docs/lib/ERCX/"><strong>Dapp Connect core</strong><span>Transport, session, controls, chunks, reconnect.</span></a>
-          <a class="doc-card" href="./docs/lib/SHARED/"><strong>Shared helpers</strong><span>Protocol-neutral contracts and EVM codec.</span></a>
+          <a class="doc-card" href="./docs/lib/SHARED/"><strong>Shared helpers</strong><span>Protocol-neutral interfaces and EVM codec.</span></a>
           <a class="doc-card" href="./docs/lib/POOL/"><strong>Relay pool</strong><span>Auth-scoped sockets and subscription leases.</span></a>
           <a class="doc-card" href="./docs/lib/RELAY-INFO/"><strong>Relay info (NIP-11)</strong><span>NIP-11 limits and policy input.</span></a>
         </div>
@@ -93,13 +94,11 @@
 
       <section class="docs-section">
         <div class="section-head">
-          <h2>SDK contracts</h2>
+          <h2>SDK modules</h2>
           <span>@dapp-connect/sdk</span>
         </div>
         <div class="doc-grid compact">
           <a class="doc-card" href="./docs/lib/EVM/"><strong>EVM</strong><span>Facades, ABI connector, RPC adapter, access manifest.</span></a>
-          <a class="doc-card" href="./docs/lib/NOSTRCONNECT/"><strong>Nostr Connect (NIP-46)</strong><span>Standard bunker and nostrconnect flows.</span></a>
-          <a class="doc-card" href="./docs/lib/WALLETCONNECT/"><strong>WalletConnect v2</strong><span>Separate CAIP session and EVM adapter.</span></a>
           <a class="doc-card" href="./docs/lib/IPLD/"><strong>IPLD</strong><span>CID blocks, DAG-CBOR, bounded exchange.</span></a>
           <a class="doc-card" href="./docs/lib/ENS/"><strong>ENS</strong><span>ENSv2 reads and host-owned name resolution.</span></a>
           <a class="doc-card" href="./docs/lib/IDENTITY/"><strong>Identity</strong><span>Pure ENS and NIP-05 syntax checks.</span></a>
@@ -115,7 +114,6 @@
       <nav aria-label="Standards">
         <a href="https://github.com/nostr-protocol/nips/blob/master/44.md">NIP-44</a>
         <a href="https://github.com/nostr-protocol/nips/blob/master/59.md">NIP-59</a>
-        <a href="https://github.com/nostr-protocol/nips/blob/master/46.md">NIP-46</a>
         <a href="https://eips.ethereum.org/EIPS/eip-1193">EIP-1193</a>
         <a href="https://eips.ethereum.org/EIPS/eip-712">EIP-712</a>
       </nav>

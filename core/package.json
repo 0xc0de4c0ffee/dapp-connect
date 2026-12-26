@@ -20,7 +20,9 @@
     "build": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "2.4.0",
+    "@noble/post-quantum": "^0.8.0",
     "nostr-tools": "2.25.2"
   }
 }

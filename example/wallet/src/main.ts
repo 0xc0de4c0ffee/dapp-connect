@@ -165,7 +165,8 @@ function renderErcXControls(): void {
   ercXDirectionEl.textContent = view ? `${view.direction} · role ${view.role}` : '—';
   ercXAuthority.textContent = view?.authority ?? '—';
   ercXOrigin.textContent = view?.origin ?? '(none)';
-  sessionEnvelope.textContent = `${view?.envelope ?? demoConfig.ercxEnvelope} · retention ${view?.retention ?? demoConfig.ercxRetention}s`;
+  const activePq = state?.pqSuite ?? view?.pq?.[0];
+  sessionEnvelope.textContent = `${view?.envelope ?? demoConfig.ercxEnvelope} · retention ${view?.retention ?? demoConfig.ercxRetention}s${activePq ? ` · PQ: ${activePq}` : ''}`;
   localTransportKey.textContent = keys.find((row) => row.label === 'Your ephemeral key')?.value
     ?? localKey ?? '—';
   peerTransportKey.textContent = keys.find((row) => row.label === 'Connected peer key')?.value
@@ -656,6 +657,29 @@ function renderConfig(): void {
   renderReferenceStats();
 }
 
+const disconnectBanner = document.querySelector<HTMLDivElement>('#disconnect-banner');
+const disconnectMessage = document.querySelector<HTMLSpanElement>('#disconnect-message');
+const disconnectReconnectButton = document.querySelector<HTMLButtonElement>('#disconnect-reconnect');
+const disconnectDismissButton = document.querySelector<HTMLButtonElement>('#disconnect-dismiss');
+
+function showDisconnectBanner(message: string): void {
+  if (!disconnectBanner || !disconnectMessage) return;
+  disconnectMessage.textContent = message;
+  disconnectBanner.hidden = false;
+}
+
+function hideDisconnectBanner(): void {
+  if (disconnectBanner) disconnectBanner.hidden = true;
+}
+
+disconnectDismissButton?.addEventListener('click', () => hideDisconnectBanner());
+disconnectReconnectButton?.addEventListener('click', () => {
+  hideDisconnectBanner();
+  if (account) connectButton.click();
+});
+
+let pqPreferred = true;
+
 function connectModal(): ConnectModal {
   let ercEndpoint: ErcXDappConnectWallet | undefined;
   let draftView: ErcXView | undefined;
@@ -685,42 +709,71 @@ function connectModal(): ConnectModal {
     ercEndpoint = endpoint;
     return endpoint;
   };
-  const groups = group('ERC-X connect=v1', [
+  const inviteOption: {
+    name: string;
+    description: string;
+    authority: string;
+    chainId: number;
+    origin: string;
+    methods: string[];
+    manifest?: string;
+    pq?: ('ml-kem-768' | 'ml-kem-1024')[];
+  } = {
+    name: 'Create invitation',
+    description: 'Create a whisper:// invitation for a dapp',
+    authority: demoConfig.walletAuthority,
+    chainId: demoConfig.chainNumber,
+    origin: location.origin,
+    methods: [...DEMO_EVM_METHODS],
+    manifest: demoConfig.manifest ?? demoConfig.manifestCid,
+    ...(pqPreferred ? { pq: ['ml-kem-768'] } : {}),
+  };
+  const groups = group('Dapp Connect (connect=v1)', [
     ercxWallet(() => createErcEndpoint('dapp'), {
       name: 'Accept invitation',
-      description: 'Accept a dapp:// connect=v1 invitation from a dapp',
+      description: 'Paste a dapp:// invitation from a dapp',
     }),
-    ercxWalletInvite(() => createErcEndpoint('whisper'), {
-      name: 'Create invitation',
-      description: 'Create a whisper:// connect=v1 invitation for a dapp',
-      authority: demoConfig.walletAuthority,
-      chainId: demoConfig.chainNumber,
-      origin: location.origin,
-      methods: [...DEMO_EVM_METHODS],
-      manifest: demoConfig.manifest ?? demoConfig.manifestCid,
-    }),
+    ercxWalletInvite(() => createErcEndpoint('whisper'), inviteOption),
   ]);
   return new ConnectModal({
-    theme: demoTheme(theme),
+    theme: demoTheme(theme, 'wallet'),
     title: 'Connect dapp',
-    subtitle: 'Choose how to connect the dapp over Nostr.',
+    subtitle: 'Pair with a dapp over Nostr relays.',
     pairingTtlMs: demoConfig.ercxConnectTimeoutMs,
     iconUrl: qrLogo,
     size: 'compact',
+    badges: () => [
+      `${demoConfig.ercxEnvelope.toUpperCase()} · ${demoConfig.ercxRetention}s`,
+      `Chain ${demoConfig.chainNumber}`,
+      pqPreferred ? 'Hybrid PQ · ML-KEM-768' : 'Classical',
+    ],
+    toggles: [
+      {
+        id: 'pq',
+        label: 'Hybrid post-quantum (ML-KEM-768)',
+        description: 'Encrypt session traffic with ML-KEM-768 + XChaCha20-Poly1305.',
+        checked: pqPreferred,
+        onChange: (checked) => {
+          pqPreferred = checked;
+          if (checked) inviteOption.pq = ['ml-kem-768'];
+          else delete inviteOption.pq;
+        },
+      },
+    ],
     labels: {
       preparing: 'Preparing invitation…',
       connecting: 'Connecting dapp…',
-      approving: 'Waiting for the dapp to approve the session…',
-      waiting: 'Waiting for the dapp to connect…',
+      approving: 'Waiting for dapp to confirm the session…',
+      waiting: 'Waiting for dapp to connect…',
       connect: 'Connect dapp',
       copy: 'Copy invitation link',
       qrHint: 'Scan or copy this whisper:// invitation in the dapp.',
       pasteHint: 'Paste the dapp:// invitation from the dapp.',
-      pastePlaceholder: 'Paste dapp:// connect=v1 invitation',
+      pastePlaceholder: 'Paste dapp:// invitation link',
       pasteStatus: 'Ready to connect the dapp.',
       config: 'Connection details',
     },
-    footer: { text: 'Requests are approved locally in the wallet.' },
+    footer: { text: 'Pairing never approves signing or transactions.' },
     groups,
     config: () => buildModalConfig({
       side: 'wallet',
@@ -749,6 +802,7 @@ function connectModal(): ConnectModal {
       if (wallet.kind !== 'ercx') return;
       const endpoint = ercEndpoint;
       if (!endpoint) throw new Error('ERC-X endpoint is unavailable');
+      hideDisconnectBanner();
       const direction = ercXDirection(wallet.id);
       const selected = await waitForInboundSelection(endpoint);
       const state = endpoint.session.state;
@@ -759,6 +813,14 @@ function connectModal(): ConnectModal {
         uri: draftUri,
         direction,
         methods: selected,
+      });
+      endpoint.onClose(() => {
+        if (!sessions.get(entry.id)) return;
+        sessions.remove(entry.id);
+        syncActiveSession();
+        renderActiveSession();
+        showDisconnectBanner(`Session ended by peer (${entry.label}).`);
+        log(`Session disconnected by peer: ${entry.label}`);
       });
       syncActiveSession();
       renderActiveSession();
