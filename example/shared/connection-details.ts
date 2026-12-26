@@ -91,8 +91,8 @@ export function buildModalConfig(args: {
   items.push({
     label: 'PQ',
     value: view?.pq?.length
-      ? `${view.pq.join(', ')}${view.pqk ? ' · key committed' : ''}`
-      : 'optional (classical NIP-44)',
+      ? `${view.pq.join(', ')}${view.pqDigest || view.pqk ? ' · Merkle root committed' : ''}`
+      : 'classical (NIP-59)',
   });
   if (view?.expiry !== undefined) {
     items.push({ label: 'Expiry', value: new Date(view.expiry * 1000).toISOString() });

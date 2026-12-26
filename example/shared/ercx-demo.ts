@@ -53,6 +53,7 @@ export function ercXViewFromUri(
     ...(info.expiry === undefined ? {} : { expiry: info.expiry }),
     ...(info.pubkey === undefined ? {} : { pubkey: info.pubkey }),
     ...(info.pq === undefined ? {} : { pq: [...info.pq] }),
+    ...(info.pqDigest === undefined ? {} : { pqDigest: info.pqDigest }),
     ...(info.pqk === undefined ? {} : { pqk: info.pqk }),
   };
 }

@@ -18,6 +18,7 @@ export interface ErcXView {
   expiry?: number;
   pubkey?: string;
   pq?: string[];
+  pqDigest?: string;
   pqk?: string;
 }
 

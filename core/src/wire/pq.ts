@@ -270,12 +270,15 @@ export function generatePqKeyPair(suite: PqSuite, seed?: Uint8Array): PqKeyPair 
 export function encapsulatePq(
   suite: PqSuite,
   publicKey: Uint8Array,
+  seed?: Uint8Array,
 ): { cipherText: Uint8Array; sharedSecret: Uint8Array } {
   const spec = pqSuiteSpec(suite);
   if (!(publicKey instanceof Uint8Array) || publicKey.length !== spec.publicKeyBytes) {
     throw new Error('PQ public key length is invalid');
   }
-  return KEMS[suite].encapsulate(publicKey);
+  return seed === undefined
+    ? KEMS[suite].encapsulate(publicKey)
+    : KEMS[suite].encapsulate(publicKey, seed);
 }
 
 export function decapsulatePq(

@@ -217,9 +217,9 @@
           <div class="panel-head"><h2>Definitions</h2></div>
           <dl class="defs">
             <dt>Profile</dt><dd><b>dapp</b> carries EIP-1193 methods and events; <b>whisper</b> carries application RPC. The URI scheme fixes the profile.</dd>
-            <dt>Invitation</dt><dd><code>dapp://authority[:chain]/?connect=v1&amp;secret=…</code>: one 32-byte secret, 1–8 relays, optional origin, expiry, manifest, method hints, and optional PQ suites (<code>pq=</code> / <code>pqk=</code>).</dd>
-            <dt>Envelope</dt><dd><code>nip59</code> retention <code>0</code> uses ephemeral wrap <code>21059</code>; retention <code>1..300</code> uses stored wrap <code>1059</code> with NIP-40 expiration; <code>nip44</code> uses direct kind <code>24133</code>.</dd>
-            <dt>Hybrid PQ</dt><dd>Optional post-quantum encapsulation (<code>ml-kem-768</code>, <code>ml-kem-1024</code>) advertised via repeated <code>pq=</code> query keys and an optional 43-char <code>pqk=</code> key commitment.</dd>
+            <dt>Invitation</dt><dd><code>dapp://authority[:chain]/?connect=v1&amp;secret=…</code>: one 32-byte secret, 1–8 relays, optional origin, expiry, manifest, method hints, and optional PQ suites (<code>pq=</code>) with a 64-byte hybrid key.</dd>
+            <dt>Envelope</dt><dd><code>nip59</code> retention <code>0</code> uses ephemeral wrap <code>21059</code>; retention <code>1..300</code> uses stored wrap <code>1059</code> with NIP-40 expiration. Hybrid PQ requires NIP-59.</dd>
+            <dt>Hybrid PQ</dt><dd>Optional post-quantum encapsulation (<code>ml-kem-768</code>, <code>ml-kem-1024</code>) advertised via repeated <code>pq=</code> query keys and committed in the 64-byte hybrid <code>key=</code> (<code>k1 ‖ pq_root</code>) using an RFC 6962 binary Merkle root.</dd>
             <dt>Selection</dt><dd><code>session_select</code> replaces directional inbound method admission. Base controls need no selection; chunk controls are required; application methods start unselected.</dd>
             <dt>EVM chain</dt><dd>Effective chain is request <code>chainId</code>, else provider <code>eth_chainId</code>, else the invitation chain. Conflicting <code>wallet_sendCalls</code>/<code>wallet_watchAsset</code> chain values fail with <code>-32602</code>.</dd>
             <dt>Errors</dt><dd>Unselected method/control <code>4100</code>, unknown session control <code>4200</code>, malformed chain <code>-32602</code>, reconnect busy <code>-32002</code>, EIP-1193/EIP-1474 codes otherwise.</dd>
@@ -281,6 +281,7 @@
               <div class="panel-head"><h2>Appearance &amp; storage</h2></div>
               <div class="kv-list">
                 <div class="kv-row"><span>Theme</span><strong id="theme-value">Light (stored locally)</strong></div>
+                <div class="kv-row"><span>Notifications</span><strong id="notification-status">—</strong></div>
                 <div class="kv-row"><span>Persisted</span><strong>Theme, relay settings, activity history</strong></div>
                 <div class="kv-row"><span>Session</span><strong>In-memory; explicit reconnect after reload</strong></div>
                 <div class="kv-row"><span>Local time</span><strong id="settings-time">—</strong></div>
@@ -288,6 +289,7 @@
               </div>
               <div class="btn-row">
                 <button id="theme-settings" class="small" type="button">Switch theme</button>
+                <button id="notification-toggle" class="small" type="button">Enable notifications</button>
               </div>
             </section>
             <section class="panel">

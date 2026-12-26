@@ -116,8 +116,8 @@ list separator.
   for PQ sessions), and peers with `pqPolicy: 'required'` MUST fail closed
   without silent downgrade to classical-only encryption.
 - `pqk` is an OPTIONAL 43-character unpadded base64url 32-byte key commitment
-  `SHA3-256("ercx-pq-key-v1:" ‖ suite ‖ ":" ‖ ek)` when not using the 64-byte
-  hybrid key encoding. `pqk` MUST NOT appear without `pq`.
+  `SHA3-256(0x00 ‖ "ercx-pq-key-v1:" ‖ suite ‖ ":" ‖ ek)` when not using the
+  64-byte hybrid key encoding. `pqk` MUST NOT appear without `pq`.
 
 The parser MUST reject fragments, non-root paths, unknown parameters, duplicate
 singleton parameters, empty values, malformed escapes, expired invitations,

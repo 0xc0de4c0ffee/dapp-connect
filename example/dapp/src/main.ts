@@ -13,6 +13,7 @@ import {
   ercXDemoOptions, ercXManifestInput, ercXViewFromUri, reconnectDemoSession,
 } from '../../shared/ercx-demo.ts';
 import { createDemoLogger } from '../../shared/log.ts';
+import { createAttentionController } from '../../shared/attention.ts';
 import { initPwa, initSpa } from '../../shared/shell.ts';
 import { bindRelaySettingsForm, renderRelayAllowlist, renderRows } from '../../shared/settings-ui.ts';
 import { DEMO_LOGO_URI, demoTheme, renderThemeButton } from '../../shared/ui-theme.ts';
@@ -40,6 +41,7 @@ const qrLogo = DEMO_LOGO_URI;
 const permissions = [...DEMO_EVM_METHODS];
 
 const prefs = web('pairwise-example-dapp');
+const attention = createAttentionController(prefs, { iconUrl: qrLogo });
 let relaySettings: RelaySettings = loadRelaySettings(prefs, demoConfig.nostrRelays);
 let relays = [...relaySettings.relays];
 let relayPolicy = createRelayPolicy(relaySettings);
@@ -60,6 +62,8 @@ const relaySave = document.querySelector<HTMLButtonElement>('#relay-save')!;
 const relayReset = document.querySelector<HTMLButtonElement>('#relay-reset')!;
 const relaySettingsStatus = document.querySelector<HTMLDivElement>('#relay-settings-status')!;
 const themeSettings = document.querySelector<HTMLButtonElement>('#theme-settings');
+const notificationStatus = document.querySelector<HTMLElement>('#notification-status');
+const notificationToggle = document.querySelector<HTMLButtonElement>('#notification-toggle');
 const logs = document.querySelector<HTMLDivElement>('#logs')!;
 const connectButton = document.querySelector<HTMLButtonElement>('#connect')!;
 const walletChip = document.querySelector<HTMLSpanElement>('#wallet-chip')!;
@@ -314,6 +318,7 @@ function reset(clearPersisted = true): void {
   ercXUri = undefined;
   ercXEndpoint = undefined;
   connectionApprovalPending = false;
+  attention.stopAlert();
   setSessionUi(undefined);
   renderConfig();
   renderErcXControls();
@@ -409,6 +414,7 @@ function connectModal(): ConnectModal {
     labels: {
       preparing: 'Preparing invitation…',
       connecting: 'Connecting wallet…',
+      approving: 'Waiting for wallet approval…',
       waiting: 'Waiting for wallet to connect…',
       connect: 'Connect wallet',
       copy: 'Copy invitation link',
@@ -481,6 +487,11 @@ function connectModal(): ConnectModal {
           if (ercXEndpoint !== endpoint) return;
           reset(false);
           showDisconnectBanner('Session ended by wallet.');
+          attention.pulseAlert('Wallet disconnected', {
+            title: 'Wallet disconnected',
+            body: 'Session ended by wallet.',
+            tag: 'dapp-disconnect',
+          });
           log('Session disconnected by wallet.');
         });
         renderErcXControls();
@@ -528,6 +539,7 @@ async function finishConnecting(
     connectionApprovalPending = true;
     sessionState.textContent = 'Approving';
     requestState.textContent = 'Awaiting approval';
+    attention.startAlert('Waiting for wallet', { persistent: true });
     renderErcXControls();
     appendLog('Waiting for wallet approval of the example vault manifest…');
     try {
@@ -536,10 +548,17 @@ async function finishConnecting(
     } catch (error) {
       connectionApprovalPending = false;
       sessionState.textContent = 'Idle';
+      attention.stopAlert();
       renderErcXControls();
       throw error;
     }
     connectionApprovalPending = false;
+    attention.stopAlert();
+    attention.pulseAlert('Wallet connected', {
+      title: 'Wallet connected',
+      body: 'Manifest approved. Session is active.',
+      tag: 'dapp-connected',
+    });
   }
   const nextRpc = new Rpc(activeRequester, chainId);
   sessions.save({ connectedAt: Date.now() });
@@ -574,20 +593,34 @@ connectButton.addEventListener('click', () => {
 
 personalSignButton.addEventListener('click', async () => {
   if (!requester) return;
+  attention.startAlert('Waiting for wallet', { persistent: true });
   try {
     const message = `Example application login ${new Date().toISOString()}`;
     const signature = await requester.request({
       method: 'personal_sign',
       params: sessionAccount ? [message, sessionAccount] : [message],
     });
+    attention.stopAlert();
+    attention.pulseAlert('Message signed', {
+      title: 'Signature received',
+      body: 'personal_sign approved by wallet.',
+      tag: 'dapp-response',
+    });
     log(`personal_sign\n\n${String(signature)}`);
   } catch (error) {
+    attention.stopAlert();
+    attention.pulseAlert('Request declined', {
+      title: 'Signature failed',
+      body: error instanceof Error ? error.message : String(error),
+      tag: 'dapp-response',
+    });
     log(`personal_sign failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 });
 
 typedDataButton.addEventListener('click', async () => {
   if (!requester || !sessionAccount || !sessionChain) return;
+  attention.startAlert('Waiting for wallet', { persistent: true });
   try {
     const abi = new EvmConnector(requester, sessionChain);
     const payload = {
@@ -618,14 +651,27 @@ typedDataButton.addEventListener('click', async () => {
       },
     };
     const signature = await abi.signTypedData(sessionAccount, payload);
+    attention.stopAlert();
+    attention.pulseAlert('Typed data signed', {
+      title: 'Signature received',
+      body: 'eth_signTypedData_v4 approved by wallet.',
+      tag: 'dapp-response',
+    });
     log(`eth_signTypedData_v4\n\n${String(signature)}`);
   } catch (error) {
+    attention.stopAlert();
+    attention.pulseAlert('Request declined', {
+      title: 'Typed data failed',
+      body: error instanceof Error ? error.message : String(error),
+      tag: 'dapp-response',
+    });
     log(`Typed data failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 });
 
 sendTxButton.addEventListener('click', async () => {
   if (!requester || !sessionAccount || !sessionChain || !rpc) return;
+  attention.startAlert('Waiting for wallet', { persistent: true });
   try {
     const call = {
       contract: evmAddress,
@@ -651,10 +697,22 @@ sendTxButton.addEventListener('click', async () => {
     } catch {
       // A wallet may be signing-only; the transaction still succeeded.
     }
+    attention.stopAlert();
+    attention.pulseAlert('Transaction sent', {
+      title: 'Transaction approved',
+      body: `Hash: ${String(hash).slice(0, 14)}…`,
+      tag: 'dapp-response',
+    });
     setSessionUi('ERC-X', sessionChain, sessionAccount,
       balance === undefined ? undefined : String(balance), sessionMethods);
     log(`eth_estimateGas: ${estimate}\neth_sendTransaction: ${hash}\nBalance: ${balance === undefined ? 'unavailable' : `${ethAmount(balance)} ETH`}`);
   } catch (error) {
+    attention.stopAlert();
+    attention.pulseAlert('Transaction declined', {
+      title: 'Transaction failed',
+      body: error instanceof Error ? error.message : String(error),
+      tag: 'dapp-response',
+    });
     log(`Transaction failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 });
@@ -725,6 +783,7 @@ function bindSettings(): void {
     },
   });
   themeSettings?.addEventListener('click', () => themeButton.click());
+  attention.bindControls(notificationStatus, notificationToggle);
 }
 
 

@@ -15,6 +15,7 @@ import {
   waitForInboundSelection,
 } from '../../shared/ercx-demo.ts';
 import { createDemoLogger } from '../../shared/log.ts';
+import { createAttentionController } from '../../shared/attention.ts';
 import { initPwa, initSpa } from '../../shared/shell.ts';
 import { bindRelaySettingsForm, renderRelayAllowlist, renderRows } from '../../shared/settings-ui.ts';
 import { DEMO_LOGO_URI, demoTheme, renderThemeButton } from '../../shared/ui-theme.ts';
@@ -40,6 +41,7 @@ import {
 const qrLogo = DEMO_LOGO_URI;
 const capabilities = [...DEMO_EVM_METHODS];
 const prefs = web('pairwise-example-wallet');
+const attention = createAttentionController(prefs, { iconUrl: qrLogo });
 let relaySettings: RelaySettings = loadRelaySettings(prefs, demoConfig.nostrRelays);
 let relays = [...relaySettings.relays];
 let relayPolicy = createRelayPolicy(relaySettings);
@@ -64,6 +66,8 @@ const relaySave = document.querySelector<HTMLButtonElement>('#relay-save')!;
 const relayReset = document.querySelector<HTMLButtonElement>('#relay-reset')!;
 const relaySettingsStatus = document.querySelector<HTMLDivElement>('#relay-settings-status')!;
 const themeSettings = document.querySelector<HTMLButtonElement>('#theme-settings');
+const notificationStatus = document.querySelector<HTMLElement>('#notification-status');
+const notificationToggle = document.querySelector<HTMLButtonElement>('#notification-toggle');
 const logs = document.querySelector<HTMLDivElement>('#logs')!;
 const demoLogger = createDemoLogger({
   logs, status, requestState,
@@ -380,11 +384,36 @@ interface QueuedApproval {
 
 const approvalQueue: QueuedApproval[] = [];
 let activeApproval: QueuedApproval | undefined;
+let pendingInitialApproval: (() => void) | undefined;
+
+function resolveInitialApprovalHandoff(): void {
+  const resolve = pendingInitialApproval;
+  pendingInitialApproval = undefined;
+  resolve?.();
+}
+
+function waitForInitialApproval(timeoutMs = 2_500): Promise<void> {
+  if (activeApproval || approvalQueue.length > 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (pendingInitialApproval === finish) pendingInitialApproval = undefined;
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    pendingInitialApproval = finish;
+  });
+}
 
 function cancelAllApprovals(): void {
+  resolveInitialApprovalHandoff();
   const queued = approvalQueue.splice(0);
   for (const item of queued) item.resolve(false);
   cancelApproval?.();
+  attention.stopAlert();
 }
 
 function presentNextApproval(): void {
@@ -395,6 +424,9 @@ function presentNextApproval(): void {
   approvalDetail.textContent = item.detail;
   renderApprovalMeta(item.context);
   approval.hidden = false;
+  // Release any waiting ConnectModal handoff right after #approval is painted
+  // so the two dialogs swap in the same frame with no blank-screen blink.
+  resolveInitialApprovalHandoff();
   const pendingCount = 1 + approvalQueue.length;
   requestCount.textContent = `${pendingCount} pending`;
   requestState.textContent = 'Awaiting approval';
@@ -404,7 +436,19 @@ function presentNextApproval(): void {
       ? `Waiting for your decision (+${approvalQueue.length} queued)`
       : 'Waiting for your decision',
   );
+  const peerHint = item.context?.authority ?? item.context?.sessionLabel ?? 'Paired dapp';
+  attention.startAlert('Approval required', {
+    persistent: true,
+    notify: {
+      title: 'Wallet approval required',
+      body: `${item.title} · ${peerHint}`,
+      tag: 'wallet-approval',
+    },
+  });
   approveButton.focus();
+  queueMicrotask(() => {
+    if (!approval.hidden) approveButton.focus();
+  });
   const finish = (approved: boolean): void => {
     cancelApproval = undefined;
     activeApproval = undefined;
@@ -414,6 +458,7 @@ function presentNextApproval(): void {
     requestCount.textContent = `${approvalQueue.length} pending`;
     requestState.textContent = approved ? 'Approved' : 'Rejected';
     renderRequest(item.title, approved ? 'Approved locally' : 'Rejected locally');
+    if (approvalQueue.length === 0) attention.stopAlert();
     item.resolve(approved);
     presentNextApproval();
   };
@@ -763,7 +808,7 @@ function connectModal(): ConnectModal {
     labels: {
       preparing: 'Preparing invitation…',
       connecting: 'Connecting dapp…',
-      approving: 'Waiting for dapp to confirm the session…',
+      approving: 'Pairing confirmed — waiting for dapp request…',
       waiting: 'Waiting for dapp to connect…',
       connect: 'Connect dapp',
       copy: 'Copy invitation link',
@@ -815,11 +860,17 @@ function connectModal(): ConnectModal {
         methods: selected,
       });
       endpoint.onClose(() => {
+        resolveInitialApprovalHandoff();
         if (!sessions.get(entry.id)) return;
         sessions.remove(entry.id);
         syncActiveSession();
         renderActiveSession();
         showDisconnectBanner(`Session ended by peer (${entry.label}).`);
+        attention.pulseAlert('Session ended', {
+          title: 'Dapp disconnected',
+          body: `Session ended by peer (${entry.label}).`,
+          tag: 'wallet-disconnect',
+        });
         log(`Session disconnected by peer: ${entry.label}`);
       });
       syncActiveSession();
@@ -832,6 +883,9 @@ function connectModal(): ConnectModal {
         `Relays: ${state.relays.join(', ')}\n` +
         `Methods: ${selected.join(', ') || '(awaiting peer selection)'} (transport selection only)`,
       );
+      if (selected.includes('evm_manifest')) {
+        await waitForInitialApproval(2_500);
+      }
     },
     onError: (error) => { log(`Connection failed: ${error instanceof Error ? error.message : String(error)}`); },
   });
@@ -1025,6 +1079,7 @@ function bindSettings(): void {
     },
   });
   themeSettings?.addEventListener('click', () => themeButton.click());
+  attention.bindControls(notificationStatus, notificationToggle);
 }
 
 

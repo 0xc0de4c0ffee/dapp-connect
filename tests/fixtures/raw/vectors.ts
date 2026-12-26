@@ -11,6 +11,21 @@ import {
   hashMessage, hashTypedData, recoverMessageAddress, recoverTypedDataAddress,
 } from 'viem';
 import { buildEvent, openEvent } from '../../../core/src/wire/envelope.ts';
+import { encodeBase64Url, decodeBase64Url } from '../../../core/src/wire/base64url.ts';
+import {
+  decapsulatePq,
+  deriveHybridDirectionalKeys,
+  encapsulatePq,
+  generatePqKeyPair,
+  openPqFrame,
+  pqKeyDigestHex,
+  pqMerkleProofHex,
+  pqMerkleRootHex,
+  sealPqFrame,
+  verifyPqMerkleProofHex,
+  type PqSuite,
+} from '../../../core/src/wire/pq.ts';
+import { createConnectorUri, parseConnectorUri } from '../../../core/src/wire/uri.ts';
 import { parseRequest, parseResponse } from '../../../core/src/wire/validation.ts';
 import { providerEvent } from '../../../core/src/methods/provider-event.ts';
 import { createCid, cidBase32, parseCid } from '../../../sdk/src/ipld/cid.ts';
@@ -96,6 +111,28 @@ type ChunkVector = {
       timeoutMs: number;
     };
   }>;
+};
+type PqVector = {
+  type: 'pq';
+  clock: number;
+  suites: PqSuite[];
+  selectedSuite: PqSuite;
+  selectedIndex: number;
+  secretHex: string;
+  uri: string;
+  merkleRootHex: string;
+  leafDigestsHex: string[];
+  merkleProofHex: string[];
+  ekBase64Url: string;
+  ctBase64Url: string;
+  sharedSecretHex: string;
+  transcriptHex: string;
+  kI2rHex: string;
+  kR2iHex: string;
+  nonceHex: string;
+  plaintext: string;
+  pqFrame: string;
+  wrappedEvent: Event;
 };
 
 function equal(actual: unknown, expected: unknown, context: string): void {
@@ -661,15 +698,155 @@ function checkChunk(vector: ChunkVector): void {
   }
 }
 
+function seed64(tag: string): Uint8Array {
+  return Uint8Array.from([
+    ...sha256(utf8.encode(`${tag}:a`)),
+    ...sha256(utf8.encode(`${tag}:b`)),
+  ]);
+}
+
+function makePq(): PqVector {
+  const suites: PqSuite[] = ['ml-kem-768', 'ml-kem-1024'];
+  const k768 = generatePqKeyPair('ml-kem-768', seed64('ercx-vector-ml-kem-768'));
+  const k1024 = generatePqKeyPair('ml-kem-1024', seed64('ercx-vector-ml-kem-1024'));
+  const leaves = [
+    { suite: 'ml-kem-768' as const, publicKey: k768.publicKey },
+    { suite: 'ml-kem-1024' as const, publicKey: k1024.publicKey },
+  ];
+  const leafDigestsHex = leaves.map((leaf) => pqKeyDigestHex(leaf.suite, leaf.publicKey));
+  const merkleRootHex = pqMerkleRootHex(leafDigestsHex);
+  const selectedIndex = 1;
+  const selectedSuite: PqSuite = 'ml-kem-1024';
+  const merkleProofHex = pqMerkleProofHex(leafDigestsHex, selectedIndex);
+  const secretBytes = sha256(utf8.encode('ercx-vector-pq-secret'));
+  const secretHex = bytesToHex(secretBytes);
+  const uri = createConnectorUri({
+    scheme: 'dapp',
+    authority: 'app.example',
+    chainId: 1,
+    role: 'dapp',
+    secret: secretHex,
+    relays: RELAYS,
+    pubkey: INVITER,
+    pq: suites,
+    pqDigest: merkleRootHex,
+    envelope: 'nip59',
+    retention: 0,
+  });
+  const encapMsg = sha256(utf8.encode('ercx-vector-pq-encap-msg'));
+  const { cipherText, sharedSecret } = encapsulatePq(selectedSuite, k1024.publicKey, encapMsg);
+  const transcript = utf8.encode(
+    `connect=v1|pq|${selectedSuite}|${INVITER}|${CONSUMER}|${merkleRootHex}`,
+  );
+  const keys = deriveHybridDirectionalKeys({
+    suite: selectedSuite,
+    classicalSecret: secretBytes,
+    pqSecret: sharedSecret,
+    salt: secretBytes,
+    transcript,
+  });
+  const nonce = sha256(utf8.encode('ercx-vector-pq-nonce')).slice(0, 24);
+  const plaintext = JSON.stringify({ id: 1, method: 'eth_chainId', params: [] });
+  const frameBytes = sealPqFrame(keys.inviterToResponder, utf8.encode(plaintext), undefined, nonce);
+  const pqFrame = `pq:v1:${encodeBase64Url(frameBytes)}`;
+  const wrappedEvent = buildEvent({
+    secretKey: INVITER_KEY,
+    recipientPubkey: CONSUMER,
+    plaintext: pqFrame,
+    envelope: 'nip59',
+    retention: 0,
+    now: NOW,
+    maxPastSeconds: 0,
+  });
+  const vector: PqVector = {
+    type: 'pq',
+    clock: NOW,
+    suites,
+    selectedSuite,
+    selectedIndex,
+    secretHex,
+    uri,
+    merkleRootHex,
+    leafDigestsHex,
+    merkleProofHex,
+    ekBase64Url: encodeBase64Url(k1024.publicKey),
+    ctBase64Url: encodeBase64Url(cipherText),
+    sharedSecretHex: bytesToHex(sharedSecret),
+    transcriptHex: bytesToHex(transcript),
+    kI2rHex: bytesToHex(keys.inviterToResponder),
+    kR2iHex: bytesToHex(keys.responderToInviter),
+    nonceHex: bytesToHex(nonce),
+    plaintext,
+    pqFrame,
+    wrappedEvent,
+  };
+  checkPq(vector);
+  return vector;
+}
+
+function checkPq(vector: PqVector): void {
+  assert(vector.type === 'pq' && vector.clock === NOW, 'invalid pq vector header');
+  const parsed = parseConnectorUri(vector.uri);
+  assert(parsed.pubkey === INVITER && parsed.pqDigest === vector.merkleRootHex,
+    'hybrid 64B URI parse mismatch');
+  equal(parsed.pq, vector.suites, 'pq suites in URI');
+  assert(parsed.envelope === 'nip59', 'pq URI must use nip59');
+
+  const k1024 = generatePqKeyPair('ml-kem-1024', seed64('ercx-vector-ml-kem-1024'));
+  const ek = decodeBase64Url(vector.ekBase64Url);
+  assert(bytesToHex(ek) === bytesToHex(k1024.publicKey), 'ek mismatch');
+  assert(verifyPqMerkleProofHex(
+    vector.suites,
+    vector.selectedSuite,
+    ek,
+    vector.merkleProofHex,
+    vector.merkleRootHex,
+  ), 'pq merkle proof verification failed');
+
+  const ct = decodeBase64Url(vector.ctBase64Url);
+  const decapsulated = decapsulatePq(vector.selectedSuite, ct, k1024.secretKey);
+  assert(bytesToHex(decapsulated) === vector.sharedSecretHex, 'ml-kem decapsulation mismatch');
+
+  const secretBytes = hexToBytes(vector.secretHex);
+  const keys = deriveHybridDirectionalKeys({
+    suite: vector.selectedSuite,
+    classicalSecret: secretBytes,
+    pqSecret: decapsulated,
+    salt: secretBytes,
+    transcript: hexToBytes(vector.transcriptHex),
+  });
+  assert(bytesToHex(keys.inviterToResponder) === vector.kI2rHex, 'k_i2r derivation mismatch');
+  assert(bytesToHex(keys.responderToInviter) === vector.kR2iHex, 'k_r2i derivation mismatch');
+
+  assert(vector.wrappedEvent.kind === 21059 &&
+    getEventHash(vector.wrappedEvent) === vector.wrappedEvent.id &&
+    verifyEvent(vector.wrappedEvent), 'invalid pq outer NIP-59 event');
+  const openedOuter = openEvent({
+    secretKey: CONSUMER_KEY,
+    envelope: 'nip59',
+    event: vector.wrappedEvent,
+    now: NOW,
+  });
+  assert(openedOuter.senderPubkey === INVITER && openedOuter.plaintext === vector.pqFrame,
+    'invalid pq outer plaintext or sender');
+  assert(vector.pqFrame.startsWith('pq:v1:'), 'missing pq:v1: prefix');
+  const openedInner = new TextDecoder().decode(
+    openPqFrame(keys.inviterToResponder, decodeBase64Url(vector.pqFrame.slice(6))),
+  );
+  assert(openedInner === vector.plaintext, 'pq:v1: decrypted plaintext mismatch');
+}
+
 async function main(): Promise<void> {
   const command = process.argv[2] ?? 'check';
   assert(command === 'write' || command === 'check', 'usage: bun tests/fixtures/raw/vectors.ts [write|check]');
   if (command === 'write') {
     await writeFile(`${DIR}manifest.json`, `${JSON.stringify(makeManifest(), null, 2)}\n`);
     await writeFile(`${DIR}chunk.json`, `${JSON.stringify(makeChunk(), null, 2)}\n`);
+    await writeFile(`${DIR}pq.json`, `${JSON.stringify(makePq(), null, 2)}\n`);
   }
   const manifest = JSON.parse(await readFile(`${DIR}manifest.json`, 'utf8')) as ManifestVector;
   const chunk = JSON.parse(await readFile(`${DIR}chunk.json`, 'utf8')) as ChunkVector;
+  const pq = JSON.parse(await readFile(`${DIR}pq.json`, 'utf8')) as PqVector;
   const samples = examples(manifest.leaves);
   const catalog = samples.map((item) => ({
     file: `${item.name}.json`,
@@ -678,7 +855,7 @@ async function main(): Promise<void> {
     to: item.direction.to,
   }));
   const expected = [
-    'catalog.json', 'chunk.json', 'manifest.json',
+    'catalog.json', 'chunk.json', 'manifest.json', 'pq.json',
     ...catalog.map((item) => item.file),
   ].sort();
   if (command === 'write') {
@@ -709,7 +886,8 @@ async function main(): Promise<void> {
   'eth_signTypedData_v4 result is not an EIP-712 signature');
   checkManifest(manifest);
   checkChunk(chunk);
-  console.log(`raw vectors ok: ${catalog.length} signed events + ${manifest.variants.length} manifest ${manifest.variants.length === 1 ? 'variant' : 'variants'} + ${chunk.chunks.length} chunk envelopes`);
+  checkPq(pq);
+  console.log(`raw vectors ok: ${catalog.length} signed events + ${manifest.variants.length} manifest ${manifest.variants.length === 1 ? 'variant' : 'variants'} + ${chunk.chunks.length} chunk envelopes + 1 pq hybrid vector`);
 }
 
 await main();

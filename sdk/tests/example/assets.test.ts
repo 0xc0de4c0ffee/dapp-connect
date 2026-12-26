@@ -51,7 +51,7 @@ test('example settings separate relays and trusted allowlist from runtime config
     for (const id of [
       'relay-status', 'relay-allowlist', 'config-summary', 'config', 'theme-value', 'disconnect',
       'relay-input', 'unknown-relay-policy', 'allow-localhost', 'relay-save', 'relay-reset',
-      'relay-settings-status', 'theme-settings',
+      'relay-settings-status', 'theme-settings', 'notification-status', 'notification-toggle',
     ]) {
       expect(html, `${name} missing #${id}`).toContain(`id="${id}"`);
     }

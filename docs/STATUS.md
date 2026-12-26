@@ -11,10 +11,11 @@ Standard NIP-46, WalletConnect, ENS, and NIP-47 remain separate modules.
 
 ## Validation
 
-Local suite passes: core 223, SDK 341, boundary/entrypoints 7, research 1,
+Local suite passes: core 223, SDK 342, boundary/entrypoints 7, research 1,
 `check:docs` (34 files), `check:raw` (70 signed events, 1 DAG-CBOR manifest
-variant, 3 chunk envelopes), typecheck, build, examples build, `build:site`,
-pack, `test:relay`, `test:relay:wc`, and `git diff --check`.
+variant, 3 chunk envelopes, 1 PQ hybrid Merkle/AEAD vector), typecheck, build,
+examples build, `build:site`, pack, `test:relay`, `test:relay:wc`, and
+`git diff --check`.
 
 Coverage includes relay policy, EVM facades and RPC context, bounded
 manifest/catalog/WalletConnect/NIP-46 validation, strict CID/DAG-CBOR/base
@@ -26,9 +27,13 @@ colors and preloaded `font-display: swap` fonts; shared trust, runtime-config,
 connection-detail, settings, and approval-context helpers keep both examples
 aligned. Documentation pages share the sticky site header navigation.
 ConnectModal deduplicates config rows, collapses pairing details, traps focus,
-announces status, and disconnects pending approvals on close. The wallet stores
-only credential IDs and public addresses locally; every EVM signature requests
-a fresh passkey assertion and zeroes its transient key.
+announces status, and disconnects pending approvals on close. On the wallet,
+ConnectModal holds smoothly across the initial `evm_manifest` handoff so the
+approval dialog replaces it without a blank-screen flash. Both examples include
+an opt-in PWA/SPA notification controller with blinking document title alerts
+for pending approvals, background responses, and remote disconnects. The wallet
+stores only credential IDs and public addresses locally; every EVM signature
+requests a fresh passkey assertion and zeroes its transient key.
 Browser flows are verified through Playwright MCP, including manifest
 approval waiting, rejection reset, multi-session pairing, and public-relay
 pairing from the built site; `test:ui` requires Chromium. `test:external` is

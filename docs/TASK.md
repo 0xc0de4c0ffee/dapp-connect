@@ -21,7 +21,13 @@ Research: [notes](research/README.md).
 - **Examples & site:** Path-routed SPAs/PWAs (`404.html` + `_redirects`),
   distinct Dapp (warm amber) and Wallet (cool emerald) light/dark themes,
   preloaded `font-display: swap` fonts, Activity under Overview, remote
-  disconnect banner, passkey PRF transient signing, and static HTML docs site.
+  disconnect banner, seamless ConnectModal-to-approval handoff, opt-in PWA
+  notifications and blinking tab title alerts on both sides, passkey PRF
+  transient signing, and static HTML docs site.
+- **Conformance fixtures (`check:raw`):** 70 signed events, 1 DAG-CBOR
+  manifest variant, 3 chunk envelopes, and 1 deterministic PQ hybrid vector
+  (64-byte Merkle URI, multi-suite proof, ML-KEM-1024 decapsulation, SHAKE256
+  directional keys, and `pq:v1:` inner frame inside NIP-59 `21059`).
 
 ## Open work (next session)
 
@@ -30,8 +36,6 @@ Research: [notes](research/README.md).
 - [ ] Integrate `core/src/wire/chunk-frame.ts` (single-pass binary inner chunk
       framing + opt-in non-secret bulk `deflate-raw`) into live
       `chunk-outgoing.ts` / `chunk-incoming.ts` transfers.
-- [ ] Add deterministic PQ URI (64B Merkle root), 1.5-RTT handshake, and
-      `pq:v1:` conformance vectors to `tests/fixtures/raw/vectors.ts`.
 - [ ] Evaluate adding `x-wing` (`@noble/post-quantum/hybrid.js`
       `ml_kem768_x25519`) as an optional suite alongside `ml-kem-768`/`1024`.
 - [ ] Decide whether to retire classical direct `24133` (`envelope=nip44`) from
